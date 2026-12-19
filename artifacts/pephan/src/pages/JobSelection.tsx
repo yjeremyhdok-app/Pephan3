@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Plus, X, Check, ChevronRight } from "lucide-react";
 import { IcoLeaf, IcoCuoc, IcoCaPheLogo, IcoTieuLogo, IcoTinhKg, IcoTinhHo, IcoTinhHecta, IcoTinhBao, IcoXinChao, IcoCongViec, IcoScale } from "@/components/icons/AppIcons";
 import { useT } from "@/hooks/use-language";
+import { useLocalData } from "@/hooks/use-local-data";
 import { CN } from "@/theme/cornerNook";
 
 const CUSTOM_JOBS_KEY = "pephan_custom_hai_khoans";
@@ -43,10 +44,11 @@ function saveNickname(name: string) {
   } catch {}
 }
 
-type Step = "main" | "hai-khoan" | "lam-khoan" | "calc-type" | "nickname";
+type Step = "main" | "hai-khoan" | "lam-khoan" | "calc-type" | "people" | "nickname";
 
 export default function JobSelection({ onBackToLang }: { onBackToLang?: () => void }) {
-  const { setJobType } = useAppState();
+  const { setJobType, workerId, setWorkerId, gardenOwnerId, setGardenOwnerId } = useAppState();
+  const { workers, gardenOwners, createWorker, deleteWorker, createGardenOwner, deleteGardenOwner } = useLocalData();
   const [, navigate] = useLocation();
   const t = useT();
 
@@ -55,12 +57,22 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
   const [customName, setCustomName] = useState("");
   const [pendingCustomKey, setPendingCustomKey] = useState<string | null>(null);
   const [nicknameInput, setNicknameInput] = useState("");
+  const [workerInput, setWorkerInput] = useState("");
+  const [ownerInput, setOwnerInput] = useState("");
 
   const savedCustomJobs = loadCustomJobs();
 
   const goToJob = (type: string) => {
     setJobType(type);
     navigate("/");
+  };
+
+  const advanceAfterPeople = (targetJob: string | null) => {
+    if (!getNickname()) {
+      setStep("nickname");
+      return;
+    }
+    if (targetJob) goToJob(targetJob);
   };
 
   const selectJob = (type: string) => {
@@ -71,12 +83,49 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
       setStep("calc-type");
       return;
     }
+    if (workers.length === 0 || gardenOwners.length === 0) {
+      setPendingCustomKey(type);
+      setStep("people");
+      return;
+    }
     if (!getNickname()) {
       setPendingCustomKey(type);
       setStep("nickname");
       return;
     }
     goToJob(type);
+  };
+
+  const handleAddWorker = () => {
+    const name = workerInput.trim();
+    if (!name) return;
+    const created = createWorker(name);
+    if (!workerId) setWorkerId(created.id);
+    setWorkerInput("");
+  };
+
+  const handleAddOwner = () => {
+    const name = ownerInput.trim();
+    if (!name) return;
+    const created = createGardenOwner(name);
+    if (!gardenOwnerId) setGardenOwnerId(created.id);
+    setOwnerInput("");
+  };
+
+  const handlePeopleContinue = () => {
+    const wName = workerInput.trim();
+    if (wName) {
+      const created = createWorker(wName);
+      if (!workerId) setWorkerId(created.id);
+      setWorkerInput("");
+    }
+    const oName = ownerInput.trim();
+    if (oName) {
+      const created = createGardenOwner(oName);
+      if (!gardenOwnerId) setGardenOwnerId(created.id);
+      setOwnerInput("");
+    }
+    advanceAfterPeople(pendingCustomKey);
   };
 
   const handleCustomSubmit = () => {
@@ -396,10 +445,196 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
             </motion.div>
           )}
 
+          {/* ── PEOPLE (ADD WORKERS & OWNERS) ── */}
+          {step === "people" && (
+            <motion.div key="people" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -16 }} className="space-y-3.5">
+              {backBtn(() => setStep("main"))}
+
+              <div className="text-center mb-3">
+                <h1
+                  className="text-[24px] font-extrabold tracking-[-0.025em] mb-1"
+                  style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                >
+                  Thêm người làm &amp; chủ làm
+                </h1>
+                <p className="text-[13.5px] font-medium" style={{ color: CN.secondary }}>
+                  Thêm trước để bắt đầu ghi chép ngay
+                </p>
+              </div>
+
+              {/* Workers card */}
+              <div className="rounded-[28px] p-4 space-y-3" style={{ backgroundColor: CN.surface }}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: CN.ink, color: CN.inkInverse }}
+                    >
+                      <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                        <circle cx="12" cy="8" r="4.5" fill="currentColor" />
+                        <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
+                      </svg>
+                    </div>
+                    <span className="text-[15px] font-extrabold" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      Người làm
+                    </span>
+                  </div>
+                  <span
+                    className="min-w-[24px] h-6 px-2 rounded-full text-[12px] font-extrabold inline-flex items-center justify-center tabular-nums"
+                    style={{ backgroundColor: CN.well, color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    {workers.length}
+                  </span>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={workerInput}
+                    onChange={e => setWorkerInput(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddWorker(); } }}
+                    placeholder="Nhập tên người làm…"
+                    className="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none text-[14px] font-semibold"
+                    style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddWorker}
+                    aria-label="Thêm người làm"
+                    className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+                    style={{ backgroundColor: CN.ink, color: CN.inkInverse }}
+                  >
+                    <Plus className="w-4 h-4" strokeWidth={2.8} />
+                  </button>
+                </div>
+
+                {workers.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {workers.map(w => (
+                      <span
+                        key={w.id}
+                        className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full text-[13px] font-bold"
+                        style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                      >
+                        <span className="truncate max-w-[160px]">{w.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const remaining = workers.filter(item => item.id !== w.id);
+                            deleteWorker(w.id);
+                            if (workerId === w.id) setWorkerId(remaining[0]?.id ?? null);
+                          }}
+                          aria-label={`Xóa ${w.name}`}
+                          className="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer"
+                          style={{ backgroundColor: CN.surface, color: CN.secondary }}
+                        >
+                          <X className="w-3 h-3" strokeWidth={2.5} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Garden Owners card */}
+              <div className="rounded-[28px] p-4 space-y-3" style={{ backgroundColor: CN.surface }}>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <div
+                      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: CN.well, color: CN.ink }}
+                    >
+                      <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                        <circle cx="11" cy="9.5" r="4" fill="currentColor" />
+                        <path d="M4 20.5C4 17 7.13 14 11 14C14.87 14 18 17 18 20.5" fill="currentColor" />
+                        <path d="M15 7.5L16 5L17.8 6.8L19.6 4.5L21 7V10H15V7.5Z" fill={CN.accent} />
+                      </svg>
+                    </div>
+                    <span className="text-[15px] font-extrabold" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      Chủ làm
+                    </span>
+                  </div>
+                  <span
+                    className="min-w-[24px] h-6 px-2 rounded-full text-[12px] font-extrabold inline-flex items-center justify-center tabular-nums"
+                    style={{ backgroundColor: CN.well, color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    {gardenOwners.length}
+                  </span>
+                </div>
+
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={ownerInput}
+                    onChange={e => setOwnerInput(e.target.value)}
+                    onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddOwner(); } }}
+                    placeholder="Nhập tên chủ làm…"
+                    className="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none text-[14px] font-semibold"
+                    style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddOwner}
+                    aria-label="Thêm chủ làm"
+                    className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
+                    style={{ backgroundColor: CN.accent, color: "#FFFFFF" }}
+                  >
+                    <Plus className="w-4 h-4" strokeWidth={2.8} />
+                  </button>
+                </div>
+
+                {gardenOwners.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {gardenOwners.map(g => (
+                      <span
+                        key={g.id}
+                        className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full text-[13px] font-bold"
+                        style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                      >
+                        <span className="truncate max-w-[160px]">{g.name}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const remaining = gardenOwners.filter(item => item.id !== g.id);
+                            deleteGardenOwner(g.id);
+                            if (gardenOwnerId === g.id) setGardenOwnerId(remaining[0]?.id ?? null);
+                          }}
+                          aria-label={`Xóa ${g.name}`}
+                          className="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer"
+                          style={{ backgroundColor: CN.surface, color: CN.secondary }}
+                        >
+                          <X className="w-3 h-3" strokeWidth={2.5} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={handlePeopleContinue}
+                className="w-full rounded-full py-3.5 font-extrabold text-[15px] active:scale-[0.97] transition-transform cursor-pointer"
+                style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
+              >
+                Tiếp tục
+              </button>
+
+              <button
+                type="button"
+                onClick={() => advanceAfterPeople(pendingCustomKey)}
+                className="w-full text-center text-[13.5px] font-bold py-1.5 cursor-pointer"
+                style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+              >
+                Bỏ qua, thêm sau
+              </button>
+            </motion.div>
+          )}
+
           {/* ── NICKNAME ── */}
           {step === "nickname" && (
             <motion.div key="nickname" initial={{ opacity: 0, x: 16 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 16 }} className="space-y-4">
-              {backBtn(() => setStep("main"))}
+              {backBtn(() => setStep("people"))}
 
               <div className="text-center mb-4">
                 <div

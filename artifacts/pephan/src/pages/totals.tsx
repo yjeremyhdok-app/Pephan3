@@ -7,7 +7,7 @@ import { IconTinhTong, IconNguoi, IconLich, IconLichSu, IconKhoan, IconThemChu }
 import { IcoDollar, IcoPrint, IcoCart, IcoTrophy, IcoScale, IcoAlertCircle, IcoCaPheLogo, IcoTieuLogo } from "@/components/icons/AppIcons";
 import { GuestGate } from "@/components/GuestGate";
 import { motion, AnimatePresence } from "framer-motion";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { format, parseISO } from "date-fns";
 import { getDayName } from "@/lib/day-utils";
@@ -727,9 +727,11 @@ function LamCongTotals() {
 
   // ── Persist day-deduct state in localStorage per worker+owner pair ──
   // Reload whenever the selected worker/owner changes (tab switch restores saved values)
+  const dayDeductPairKey_lc = `w${workerId ?? 0}_g${gardenOwnerId ?? 0}`;
+  const loadedDayDeductPairRef_lc = useRef<string | null>(null);
   useEffect(() => {
-    const keysKey = `pephan_day_deduct_keys_w${workerId ?? 0}_g${gardenOwnerId ?? 0}`;
-    const amtsKey = `pephan_day_deduct_amounts_w${workerId ?? 0}_g${gardenOwnerId ?? 0}`;
+    const keysKey = `pephan_day_deduct_keys_${dayDeductPairKey_lc}`;
+    const amtsKey = `pephan_day_deduct_amounts_${dayDeductPairKey_lc}`;
     try {
       setDeductedDayKeys_lc(new Set(JSON.parse(localStorage.getItem(keysKey) || "[]")));
       setCustomDayAmounts_lc(JSON.parse(localStorage.getItem(amtsKey) || "{}"));
@@ -737,19 +739,28 @@ function LamCongTotals() {
       setDeductedDayKeys_lc(new Set());
       setCustomDayAmounts_lc({});
     }
-  }, [workerId, gardenOwnerId]);
+    loadedDayDeductPairRef_lc.current = dayDeductPairKey_lc;
+  }, [dayDeductPairKey_lc]);
 
   // Save deducted day keys to localStorage whenever they change
   useEffect(() => {
-    const keysKey = `pephan_day_deduct_keys_w${workerId ?? 0}_g${gardenOwnerId ?? 0}`;
-    try { localStorage.setItem(keysKey, JSON.stringify([...deductedDayKeys_lc])); } catch {}
-  }, [deductedDayKeys_lc, workerId, gardenOwnerId]);
+    if (loadedDayDeductPairRef_lc.current !== dayDeductPairKey_lc) return;
+    const keysKey = `pephan_day_deduct_keys_${dayDeductPairKey_lc}`;
+    try {
+      localStorage.setItem(keysKey, JSON.stringify([...deductedDayKeys_lc]));
+      window.dispatchEvent(new CustomEvent("pephan:day-deduct-changed"));
+    } catch {}
+  }, [deductedDayKeys_lc, dayDeductPairKey_lc]);
 
   // Save custom deduct amounts to localStorage whenever they change
   useEffect(() => {
-    const amtsKey = `pephan_day_deduct_amounts_w${workerId ?? 0}_g${gardenOwnerId ?? 0}`;
-    try { localStorage.setItem(amtsKey, JSON.stringify(customDayAmounts_lc)); } catch {}
-  }, [customDayAmounts_lc, workerId, gardenOwnerId]);
+    if (loadedDayDeductPairRef_lc.current !== dayDeductPairKey_lc) return;
+    const amtsKey = `pephan_day_deduct_amounts_${dayDeductPairKey_lc}`;
+    try {
+      localStorage.setItem(amtsKey, JSON.stringify(customDayAmounts_lc));
+      window.dispatchEvent(new CustomEvent("pephan:day-deduct-changed"));
+    } catch {}
+  }, [customDayAmounts_lc, dayDeductPairKey_lc]);
 
   const showValidation = (msg: string) => {
     setValidationMsg(msg);
@@ -1506,9 +1517,11 @@ function LamCongTotals() {
                       const slotsTotal = calcSlotsTotalIncome(e.date, wc, daySalary, dayOtRate);
                       const fullIncome = slotsTotal > 0 ? slotsTotal : calcDayIncome(daySalary, dayOtRate, e.overtimeHours, e.customHours) * wc;
                       const customK = customDayAmounts_lc[key] ?? "";
-                      const customAmtVnd = customK.trim() !== "" && !isNaN(parseFloat(customK)) ? parseFloat(customK) * 1000 : null;
+                      const customNum = customK.trim() !== "" && !isNaN(parseFloat(customK)) ? parseFloat(customK) : null;
+                      const customAmtVnd = customNum !== null && customNum > 0 ? customNum * 1000 : null;
                       const effectiveDeduct = customAmtVnd !== null ? Math.min(customAmtVnd, fullIncome) : fullIncome;
-                      const remainingVnd = fullIncome - effectiveDeduct;
+                      const remainingVnd = Math.max(0, fullIncome - effectiveDeduct);
+                      const isPartial = checked && customAmtVnd !== null && customAmtVnd < fullIncome;
                       return (
                         <div key={key} className={cn("rounded-2xl border transition-all overflow-hidden", checked ? "bg-sky-50 border-sky-200" : "bg-white border-gray-100")}>
                           <button onClick={() => setDeductedDayKeys_lc(prev => { const s = new Set(prev); s.has(key) ? s.delete(key) : s.add(key); return s; })}
@@ -1517,7 +1530,14 @@ function LamCongTotals() {
                             {checked ? <CheckSquare className="w-5 h-5 text-sky-500 shrink-0" /> : <Square className="w-5 h-5 text-gray-300 shrink-0" />}
                             <div className="flex-1 min-w-0">
                               <p className="font-semibold text-gray-800 text-sm">{format(parseISO(key), "dd/MM/yyyy")}</p>
-                              <p className="text-xs text-gray-400 capitalize">{getDayName(parseISO(key), t)}</p>
+                              <p className="text-xs text-gray-400 capitalize">
+                                {getDayName(parseISO(key), t)}
+                                {checked && (
+                                  <span className={cn("ml-1.5 font-bold", isPartial ? "text-orange-500" : "text-emerald-600")}>
+                                    · {isPartial ? `Đã lấy ${(effectiveDeduct / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k` : "Đã lấy hết"}
+                                  </span>
+                                )}
+                              </p>
                             </div>
                             <p className={cn("font-bold whitespace-nowrap text-sm shrink-0", checked ? "text-sky-600" : "text-gray-700")}>
                               {fullIncome.toLocaleString("vi-VN")} đ
@@ -1528,14 +1548,14 @@ function LamCongTotals() {
                               <button
                                 onClick={() => { setCustomAmountDialogKey_lc(key); setTempCustomAmount_lc(customK); }}
                                 className={cn("w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs border transition-all",
-                                  customAmtVnd !== null ? "bg-sky-100 border-sky-300 text-sky-700" : "bg-white border-gray-200 text-gray-500 hover:bg-gray-50"
+                                  isPartial ? "bg-sky-100 border-sky-300 text-sky-700" : "bg-white border-gray-200 text-gray-500 hover:bg-gray-50"
                                 )}
                               >
                                 <span className="flex items-center gap-1.5">
                                   <Pencil className="w-3 h-3 shrink-0" />
-                                  {customAmtVnd !== null ? `${t("custom_amount_taken_label")}: ${customK}k` : t("custom_amount_placeholder")}
+                                  {isPartial ? `${t("custom_amount_taken_label")}: ${(effectiveDeduct / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k` : t("custom_amount_placeholder")}
                                 </span>
-                                {customAmtVnd !== null && (
+                                {isPartial && (
                                   <span className="font-semibold text-emerald-600 whitespace-nowrap">{t("custom_amount_remaining")} {remainingVnd.toLocaleString("vi-VN")} đ</span>
                                 )}
                               </button>
@@ -1614,7 +1634,19 @@ function LamCongTotals() {
                   <button onClick={() => { setCustomDayAmounts_lc(p => { const n = { ...p }; delete n[customAmountDialogKey_lc!]; return n; }); setCustomAmountDialogKey_lc(null); }}
                     className="flex-1 h-12 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-2xl font-bold text-sm transition-all"
                   >{t("custom_amount_clear")}</button>
-                  <button onClick={() => { setCustomDayAmounts_lc(p => ({ ...p, [customAmountDialogKey_lc!]: tempCustomAmount_lc })); setCustomAmountDialogKey_lc(null); }}
+                  <button onClick={() => {
+                    const parsed = parseFloat(tempCustomAmount_lc);
+                    setCustomDayAmounts_lc(p => {
+                      const n = { ...p };
+                      if (!tempCustomAmount_lc.trim() || isNaN(parsed) || parsed <= 0 || parsed * 1000 >= maxInc) {
+                        delete n[customAmountDialogKey_lc!];
+                      } else {
+                        n[customAmountDialogKey_lc!] = String(parsed);
+                      }
+                      return n;
+                    });
+                    setCustomAmountDialogKey_lc(null);
+                  }}
                     className="flex-1 h-12 bg-[var(--cn-ink)] hover:opacity-90 text-[var(--cn-surface)] rounded-full font-bold text-sm transition-all"
                   >{t("action_save")}</button>
                 </div>
@@ -2315,13 +2347,18 @@ function HaiKhoanTotals() {
 
   // Sync print pair with global state changes and reset deductions
   useEffect(() => { setPrintWorkerId(workerId); }, [workerId]);
+  const loadedDayDeductKeyRef = useRef<string | null>(null);
   useEffect(() => {
     setPrintOwnerId(gardenOwnerId);
     setSelectedDeductIds(new Set());
     const key = gardenOwnerId && workerId
       ? dayDeductKeys.forJob(jobType ?? "hai_ca_phe", gardenOwnerId, workerId)
       : null;
-    if (!key) { setDeductedDayKeys(new Set()); setDeductedSecondaryKeys(new Set()); setDeductedOvertimeKeys(new Set()); setCustomDayAmounts({}); return; }
+    if (!key) {
+      setDeductedDayKeys(new Set()); setDeductedSecondaryKeys(new Set()); setDeductedOvertimeKeys(new Set()); setCustomDayAmounts({});
+      loadedDayDeductKeyRef.current = null;
+      return;
+    }
     try {
       const saved = localStorage.getItem(key);
       if (saved) {
@@ -2332,11 +2369,13 @@ function HaiKhoanTotals() {
         setCustomDayAmounts(customAmounts);
       } else { setDeductedDayKeys(new Set()); setDeductedSecondaryKeys(new Set()); setDeductedOvertimeKeys(new Set()); setCustomDayAmounts({}); }
     } catch { setDeductedDayKeys(new Set()); setDeductedSecondaryKeys(new Set()); setDeductedOvertimeKeys(new Set()); setCustomDayAmounts({}); }
+    loadedDayDeductKeyRef.current = key;
   }, [gardenOwnerId, workerId, jobType]);
 
   useEffect(() => {
     if (!gardenOwnerId || !workerId) return;
     const key = dayDeductKeys.forJob(jobType ?? "hai_ca_phe", gardenOwnerId, workerId);
+    if (loadedDayDeductKeyRef.current !== key) return;
     try {
       localStorage.setItem(key, JSON.stringify({
         dayKeys: Array.from(deductedDayKeys),
@@ -2344,6 +2383,7 @@ function HaiKhoanTotals() {
         otKeys: Array.from(deductedOvertimeKeys),
         customAmounts: customDayAmounts,
       }));
+      window.dispatchEvent(new CustomEvent("pephan:day-deduct-changed"));
     } catch {}
   }, [gardenOwnerId, workerId, jobType, deductedDayKeys, deductedSecondaryKeys, deductedOvertimeKeys, customDayAmounts]);
 

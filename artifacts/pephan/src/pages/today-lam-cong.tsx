@@ -7,6 +7,7 @@ import { calcSlotsTotalIncome } from "@/lib/slots-utils";
 import { useAppState } from "@/hooks/use-app-state";
 // @ts-ignore
 import { useGetWorkers, useGetGardenOwners, useGetRecords } from "@/lib/local-api-hooks";
+import { dayDeductKeys } from "@/lib/storage-keys";
 import { format, getDaysInMonth, parseISO } from "date-fns";
 import { vi } from "date-fns/locale";
 import { ChevronLeft, ChevronRight, ChevronDown, Check, CheckCircle, X, Divide, Plus, Edit2 } from "lucide-react";
@@ -520,6 +521,46 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
   // Use snapshot from selected day if available, otherwise use global setting
   const effectiveAdminSalary = filteredAttendance[selectedDay || todayStr]?.adminSalarySnapshot ?? adminSalary;
   const effectiveOvertimeRate = filteredAttendance[selectedDay || todayStr]?.overtimeRateSnapshot ?? overtimeRate;
+
+  // Load paid/deducted days from localStorage (synced with Tính tổng → Chọn ngày đã lấy tiền)
+  const loadPaidDayState = useCallback((): { keys: Set<string>; amounts: Record<string, string>; otKeys: Set<string> } => {
+    try {
+      if (isHaiNgayMode) {
+        if (!gardenOwnerId || !workerId) return { keys: new Set(), amounts: {}, otKeys: new Set() };
+        const raw = localStorage.getItem(dayDeductKeys.forJob(jobType ?? "hai_ca_phe", gardenOwnerId, workerId));
+        if (!raw) return { keys: new Set(), amounts: {}, otKeys: new Set() };
+        const parsed = JSON.parse(raw);
+        return {
+          keys: new Set(Array.isArray(parsed.dayKeys) ? parsed.dayKeys : []),
+          amounts: parsed.customAmounts && typeof parsed.customAmounts === "object" ? parsed.customAmounts : {},
+          otKeys: new Set(Array.isArray(parsed.otKeys) ? parsed.otKeys : []),
+        };
+      }
+      const pairKey = `w${workerId ?? 0}_g${gardenOwnerId ?? 0}`;
+      const rawKeys = localStorage.getItem(`pephan_day_deduct_keys_${pairKey}`);
+      const rawAmts = localStorage.getItem(`pephan_day_deduct_amounts_${pairKey}`);
+      return {
+        keys: new Set(rawKeys ? JSON.parse(rawKeys) : []),
+        amounts: rawAmts ? JSON.parse(rawAmts) : {},
+        otKeys: new Set(),
+      };
+    } catch {
+      return { keys: new Set(), amounts: {}, otKeys: new Set() };
+    }
+  }, [isHaiNgayMode, gardenOwnerId, workerId, jobType]);
+
+  const [paidDayState, setPaidDayState] = useState<{ keys: Set<string>; amounts: Record<string, string>; otKeys: Set<string> }>(() => loadPaidDayState());
+
+  useEffect(() => {
+    setPaidDayState(loadPaidDayState());
+    const onSync = () => setPaidDayState(loadPaidDayState());
+    window.addEventListener("pephan:day-deduct-changed", onSync);
+    window.addEventListener("storage", onSync);
+    return () => {
+      window.removeEventListener("pephan:day-deduct-changed", onSync);
+      window.removeEventListener("storage", onSync);
+    };
+  }, [loadPaidDayState]);
 
   const [workerRowOpen, setWorkerRowOpen] = useState(false);
   const [dupWarn, setDupWarn] = useState<{ dateStr: string; jobLabel: string; pendingFn: () => void } | null>(null);
@@ -1096,6 +1137,40 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
               tileStyle.boxShadow = `0 0 0 2px ${CN.accent}`;
             }
 
+            const deductKey = isHaiNgayMode ? `ngay_${dateStr}` : dateStr;
+            const isMarkedPaid = isWorked && paidDayState.keys.has(deductKey);
+            let isPaidFull = false;
+            let isPaidPartial = false;
+            let partialLabel = "";
+            if (isMarkedPaid && record) {
+              const wc = record.workerCount ?? 1;
+              const daySalary = record.adminSalarySnapshot ?? adminSalary;
+              const dayOtRate = record.overtimeRateSnapshot ?? overtimeRate;
+              const slotsTotal = calcSlotsTotalIncome(dateStr, wc, daySalary, dayOtRate);
+              const fullWage = isHaiNgayMode
+                ? (slotsTotal > 0
+                    ? slotsTotal
+                    : (record.customHours !== undefined
+                        ? (daySalary / 8) * record.customHours * 1000 * wc
+                        : daySalary * 1000 * wc) +
+                      (!record.customHours && paidDayState.otKeys.has(deductKey)
+                        ? dayOtRate * (record.overtimeHours ?? 0) * 1000 * wc
+                        : 0))
+                : (slotsTotal > 0 ? slotsTotal : calcDayIncome(daySalary, dayOtRate, record.overtimeHours, record.customHours) * wc);
+              const customStr = paidDayState.amounts[deductKey] ?? "";
+              const customNum = customStr.trim() !== "" && !isNaN(parseFloat(customStr)) ? parseFloat(customStr) : null;
+              const customVnd = customNum !== null && customNum > 0 ? customNum * 1000 : null;
+              if (fullWage > 0 && customVnd !== null && customVnd < fullWage) {
+                isPaidPartial = true;
+                const kVal = Math.round((customVnd / 1000) * 10) / 10;
+                partialLabel = `${kVal.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k`;
+              } else {
+                isPaidFull = true;
+              }
+            }
+
+            const slashColor = isToday && !isWorked ? "#FFFFFF" : CN.accent;
+
             return (
               <button
                 key={day}
@@ -1105,13 +1180,42 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
                 onTouchStart={() => handlePressStart(day)}
                 onTouchEnd={() => { handlePressEnd(); handleDayTap(day); }}
                 onClick={() => !('ontouchstart' in window) && handleDayTap(day)}
-                className="aspect-square flex flex-col items-center justify-center rounded-[11px] font-bold tabular-nums transition-transform active:scale-95 relative select-none"
+                className="aspect-square flex flex-col items-center justify-center rounded-[11px] font-bold tabular-nums transition-transform active:scale-95 relative select-none overflow-hidden"
                 style={{ ...tileStyle, fontFamily: CN.fontRounded }}
               >
-                <span className="text-[13px] leading-none">{day}</span>
-                {isHalf && <span className="text-[8px] leading-none font-extrabold mt-0.5 opacity-80">½</span>}
-                {isCustom && <span className="text-[8px] leading-none font-bold mt-0.5 opacity-80">{record.customHours}h</span>}
-                {hasOt && <span className="text-[8px] leading-none font-bold mt-0.5" style={{ color: CN.accent }}>+{record.overtimeHours}h</span>}
+                <span className={cn("text-[13px] leading-none", isPaidFull && "opacity-70")}>{day}</span>
+                {isPaidPartial ? (
+                  <span
+                    className="text-[8.5px] leading-none font-extrabold mt-0.5 truncate max-w-[92%]"
+                    style={{ color: CN.accent }}
+                  >
+                    {partialLabel}
+                  </span>
+                ) : (
+                  <>
+                    {isHalf && <span className={cn("text-[8px] leading-none font-extrabold mt-0.5", isPaidFull ? "opacity-55" : "opacity-80")}>½</span>}
+                    {isCustom && <span className={cn("text-[8px] leading-none font-bold mt-0.5", isPaidFull ? "opacity-55" : "opacity-80")}>{record.customHours}h</span>}
+                    {hasOt && <span className={cn("text-[8px] leading-none font-bold mt-0.5", isPaidFull && "opacity-65")} style={{ color: CN.accent }}>+{record.overtimeHours}h</span>}
+                  </>
+                )}
+                {isPaidFull && (
+                  <svg
+                    viewBox="0 0 100 100"
+                    preserveAspectRatio="none"
+                    className="absolute inset-0 w-full h-full pointer-events-none"
+                    aria-hidden="true"
+                  >
+                    <line
+                      x1="14"
+                      y1="86"
+                      x2="86"
+                      y2="14"
+                      stroke={slashColor}
+                      strokeWidth="9"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                )}
                 {isPeriodEnd && (
                   <ChevronRight className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5" style={{ color: CN.accent }} />
                 )}
@@ -1129,6 +1233,18 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-[4px] inline-block" style={{ background: CN.text }}></span>{t("legend_custom_h")}</span>
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-[4px] inline-block" style={{ background: CN.accentSoft }}></span>{t("legend_absent")}</span>
           <span className="flex items-center gap-1.5"><span className="w-3 h-3 rounded-[4px] inline-block" style={{ background: CN.accent }}></span>{t("legend_today")}</span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-3 h-3 rounded-[4px] inline-flex items-center justify-center relative overflow-hidden" style={{ background: CN.ink }}>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="w-full h-full">
+                <line x1="15" y1="85" x2="85" y2="15" stroke={CN.accent} strokeWidth="18" strokeLinecap="round" />
+              </svg>
+            </span>
+            Đã lấy hết
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="px-1 rounded-[4px] text-[9px] font-extrabold leading-tight" style={{ background: CN.ink, color: CN.accent }}>100k</span>
+            Đã lấy 1 phần
+          </span>
         </div>
         <p className="text-center text-[11px] mt-1.5" style={{ color: CN.tertiary, fontFamily: CN.fontBody }}>{t("legend_hint")}</p>
       </div>
