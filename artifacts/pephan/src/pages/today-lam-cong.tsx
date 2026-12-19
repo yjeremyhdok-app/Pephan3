@@ -1088,33 +1088,33 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
           {Array.from({ length: firstDayOfWeek }).map((_, i) => (
             <div key={`pad-${i}`} />
           ))}
-          {Array.from({ length: daysInMonth }, (_, i) => {
-            const day = i + 1;
-            const dateStr = makeDateStr(day);
-            const record = filteredAttendance[dateStr];
-            const isToday = dateStr === todayStr;
-            const isWorked = record?.status === "worked";
-            const isAbsent = record?.status === "absent";
-            const isHalf = isWorked && record.customHours === 4;
-            const isCustom = isWorked && record.customHours !== undefined && record.customHours !== 4;
-            const hasOt = isWorked && !record.customHours && record.overtimeHours > 0;
-            const isSelected = selectedDay === dateStr;
-            const hasWorkedRecord = record?.status === "worked";
+          {(() => {
+            const lastEndedDate = periods.length > 0
+              ? periods.reduce((max, p) => (p.endDate > max ? p.endDate : max), periods[0].endDate)
+              : null;
+            const nextPeriodDates = !isHaiNgayMode
+              ? Object.keys(filteredAttendance)
+                  .filter(d => !lastEndedDate || d > lastEndedDate)
+                  .sort()
+              : [];
+            const activePeriodStartDate = nextPeriodDates.length > 0 ? nextPeriodDates[0] : null;
+            return Array.from({ length: daysInMonth }, (_, i) => {
+              const day = i + 1;
+              const dateStr = makeDateStr(day);
+              const record = filteredAttendance[dateStr];
+              const isToday = dateStr === todayStr;
+              const isWorked = record?.status === "worked";
+              const isAbsent = record?.status === "absent";
+              const isHalf = isWorked && record.customHours === 4;
+              const isCustom = isWorked && record.customHours !== undefined && record.customHours !== 4;
+              const hasOt = isWorked && !record.customHours && record.overtimeHours > 0;
+              const isSelected = selectedDay === dateStr;
 
-            const periodIdx = !isHaiNgayMode ? getPeriodIndexForDate(periods, dateStr) : -1;
-            const periodColor = periodIdx >= 0 ? true : null;
+              const periodIdx = !isHaiNgayMode ? getPeriodIndexForDate(periods, dateStr) : -1;
+              const periodColor = periodIdx >= 0 ? true : null;
 
-            const isPeriodEnd = !isHaiNgayMode && hasWorkedRecord && periods.some(p => p.endDate === dateStr);
-            const isPeriodStart = !isHaiNgayMode && hasWorkedRecord && (() => {
-              if (periods.some(p => p.startDate === dateStr)) return true;
-              if (periods.length > 0) {
-                const last = periods[periods.length - 1];
-                const d = new Date(last.endDate + "T00:00:00");
-                d.setDate(d.getDate() + 1);
-                if (format(d, "yyyy-MM-dd") === dateStr) return true;
-              }
-              return false;
-            })();
+              const isPeriodEnd = !isHaiNgayMode && periods.some(p => p.endDate === dateStr);
+              const isPeriodStart = !isHaiNgayMode && (periods.some(p => p.startDate === dateStr) || dateStr === activePeriodStartDate);
 
             const tileStyle: React.CSSProperties =
               isWorked && !isHalf && !isCustom && periodColor
@@ -1216,15 +1216,24 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
                     />
                   </svg>
                 )}
-                {isPeriodEnd && (
-                  <ChevronRight className="absolute right-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5" style={{ color: CN.accent }} />
-                )}
                 {isPeriodStart && (
-                  <ChevronLeft className="absolute left-0 top-1/2 -translate-y-1/2 w-2.5 h-2.5 opacity-70" />
+                  <ChevronLeft
+                    className="absolute left-0.5 top-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none"
+                    strokeWidth={3}
+                    style={{ color: isToday && !record ? "#FFFFFF" : CN.accent }}
+                  />
+                )}
+                {isPeriodEnd && (
+                  <ChevronRight
+                    className="absolute right-0.5 top-1/2 -translate-y-1/2 w-3 h-3 pointer-events-none"
+                    strokeWidth={3}
+                    style={{ color: isToday && !record ? "#FFFFFF" : CN.accent }}
+                  />
                 )}
               </button>
             );
-          })}
+          });
+          })()}
         </div>
 
         <div className="flex flex-wrap gap-x-3.5 gap-y-1.5 mt-4 justify-center text-[11px] font-medium" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>
@@ -1239,11 +1248,11 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
                 <line x1="15" y1="85" x2="85" y2="15" stroke={CN.accent} strokeWidth="18" strokeLinecap="round" />
               </svg>
             </span>
-            Đã lấy hết
+            {t("legend_paid_full")}
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="px-1 rounded-[4px] text-[9px] font-extrabold leading-tight" style={{ background: CN.ink, color: CN.accent }}>100k</span>
-            Đã lấy 1 phần
+            <span className="px-1 rounded-[4px] text-[9px] font-extrabold leading-tight" style={{ background: CN.ink, color: CN.accent }}>xxk</span>
+            {t("legend_paid_partial")}
           </span>
         </div>
         <p className="text-center text-[11px] mt-1.5" style={{ color: CN.tertiary, fontFamily: CN.fontBody }}>{t("legend_hint")}</p>
