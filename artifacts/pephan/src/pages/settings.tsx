@@ -1,19 +1,19 @@
 import { useState, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "wouter";
 import {
   useGetWorkers, useCreateWorker, useUpdateWorker, useDeleteWorker,
   useGetGardenOwners, useCreateGardenOwner, useUpdateGardenOwner, useDeleteGardenOwner,
 } from "@/lib/local-api-hooks";
-import { Trash2, Check, X, Pencil, Hash } from "lucide-react";
-import { IcoThemNguoi, IcoThemChu, IcoCongViec, IcoKetHop, IcoCayNong, IcoCuoc, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoTinhBao, IcoScale, IcoXoa, IcoCaPheLogo, IcoTieuLogo, IcoPlus } from "@/components/icons/AppIcons";
+import { IcoThemNguoi, IcoThemChu, IcoCongViec, IcoKetHop, IcoCayNong, IcoCuoc, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoTinhBao, IcoScale, IcoXoa, IcoSua, IcoCheck, IcoClose, IcoCaPheLogo, IcoTieuLogo, IcoPlus } from "@/components/icons/AppIcons";
 import { useUITheme } from "@/hooks/use-ui-theme";
 import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { useAppState } from "@/hooks/use-app-state";
 import { useT } from "@/hooks/use-language";
 import { useLamCong } from "@/hooks/use-lam-cong";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
+import { WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
 
 const CUSTOM_JOBS_KEY = "pephan_custom_hai_khoans";
 type CalcType = "ho" | "sao_hecta" | "kg" | "bao" | "san_luong_kg";
@@ -305,7 +305,7 @@ export default function SettingsPage() {
                           className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 disabled:opacity-40 cursor-pointer"
                           style={{ backgroundColor: "var(--cn-ink)", color: "var(--cn-ink-inverse)" }}
                         >
-                          <Check className="w-4 h-4" />
+                          <IcoCheck className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
@@ -313,7 +313,7 @@ export default function SettingsPage() {
                           className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                           style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-secondary)" }}
                         >
-                          <X className="w-4 h-4" />
+                          <IcoClose className="w-4 h-4" />
                         </button>
                       </div>
                     ) : (
@@ -348,7 +348,7 @@ export default function SettingsPage() {
                           style={{ backgroundColor: active ? "rgba(255,255,255,0.14)" : "var(--cn-surface)", color: active ? "var(--cn-ink-inverse)" : "var(--cn-secondary)" }}
                           title="Sửa tên"
                         >
-                          <Pencil className="w-3.5 h-3.5" />
+                          <IcoSua className="w-4 h-4" />
                         </button>
                         <button
                           type="button"
@@ -357,7 +357,7 @@ export default function SettingsPage() {
                           style={{ backgroundColor: "var(--cn-accent-soft)", color: "var(--cn-accent)" }}
                           title="Xóa"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <IcoXoa className="w-4 h-4" />
                         </button>
                       </div>
                     )}
@@ -397,7 +397,7 @@ export default function SettingsPage() {
                       color: newJobName.trim() ? "var(--cn-ink-inverse)" : "var(--cn-tertiary)",
                     }}
                   >
-                    <Check className="w-[18px] h-[18px]" strokeWidth={2.75} />
+                    <IcoCheck className="w-[18px] h-[18px]" />
                   </button>
                   <button
                     type="button"
@@ -405,7 +405,7 @@ export default function SettingsPage() {
                     className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
                     style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-secondary)" }}
                   >
-                    <X className="w-[18px] h-[18px]" strokeWidth={2.5} />
+                    <IcoClose className="w-[18px] h-[18px]" />
                   </button>
                 </div>
               )}
@@ -523,7 +523,7 @@ export default function SettingsPage() {
                       className="w-5 h-5 rounded-full flex items-center justify-center shrink-0"
                       style={{ backgroundColor: checked ? "var(--cn-accent)" : "var(--cn-well)" }}
                     >
-                      {checked && <Check className="w-3 h-3 text-white" strokeWidth={3} />}
+                      {checked && <IcoCheck className="w-3 h-3 text-white" />}
                     </div>
                     <span className="text-[14px] font-bold" style={{ fontFamily: "var(--font-display)" }}>{job.label}</span>
                   </button>
@@ -588,7 +588,7 @@ export default function SettingsPage() {
                     className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                     style={{ backgroundColor: "var(--cn-ink)", color: "var(--cn-ink-inverse)" }}
                   >
-                    <Check className="w-4 h-4" />
+                    <IcoCheck className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
@@ -596,28 +596,28 @@ export default function SettingsPage() {
                     className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                     style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-secondary)" }}
                   >
-                    <X className="w-4 h-4" />
+                    <IcoClose className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
                 <div className="flex items-center px-3 py-2.5 gap-2.5">
-                  <PastelAvatar name={w.name} seed={`worker-${w.id}-${w.name}`} size={34} />
+                  <WorkerAvatarIcon size={36} />
                   <span className="font-bold text-[14.5px] flex-1 min-w-0 truncate" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{w.name}</span>
                   <button
                     type="button"
                     onClick={() => handleStartEditWorker(w)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
                     style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-secondary)" }}
                   >
-                    <Pencil className="w-3.5 h-3.5" />
+                    <IcoSua className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteWorker(w.id)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
                     style={{ backgroundColor: "var(--cn-accent-soft)", color: "var(--cn-accent)" }}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <IcoXoa className="w-4 h-4" />
                   </button>
                 </div>
               )}
@@ -683,7 +683,7 @@ export default function SettingsPage() {
                     className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                     style={{ backgroundColor: "var(--cn-ink)", color: "var(--cn-ink-inverse)" }}
                   >
-                    <Check className="w-4 h-4" />
+                    <IcoCheck className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
@@ -691,28 +691,28 @@ export default function SettingsPage() {
                     className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
                     style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-secondary)" }}
                   >
-                    <X className="w-4 h-4" />
+                    <IcoClose className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
                 <div className="flex items-center px-3 py-2.5 gap-2.5">
-                  <PastelAvatar name={g.name} seed={`owner-${g.id}-${g.name}`} size={34} />
+                  <OwnerAvatarIcon size={36} />
                   <span className="font-bold text-[14.5px] flex-1 min-w-0 truncate" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{g.name}</span>
                   <button
                     type="button"
                     onClick={() => handleStartEditGarden(g)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
                     style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-secondary)" }}
                   >
-                    <Pencil className="w-3.5 h-3.5" />
+                    <IcoSua className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleDeleteGarden(g.id)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
                     style={{ backgroundColor: "var(--cn-accent-soft)", color: "var(--cn-accent)" }}
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <IcoXoa className="w-4 h-4" />
                   </button>
                 </div>
               )}
@@ -726,155 +726,254 @@ export default function SettingsPage() {
     </div>
 
     {/* ── Xác nhận xoá người làm ───────────────────────── */}
-    {pendingDeleteWorker && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/35">
-        <div className="rounded-[30px] p-6 w-full max-w-sm" style={{ backgroundColor: "var(--cn-surface)", boxShadow: "var(--cn-dock-shadow)" }}>
-          <div className="flex flex-col items-center text-center gap-3 mb-5">
-            <div className="w-15 h-15 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--cn-accent-soft)" }}>
-              <IcoXoa className="w-8 h-8" />
-            </div>
-            <h3 className="font-extrabold text-[19px] leading-tight" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("del_worker_title")}</h3>
-            <p className="text-[13.5px] leading-relaxed" style={{ color: "var(--cn-secondary)" }}>
-              <span className="font-bold" style={{ color: "var(--cn-ink)" }}>"{pendingDeleteWorker.name}"</span>
-              <br />{t("confirm_del_worker")}
-            </p>
-          </div>
-          <div className="flex gap-2.5">
-            <button
-              type="button"
-              onClick={() => setPendingDeleteWorker(null)}
-              className="flex-1 py-3 rounded-full font-bold text-[14px] active:scale-95 transition-transform cursor-pointer"
-              style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
+    {createPortal(
+      <AnimatePresence>
+        {pendingDeleteWorker && (
+          <motion.div
+            key="del-worker-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setPendingDeleteWorker(null)}
+            className="fixed inset-0 z-[120] flex items-center justify-center p-6 no-print"
+            style={{ backgroundColor: "rgba(21, 23, 28, 0.38)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: 14 }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              onClick={e => e.stopPropagation()}
+              className="rounded-[30px] p-6 w-full max-w-sm"
+              style={{ backgroundColor: "var(--cn-surface)", boxShadow: "var(--cn-dock-shadow)" }}
             >
-              {t("del_job_cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={() => requirePin(confirmDeleteWorker)}
-              className="flex-1 py-3 rounded-full font-extrabold text-[14px] text-white active:scale-95 transition-transform cursor-pointer"
-              style={{ backgroundColor: "var(--cn-accent)", fontFamily: "var(--font-display)" }}
-            >
-              {t("del_job_confirm")}
-            </button>
-          </div>
-        </div>
-      </div>
+              <div className="flex flex-col items-center text-center gap-3 mb-6">
+                <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--cn-accent-soft)", color: "var(--cn-accent)" }}>
+                  <IcoXoa className="w-8 h-8" />
+                </div>
+                <h3 className="font-extrabold text-[20px] leading-tight tracking-[-0.02em]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("del_worker_title")}</h3>
+                <span className="inline-flex items-center px-3.5 py-1 rounded-full text-[13.5px] font-extrabold max-w-full truncate" style={{ backgroundColor: "var(--cn-canvas)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>
+                  {pendingDeleteWorker.name}
+                </span>
+                <p className="text-[13.5px] leading-relaxed" style={{ color: "var(--cn-secondary)" }}>
+                  {t("confirm_del_worker")}
+                </p>
+              </div>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteWorker(null)}
+                  className="flex-1 py-3.5 rounded-full font-bold text-[14.5px] active:scale-95 transition-transform cursor-pointer"
+                  style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
+                >
+                  {t("del_job_cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => requirePin(confirmDeleteWorker)}
+                  className="flex-1 py-3.5 rounded-full font-extrabold text-[14.5px] text-white active:scale-95 transition-transform cursor-pointer"
+                  style={{ backgroundColor: "var(--cn-accent)", fontFamily: "var(--font-display)" }}
+                >
+                  {t("del_job_confirm")}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>,
+      document.body
     )}
 
     {/* ── Xác nhận xoá chủ vườn ────────────────────────── */}
-    {pendingDeleteGarden && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/35">
-        <div className="rounded-[30px] p-6 w-full max-w-sm" style={{ backgroundColor: "var(--cn-surface)", boxShadow: "var(--cn-dock-shadow)" }}>
-          <div className="flex flex-col items-center text-center gap-3 mb-5">
-            <div className="w-15 h-15 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--cn-accent-soft)" }}>
-              <IcoXoa className="w-8 h-8" />
-            </div>
-            <h3 className="font-extrabold text-[19px] leading-tight" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("del_garden_title")}</h3>
-            <p className="text-[13.5px] leading-relaxed" style={{ color: "var(--cn-secondary)" }}>
-              <span className="font-bold" style={{ color: "var(--cn-ink)" }}>"{pendingDeleteGarden.name}"</span>
-              <br />{t("confirm_del_garden")}
-            </p>
-          </div>
-          <div className="flex gap-2.5">
-            <button
-              type="button"
-              onClick={() => setPendingDeleteGarden(null)}
-              className="flex-1 py-3 rounded-full font-bold text-[14px] active:scale-95 transition-transform cursor-pointer"
-              style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
+    {createPortal(
+      <AnimatePresence>
+        {pendingDeleteGarden && (
+          <motion.div
+            key="del-garden-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setPendingDeleteGarden(null)}
+            className="fixed inset-0 z-[120] flex items-center justify-center p-6 no-print"
+            style={{ backgroundColor: "rgba(21, 23, 28, 0.38)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: 14 }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              onClick={e => e.stopPropagation()}
+              className="rounded-[30px] p-6 w-full max-w-sm"
+              style={{ backgroundColor: "var(--cn-surface)", boxShadow: "var(--cn-dock-shadow)" }}
             >
-              {t("del_job_cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={() => requirePin(confirmDeleteGarden)}
-              className="flex-1 py-3 rounded-full font-extrabold text-[14px] text-white active:scale-95 transition-transform cursor-pointer"
-              style={{ backgroundColor: "var(--cn-accent)", fontFamily: "var(--font-display)" }}
-            >
-              {t("del_job_confirm")}
-            </button>
-          </div>
-        </div>
-      </div>
+              <div className="flex flex-col items-center text-center gap-3 mb-6">
+                <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--cn-accent-soft)", color: "var(--cn-accent)" }}>
+                  <IcoXoa className="w-8 h-8" />
+                </div>
+                <h3 className="font-extrabold text-[20px] leading-tight tracking-[-0.02em]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("del_garden_title")}</h3>
+                <span className="inline-flex items-center px-3.5 py-1 rounded-full text-[13.5px] font-extrabold max-w-full truncate" style={{ backgroundColor: "var(--cn-canvas)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>
+                  {pendingDeleteGarden.name}
+                </span>
+                <p className="text-[13.5px] leading-relaxed" style={{ color: "var(--cn-secondary)" }}>
+                  {t("confirm_del_garden")}
+                </p>
+              </div>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteGarden(null)}
+                  className="flex-1 py-3.5 rounded-full font-bold text-[14.5px] active:scale-95 transition-transform cursor-pointer"
+                  style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
+                >
+                  {t("del_job_cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => requirePin(confirmDeleteGarden)}
+                  className="flex-1 py-3.5 rounded-full font-extrabold text-[14.5px] text-white active:scale-95 transition-transform cursor-pointer"
+                  style={{ backgroundColor: "var(--cn-accent)", fontFamily: "var(--font-display)" }}
+                >
+                  {t("del_job_confirm")}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>,
+      document.body
     )}
 
     {/* ── Chọn kiểu tính khoán ──────────────────────────── */}
-    {pendingCalcJobKey && (
-      <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/35">
-        <div className="rounded-t-[30px] w-full max-w-md p-5 pb-10 space-y-3" style={{ backgroundColor: "var(--cn-surface)", boxShadow: "var(--cn-dock-shadow)" }}>
-          <div className="w-10 h-1 rounded-full mx-auto mb-1" style={{ backgroundColor: "var(--cn-well)" }} />
-          <div className="flex justify-between items-center pb-1">
-            <h3 className="font-extrabold text-[19px]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("calc_type_dialog_title")}</h3>
-            <button
-              type="button"
-              onClick={() => { setPendingCalcJobKey(null); navigate("/"); }}
-              className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer"
-              style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-secondary)" }}
+    {createPortal(
+      <AnimatePresence>
+        {pendingCalcJobKey && (
+          <motion.div
+            key="calc-type-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => { setPendingCalcJobKey(null); navigate("/"); }}
+            className="fixed inset-0 z-[120] flex items-end justify-center no-print"
+            style={{ backgroundColor: "rgba(21, 23, 28, 0.38)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
+          >
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              onClick={e => e.stopPropagation()}
+              className="rounded-t-[30px] w-full max-w-md p-5 space-y-3"
+              style={{
+                backgroundColor: "var(--cn-surface)",
+                boxShadow: "0 -10px 32px rgba(21, 23, 28, 0.12)",
+                paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))",
+              }}
             >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          <div className="space-y-2">
-            {[
-              { key: "ho" as CalcType,           icon: <IcoTinhHo className="w-6 h-6" />,    title: t("calc_type_ho"),    desc: t("calc_type_ho_desc") },
-              { key: "sao_hecta" as CalcType,    icon: <IcoTinhHecta className="w-6 h-6" />, title: t("calc_type_sao"),   desc: t("calc_type_sao_desc") },
-              { key: "kg" as CalcType,           icon: <IcoTinhKg className="w-6 h-6" />,    title: t("calc_type_kg"),    desc: t("calc_type_kg_desc") },
-              { key: "bao" as CalcType,          icon: <IcoTinhBao className="w-6 h-6" />,   title: t("calc_type_bao"),   desc: t("calc_type_bao_desc") },
-              { key: "san_luong_kg" as CalcType, icon: <IcoScale className="w-6 h-6" />,     title: t("calc_type_sl_kg"), desc: t("calc_type_sl_kg_desc") },
-            ].map(opt => (
-              <button
-                key={opt.key}
-                type="button"
-                onClick={() => handleSelectCalcType(opt.key)}
-                className="w-full flex items-center gap-3.5 p-3.5 rounded-[22px] text-left active:scale-[0.98] transition-transform cursor-pointer"
-                style={{ backgroundColor: "var(--cn-canvas)" }}
-              >
-                <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-ink)" }}>
-                  {opt.icon}
-                </div>
-                <div className="min-w-0">
-                  <p className="font-extrabold text-[15px]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{opt.title}</p>
-                  <p className="text-[12px] font-medium mt-0.5" style={{ color: "var(--cn-secondary)" }}>{opt.desc}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
+              <div className="w-10 h-1.5 rounded-full mx-auto mb-1" style={{ backgroundColor: "var(--cn-well)" }} />
+              <div className="flex justify-between items-center pb-1">
+                <h3 className="font-extrabold text-[19px] tracking-[-0.02em]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("calc_type_dialog_title")}</h3>
+                <button
+                  type="button"
+                  onClick={() => { setPendingCalcJobKey(null); navigate("/"); }}
+                  className="w-9 h-9 rounded-full flex items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                  style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-secondary)" }}
+                >
+                  <IcoClose className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-2">
+                {[
+                  { key: "ho" as CalcType,           icon: <IcoTinhHo className="w-6 h-6" />,    title: t("calc_type_ho"),    desc: t("calc_type_ho_desc") },
+                  { key: "sao_hecta" as CalcType,    icon: <IcoTinhHecta className="w-6 h-6" />, title: t("calc_type_sao"),   desc: t("calc_type_sao_desc") },
+                  { key: "kg" as CalcType,           icon: <IcoTinhKg className="w-6 h-6" />,    title: t("calc_type_kg"),    desc: t("calc_type_kg_desc") },
+                  { key: "bao" as CalcType,          icon: <IcoTinhBao className="w-6 h-6" />,   title: t("calc_type_bao"),   desc: t("calc_type_bao_desc") },
+                  { key: "san_luong_kg" as CalcType, icon: <IcoScale className="w-6 h-6" />,     title: t("calc_type_sl_kg"), desc: t("calc_type_sl_kg_desc") },
+                ].map(opt => (
+                  <button
+                    key={opt.key}
+                    type="button"
+                    onClick={() => handleSelectCalcType(opt.key)}
+                    className="w-full flex items-center gap-3.5 p-3.5 rounded-[22px] text-left active:scale-[0.98] transition-transform cursor-pointer"
+                    style={{ backgroundColor: "var(--cn-canvas)" }}
+                  >
+                    <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-ink)" }}>
+                      {opt.icon}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-extrabold text-[15px]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{opt.title}</p>
+                      <p className="text-[12px] font-medium mt-0.5" style={{ color: "var(--cn-secondary)" }}>{opt.desc}</p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>,
+      document.body
     )}
 
     {/* ── Xác nhận xoá công việc ────────────────────────── */}
-    {pendingDeleteJob && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-6 bg-black/35">
-        <div className="rounded-[30px] p-6 w-full max-w-sm" style={{ backgroundColor: "var(--cn-surface)", boxShadow: "var(--cn-dock-shadow)" }}>
-          <div className="flex flex-col items-center text-center gap-3 mb-5">
-            <div className="w-15 h-15 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--cn-accent-soft)" }}>
-              <IcoXoa className="w-8 h-8" />
-            </div>
-            <h3 className="font-extrabold text-[19px] leading-tight" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("del_job_title")}</h3>
-            <p className="text-[13.5px] leading-relaxed" style={{ color: "var(--cn-secondary)" }}>
-              {t("del_job_msg")} <span className="font-bold" style={{ color: "var(--cn-ink)" }}>"{pendingDeleteJob.label}"</span>
-            </p>
-          </div>
-          <div className="flex gap-2.5">
-            <button
-              type="button"
-              onClick={() => setPendingDeleteJob(null)}
-              className="flex-1 py-3 rounded-full font-bold text-[14px] active:scale-95 transition-transform cursor-pointer"
-              style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
+    {createPortal(
+      <AnimatePresence>
+        {pendingDeleteJob && (
+          <motion.div
+            key="del-job-modal"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            onClick={() => setPendingDeleteJob(null)}
+            className="fixed inset-0 z-[120] flex items-center justify-center p-6 no-print"
+            style={{ backgroundColor: "rgba(21, 23, 28, 0.38)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92, y: 14 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.92, y: 14 }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              onClick={e => e.stopPropagation()}
+              className="rounded-[30px] p-6 w-full max-w-sm"
+              style={{ backgroundColor: "var(--cn-surface)", boxShadow: "var(--cn-dock-shadow)" }}
             >
-              {t("del_job_cancel")}
-            </button>
-            <button
-              type="button"
-              onClick={() => requirePin(confirmDeleteCustomJob)}
-              className="flex-1 py-3 rounded-full font-extrabold text-[14px] text-white active:scale-95 transition-transform cursor-pointer"
-              style={{ backgroundColor: "var(--cn-accent)", fontFamily: "var(--font-display)" }}
-            >
-              {t("del_job_confirm")}
-            </button>
-          </div>
-        </div>
-      </div>
+              <div className="flex flex-col items-center text-center gap-3 mb-6">
+                <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ backgroundColor: "var(--cn-accent-soft)", color: "var(--cn-accent)" }}>
+                  <IcoXoa className="w-8 h-8" />
+                </div>
+                <h3 className="font-extrabold text-[20px] leading-tight tracking-[-0.02em]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("del_job_title")}</h3>
+                <span className="inline-flex items-center px-3.5 py-1 rounded-full text-[13.5px] font-extrabold max-w-full truncate" style={{ backgroundColor: "var(--cn-canvas)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>
+                  {pendingDeleteJob.label}
+                </span>
+                <p className="text-[13.5px] leading-relaxed" style={{ color: "var(--cn-secondary)" }}>
+                  {t("del_job_msg")}
+                </p>
+              </div>
+              <div className="flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPendingDeleteJob(null)}
+                  className="flex-1 py-3.5 rounded-full font-bold text-[14.5px] active:scale-95 transition-transform cursor-pointer"
+                  style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
+                >
+                  {t("del_job_cancel")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => requirePin(confirmDeleteCustomJob)}
+                  className="flex-1 py-3.5 rounded-full font-extrabold text-[14.5px] text-white active:scale-95 transition-transform cursor-pointer"
+                  style={{ backgroundColor: "var(--cn-accent)", fontFamily: "var(--font-display)" }}
+                >
+                  {t("del_job_confirm")}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>,
+      document.body
     )}
 
     {/* ── PIN Verify Dialog ────────────────────────────── */}

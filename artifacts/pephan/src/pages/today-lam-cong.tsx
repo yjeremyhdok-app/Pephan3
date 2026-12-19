@@ -1898,8 +1898,8 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
             >
               <div className="rounded-[30px] p-6 w-full max-w-sm" style={{ background: CN.surface, boxShadow: CN.dockShadow }}>
                 <div className="flex flex-col items-center text-center gap-3 mb-5">
-                  <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: CN.accentSoft }}>
-                    <IcoXoa className="w-9 h-9" />
+                  <div className="w-16 h-16 rounded-full flex items-center justify-center" style={{ background: CN.accentSoft, color: CN.accent }}>
+                    <IcoXoa className="w-8 h-8" />
                   </div>
                   <div>
                     <h3 className="font-extrabold text-[19px]" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("reset_confirm_title")}</h3>

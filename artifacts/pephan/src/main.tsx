@@ -2,6 +2,11 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
 
+const isAndroid = /Android/i.test(navigator.userAgent);
+if (isAndroid) {
+  document.documentElement.classList.add("is-android");
+}
+
 const isEditableTarget = (target: EventTarget | null) =>
   target instanceof HTMLElement &&
   Boolean(target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]'));
@@ -17,12 +22,14 @@ document.addEventListener("contextmenu", (e) => {
 });
 
 // Safari exposes pinch and gesture zoom through these non-standard events.
-// The viewport meta tag handles normal browser zoom; these guards cover the
-// native gesture path used by iOS long-press/double-tap interactions.
-for (const eventName of ["gesturestart", "gesturechange", "gestureend", "dblclick"]) {
-  document.addEventListener(eventName, (e) => {
-    if (!isEditableTarget(e.target)) e.preventDefault();
-  }, { passive: false });
+// Skip non-passive gesture listeners on Android Chrome so the browser can
+// scroll and respond to taps immediately without waiting on the main thread.
+if (!isAndroid) {
+  for (const eventName of ["gesturestart", "gesturechange", "gestureend", "dblclick"]) {
+    document.addEventListener(eventName, (e) => {
+      if (!isEditableTarget(e.target)) e.preventDefault();
+    }, { passive: false });
+  }
 }
 
 createRoot(document.getElementById("root")!).render(<App />);

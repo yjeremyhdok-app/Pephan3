@@ -106,7 +106,7 @@ export function SwitchFAB() {
         className="pephan-fab fixed z-30 flex flex-col items-end gap-2.5"
         style={{
           right: "max(1.25rem, env(safe-area-inset-right, 0px))",
-          bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))",
+          bottom: "calc(5.625rem + env(safe-area-inset-bottom, 0px))",
         }}
       >
         <AnimatePresence>
@@ -226,7 +226,7 @@ export function GardenSwitchFAB() {
         className="pephan-fab-garden fixed z-30 flex flex-col items-end gap-2.5"
         style={{
           right: "calc(max(1.25rem, env(safe-area-inset-right, 0px)) + 3.625rem)",
-          bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))",
+          bottom: "calc(5.625rem + env(safe-area-inset-bottom, 0px))",
         }}
       >
         <AnimatePresence>
@@ -347,7 +347,7 @@ export function CombineModeFAB() {
         className="pephan-fab-left fixed z-30 flex flex-col items-start gap-2.5"
         style={{
           left: "max(1.25rem, env(safe-area-inset-left, 0px))",
-          bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))",
+          bottom: "calc(5.625rem + env(safe-area-inset-bottom, 0px))",
         }}
       >
         <AnimatePresence>

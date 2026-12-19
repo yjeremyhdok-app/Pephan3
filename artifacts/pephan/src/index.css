@@ -257,7 +257,7 @@ html, body, #root, #root * {
   overflow: hidden;
   overscroll-behavior: none;
   padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
+  padding-bottom: 0;
   padding-left: env(safe-area-inset-left);
   padding-right: env(safe-area-inset-right);
   background-color: var(--cn-canvas);
@@ -307,10 +307,15 @@ button:active, [role="button"]:active, a:active {
 }
 
 .pephan-phone header,
-.pephan-phone header *,
-.pephan-phone .pephan-dock,
-.pephan-phone .pephan-dock * {
-  touch-action: none;
+.pephan-phone .pephan-dock {
+  touch-action: manipulation;
+  will-change: transform;
+}
+
+.pephan-phone .pephan-fab,
+.pephan-phone .pephan-fab-garden,
+.pephan-phone .pephan-fab-left {
+  will-change: transform;
 }
 
 .pephan-phone main {
@@ -318,6 +323,7 @@ button:active, [role="button"]:active, a:active {
   overscroll-behavior-y: contain;
   touch-action: pan-x pan-y;
   -webkit-overflow-scrolling: touch;
+  will-change: scroll-position;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -657,5 +663,58 @@ html, body {
   }
   .pephan-dock {
     max-width: 820px !important;
+  }
+}
+
+/* ═══════════════════════════════════════════════════
+   ANDROID CHROMIUM SMOOTHNESS OPTIMIZATIONS
+   Avoids expensive GPU readback blurs, heavy shadow
+   spreads, and layout-thrashing transition-all while
+   keeping the exact Corner Nook visual design intact.
+   ═══════════════════════════════════════════════════ */
+html.is-android * {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+html.is-android .transition-all {
+  transition-property: transform, opacity, background-color, color, border-color !important;
+}
+
+html.is-android .pephan-dock-capsule,
+html.is-android .pephan-dock-menu-btn,
+html.is-android .pephan-fab,
+html.is-android .pephan-fab-garden,
+html.is-android .pephan-fab-left {
+  box-shadow: 0 6px 14px rgba(21, 23, 28, 0.14) !important;
+}
+
+html.is-android.dark .pephan-dock-capsule,
+html.is-android.dark .pephan-dock-menu-btn,
+html.is-android.dark .pephan-fab,
+html.is-android.dark .pephan-fab-garden,
+html.is-android.dark .pephan-fab-left {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Replace heavy translucent blur scrims with clean flat scrims on Android */
+html.is-android .fixed.inset-0[style*="backdrop-filter"],
+html.is-android .fixed.inset-0[class*="backdrop-blur"],
+html.is-android .absolute.inset-0[class*="backdrop-blur"] {
+  background-color: rgba(21, 23, 28, 0.48) !important;
+}
+
+/* Keep header height constant during scroll on Android to eliminate layout thrash & jitter */
+html.is-android .pephan-pills-collapse {
+  grid-template-rows: 1fr !important;
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+  pointer-events: auto !important;
+  padding-top: 0.625rem !important;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  html.is-android .pephan-pills-collapse {
+    padding-top: 0.375rem !important;
   }
 }

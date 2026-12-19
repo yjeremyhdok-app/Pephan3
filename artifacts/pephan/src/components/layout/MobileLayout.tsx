@@ -280,23 +280,26 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const el = mainRef.current;
     if (!el) return;
-    const onScroll = () => {
+    let rafId = 0;
+    const updateScroll = () => {
+      rafId = 0;
       const y = el.scrollTop;
       const delta = y - lastScrollY.current;
-      setScrolled(y > 16);
+      const nextScrolled = y > 16;
+      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
       if (y <= 32) {
-        setTabBarVisible(true);
-        setPillsVisible(true);
+        setTabBarVisible((prev) => (prev ? prev : true));
+        setPillsVisible((prev) => (prev ? prev : true));
         pillsLockUntil.current = 0;
       } else if (Date.now() >= pillsLockUntil.current) {
-        if (delta > 8 && y > 40) {
-          setTabBarVisible(false);
+        if (delta > 12 && y > 48) {
+          setTabBarVisible((prev) => (prev ? false : prev));
           setPillsVisible((prev) => {
             if (prev) pillsLockUntil.current = Date.now() + 260;
             return false;
           });
-        } else if (delta < -8) {
-          setTabBarVisible(true);
+        } else if (delta < -12) {
+          setTabBarVisible((prev) => (prev ? prev : true));
           setPillsVisible((prev) => {
             if (!prev) pillsLockUntil.current = Date.now() + 260;
             return true;
@@ -305,27 +308,74 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
       }
       lastScrollY.current = y;
     };
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(updateScroll);
+    };
     el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
+    return () => {
+      el.removeEventListener("scroll", onScroll);
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {
-    let rafId: number;
-    const checkModals = () => {
-      const backdrops = document.querySelectorAll(".fixed.inset-0");
-      const hasReal = Array.from(backdrops).some(el => {
-        if ((el as HTMLElement).classList.contains("pointer-events-none")) return false;
-        const z = parseInt(window.getComputedStyle(el as HTMLElement).zIndex || "0");
-        return !isNaN(z) && z >= 30;
-      });
-      setIsModalOpen(hasReal);
+    let rafId = 0;
+    const getZFromClass = (el: HTMLElement): number => {
+      if (el.style.zIndex) {
+        const inlineZ = parseInt(el.style.zIndex, 10);
+        if (!Number.isNaN(inlineZ)) return inlineZ;
+      }
+      const cls = el.className;
+      if (typeof cls === "string") {
+        const bracketMatch = cls.match(/\bz-\[(\d+)\]/);
+        if (bracketMatch) return parseInt(bracketMatch[1], 10);
+        const stdMatch = cls.match(/\bz-(\d+)\b/);
+        if (stdMatch) return parseInt(stdMatch[1], 10);
+      }
+      return 0;
     };
-    const observer = new MutationObserver(() => {
-      cancelAnimationFrame(rafId);
+    const mayAffectModal = (nodes: NodeList): boolean => {
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        if (node.nodeType !== 1) continue;
+        const el = node as HTMLElement;
+        if (typeof el.className === "string" && el.className.includes("fixed")) return true;
+        if (el.firstElementChild && el.querySelector(".fixed.inset-0")) return true;
+      }
+      return false;
+    };
+    const checkModals = () => {
+      rafId = 0;
+      const backdrops = document.querySelectorAll(".fixed.inset-0");
+      let hasReal = false;
+      for (let i = 0; i < backdrops.length; i++) {
+        const el = backdrops[i] as HTMLElement;
+        if (el.classList.contains("pointer-events-none")) continue;
+        if (getZFromClass(el) >= 30) {
+          hasReal = true;
+          break;
+        }
+      }
+      setIsModalOpen((prev) => (prev === hasReal ? prev : hasReal));
+    };
+    const observer = new MutationObserver((mutations) => {
+      let relevant = false;
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        if (mayAffectModal(m.addedNodes) || mayAffectModal(m.removedNodes)) {
+          relevant = true;
+          break;
+        }
+      }
+      if (!relevant) return;
+      if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(checkModals);
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => { observer.disconnect(); cancelAnimationFrame(rafId); };
+    return () => {
+      observer.disconnect();
+      if (rafId) cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {
@@ -601,7 +651,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
             <div
               aria-hidden={!pillsVisible}
               className={cn(
-                "grid transition-[grid-template-rows,opacity,transform,padding-top] duration-200 ease-out",
+                "pephan-pills-collapse grid transition-[grid-template-rows,opacity,transform,padding-top] duration-200 ease-out",
                 pillsVisible
                   ? "grid-rows-[1fr] opacity-100 translate-y-0 pt-2.5 landscape:pt-1.5"
                   : "grid-rows-[0fr] opacity-0 -translate-y-2 pt-0 pointer-events-none",
@@ -716,7 +766,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
           className="pephan-dock fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl z-30 no-print px-5"
           animate={{ y: tabBarVisible && !isModalOpen ? 0 : 120 }}
           transition={{ type: "spring", damping: 28, stiffness: 300 }}
-          style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}
+          style={{ paddingBottom: "max(14px, env(safe-area-inset-bottom, 0px))", willChange: "transform" }}
         >
           <div className="flex items-center gap-[10px]">
             {/* White Capsule with 4 Tabs */}
