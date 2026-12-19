@@ -105,7 +105,7 @@ export function SwitchFAB() {
         ref={ref}
         className="pephan-fab fixed z-30 flex flex-col items-end gap-2.5"
         style={{
-          right: "max(1rem, env(safe-area-inset-right, 0px))",
+          right: "max(1.25rem, env(safe-area-inset-right, 0px))",
           bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))",
         }}
       >
@@ -223,8 +223,11 @@ export function GardenSwitchFAB() {
       )}
       <div
         ref={ref}
-        className="fixed right-[4.625rem] z-30 flex flex-col items-end gap-2.5"
-        style={{ bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))" }}
+        className="pephan-fab-garden fixed z-30 flex flex-col items-end gap-2.5"
+        style={{
+          right: "calc(max(1.25rem, env(safe-area-inset-right, 0px)) + 3.625rem)",
+          bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))",
+        }}
       >
         <AnimatePresence>
           {open && (
@@ -341,8 +344,11 @@ export function CombineModeFAB() {
       )}
       <div
         ref={ref}
-        className="fixed left-4 z-30 flex flex-col items-start gap-2.5"
-        style={{ bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))" }}
+        className="pephan-fab-left fixed z-30 flex flex-col items-start gap-2.5"
+        style={{
+          left: "max(1.25rem, env(safe-area-inset-left, 0px))",
+          bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))",
+        }}
       >
         <AnimatePresence>
           {open && (

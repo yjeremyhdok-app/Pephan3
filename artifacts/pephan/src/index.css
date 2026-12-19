@@ -222,19 +222,29 @@ html.dark[data-os-theme] {
 
 html, body {
   overscroll-behavior: none;
+  overscroll-behavior-x: none;
   overscroll-behavior-y: none;
-  touch-action: pan-x pan-y;
+  touch-action: pan-y;
   -webkit-text-size-adjust: 100%;
   height: 100%;
   background-color: var(--cn-canvas);
   color: var(--cn-text);
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 html, body, #root, #root * {
   -webkit-touch-callout: none !important;
   -webkit-user-select: none !important;
   user-select: none !important;
-  touch-action: pan-x pan-y;
+  touch-action: pan-y;
 }
 
 #root {
@@ -274,6 +284,24 @@ button:active, [role="button"]:active, a:active {
 
 .overflow-y-auto, .overflow-x-auto, .overflow-auto {
   -webkit-overflow-scrolling: touch;
+}
+
+#root .overflow-x-auto,
+#root .overflow-auto,
+#root [data-allow-pan-x] {
+  touch-action: pan-x pan-y;
+}
+
+.pephan-phone main {
+  overscroll-behavior-x: none;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.pephan-phone main::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
 }
 
 @layer base {
@@ -547,8 +575,8 @@ html, body {
   }
   .pephan-phone .pephan-dock {
     max-width: none !important;
-    padding-left: max(1rem, env(safe-area-inset-left));
-    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-left: max(1.25rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.25rem, env(safe-area-inset-right, 0px));
     padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important;
   }
   .pephan-phone .pephan-dock-capsule {
@@ -565,7 +593,15 @@ html, body {
     height: 52px !important;
   }
   .pephan-fab {
-    right: max(1rem, env(safe-area-inset-right)) !important;
+    right: max(1.25rem, env(safe-area-inset-right, 0px)) !important;
+    bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .pephan-fab-garden {
+    right: calc(max(1.25rem, env(safe-area-inset-right, 0px)) + 3.625rem) !important;
+    bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  .pephan-fab-left {
+    left: max(1.25rem, env(safe-area-inset-left, 0px)) !important;
     bottom: calc(4.4rem + env(safe-area-inset-bottom, 0px)) !important;
   }
   #root { padding: 0 !important; }

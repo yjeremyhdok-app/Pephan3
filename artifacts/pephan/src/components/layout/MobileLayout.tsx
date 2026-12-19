@@ -660,7 +660,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
         {/* ── Main Scroll Area ──────────────────────────────────── */}
         <main
           ref={mainRef}
-          className="flex-1 overflow-y-auto relative z-0"
+          className="flex-1 overflow-y-auto overflow-x-hidden hide-scrollbar relative z-0"
           style={{
             backgroundColor: CN.canvas,
             paddingBottom: "calc(120px + env(safe-area-inset-bottom, 0px))",
@@ -876,7 +876,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
                 transition={{ type: "spring", damping: 28, stiffness: 320 }}
-                className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-lg md:max-w-xl max-h-[88dvh] landscape:max-h-[92dvh] overflow-y-auto z-50 no-print"
+                className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-lg md:max-w-xl max-h-[88dvh] landscape:max-h-[92dvh] overflow-y-auto hide-scrollbar z-50 no-print"
                 style={{
                   backgroundColor: CN.surface,
                   borderRadius: "30px 30px 0 0",
@@ -1060,7 +1060,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                     <IcoClose className="w-[17px] h-[17px]" />
                   </NookCircleButton>
                 </div>
-                <div className="flex-1 overflow-y-auto px-1">
+                <div className="flex-1 overflow-y-auto hide-scrollbar px-1">
                   <SearchPage onClose={() => setShowSearchOverlay(false)} />
                 </div>
               </motion.div>
