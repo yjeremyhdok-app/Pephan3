@@ -1,18 +1,12 @@
 import { Link, useLocation } from "wouter";
 import {
   ChevronDown,
-  Search,
   ArrowLeft,
   CheckCircle,
   Bell,
   ChevronRight,
   X,
-  Sun,
-  Moon,
   LayoutGrid,
-  Settings,
-  SlidersHorizontal,
-  Info,
 } from "lucide-react";
 import SearchPage from "@/pages/search";
 import { useAppState } from "@/hooks/use-app-state";
@@ -28,10 +22,22 @@ import { useNotification, getSmartReminders } from "@/components/ui/Notification
 import { sound } from "@/lib/sound";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar, NookCircleButton } from "@/components/corner-nook/CornerNookPrimitives";
+import { NookCircleButton } from "@/components/corner-nook/CornerNookPrimitives";
 import { WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
 import { PephanLogoMark } from "@/components/corner-nook/PephanLogoMark";
-import { IcoDockSun, IcoDockClock, IcoDockBars, IcoDockWallet } from "@/components/icons/AppIcons";
+import {
+  IcoDockSun,
+  IcoDockClock,
+  IcoDockBars,
+  IcoDockWallet,
+  IcoBack,
+  IcoSearch,
+  IcoMatTrang,
+  IcoCaiDat,
+  IcoSliders,
+  IcoThongTin,
+  IcoClose,
+} from "@/components/icons/AppIcons";
 
 const EDGE_PX = 28;
 const SWIPE_MIN_PX = 72;
@@ -376,7 +382,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
       style={{ backgroundColor: CN.canvas }}
     >
       <div
-        className="w-full max-w-md md:max-w-xl lg:max-w-2xl h-[100dvh] relative pephan-phone flex flex-col print-container overflow-hidden"
+        className="w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl h-[100dvh] relative pephan-phone flex flex-col print-container overflow-hidden"
         style={{ backgroundColor: CN.canvas }}
       >
         {/* Swipe-back edge indicator */}
@@ -453,7 +459,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                   onClick={() => (window.history.length > 1 ? window.history.back() : navigate("/"))}
                   aria-label="Quay lại"
                 >
-                  <ArrowLeft className="w-5 h-5" strokeWidth={2.4} />
+                  <IcoBack className="w-[19px] h-[19px]" />
                 </NookCircleButton>
               )}
               <Link
@@ -476,7 +482,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 onClick={() => { haptics.select(); setShowSearchOverlay(true); }}
                 aria-label={t("search_placeholder")}
               >
-                <Search className="w-[18px] h-[18px]" strokeWidth={2.3} />
+                <IcoSearch className="w-[19px] h-[19px]" />
               </NookCircleButton>
 
               {SHOW_NOTIFICATIONS_BELL && (
@@ -563,9 +569,9 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 aria-label="Đổi giao diện"
               >
                 {theme === "dark" ? (
-                  <Sun className="w-[18px] h-[18px]" strokeWidth={2.3} />
+                  <IcoDockSun className="w-[20px] h-[20px]" />
                 ) : (
-                  <Moon className="w-[18px] h-[18px]" strokeWidth={2.3} />
+                  <IcoMatTrang className="w-[19px] h-[19px]" />
                 )}
               </NookCircleButton>
             </div>
@@ -576,7 +582,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
             <div className="flex gap-2.5 landscape:gap-2">
               <div
                 data-tour-step="step-worker"
-                className="flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
+                className="pephan-worker-pill flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
                 style={{ backgroundColor: CN.surface }}
               >
                 <div
@@ -615,7 +621,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
 
               <div
                 data-tour-step="step-garden"
-                className="flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
+                className="pephan-worker-pill flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
                 style={{ backgroundColor: CN.surface }}
               >
                 <div
@@ -676,7 +682,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
 
         {/* ── Signature Corner Nook Split Floating Dock ────────── */}
         <motion.nav
-          className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-xl lg:max-w-2xl z-30 no-print px-5"
+          className="pephan-dock fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl z-30 no-print px-5"
           animate={{ y: tabBarVisible && !isModalOpen ? 0 : 120 }}
           transition={{ type: "spring", damping: 28, stiffness: 300 }}
           style={{ paddingBottom: "calc(14px + env(safe-area-inset-bottom, 0px))" }}
@@ -684,7 +690,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
           <div className="flex items-center gap-[10px]">
             {/* White Capsule with 4 Tabs */}
             <div
-              className="flex-1 flex items-center rounded-full p-[6px]"
+              className="pephan-dock-capsule flex-1 flex items-center rounded-full p-[6px]"
               style={{
                 height: 64,
                 backgroundColor: CN.surface,
@@ -699,15 +705,15 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                     href={path}
                     {...(tour ? { "data-tour-step": tour } : {})}
                     onClick={() => haptics.select()}
-                    className="flex-1 h-[52px] rounded-full flex flex-col items-center justify-center gap-[3px] transition-all active:scale-[0.95] whitespace-nowrap"
+                    className="pephan-dock-tab flex-1 h-[52px] rounded-full flex flex-col items-center justify-center gap-[3px] transition-all active:scale-[0.95] whitespace-nowrap min-w-0 px-1"
                     style={{
                       backgroundColor: isActive ? CN.canvas : "transparent",
                       color: isActive ? CN.ink : CN.tertiary,
                     }}
                   >
-                    <Icon className="w-[21px] h-[21px]" />
+                    <Icon className="w-[21px] h-[21px] shrink-0" />
                     <span
-                      className="text-[10.5px] font-bold leading-none truncate max-w-[68px]"
+                      className="text-[10.5px] font-bold leading-none truncate max-w-full"
                       style={{ fontFamily: CN.fontRounded }}
                     >
                       {label}
@@ -720,7 +726,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
             {/* Detached 64px Ink Circular Disc (Menu) + Tomato Dot */}
             <button
               onClick={() => { haptics.select(); setIsMenuSheetOpen(true); }}
-              className="relative rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-[0.95]"
+              className="pephan-dock-menu-btn relative rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-[0.95]"
               style={{
                 width: 64,
                 height: 64,
@@ -870,7 +876,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
                 transition={{ type: "spring", damping: 28, stiffness: 320 }}
-                className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-50 no-print"
+                className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-lg md:max-w-xl max-h-[88dvh] landscape:max-h-[92dvh] overflow-y-auto z-50 no-print"
                 style={{
                   backgroundColor: CN.surface,
                   borderRadius: "30px 30px 0 0",
@@ -888,11 +894,10 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                     className="flex items-center gap-3.5 rounded-[26px] p-4"
                     style={{ backgroundColor: CN.cardInkBg, color: CN.cardInkFg }}
                   >
-                    <PastelAvatar
-                      name={profileName || activeWorker?.name || "PEPHAN"}
-                      seed="profile-owner"
+                    <WorkerAvatarIcon
                       size={48}
-                      ring="white"
+                      bgColor={CN.cardInkFg}
+                      iconColor={CN.cardInkBg}
                     />
                     <div className="flex-1 min-w-0">
                       {isEditingName ? (
@@ -951,17 +956,17 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                   <div className="space-y-2">
                     {[
                       {
-                        icon: <Settings className="w-5 h-5" />,
+                        icon: <IcoCaiDat className="w-[21px] h-[21px]" />,
                         label: t("menu_profile"),
                         path: "/settings",
                       },
                       {
-                        icon: <SlidersHorizontal className="w-5 h-5" />,
+                        icon: <IcoSliders className="w-[21px] h-[21px]" />,
                         label: t("menu_app_settings"),
                         path: "/app-settings",
                       },
                       {
-                        icon: <Info className="w-5 h-5" />,
+                        icon: <IcoThongTin className="w-[21px] h-[21px]" />,
                         label: t("menu_about_app"),
                         path: "/about",
                       },
@@ -1020,7 +1025,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 24 }}
                 transition={{ type: "spring", damping: 30, stiffness: 340 }}
-                className="fixed left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-xl lg:max-w-2xl bottom-0 z-[100] flex flex-col overflow-hidden"
+                className="fixed left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl bottom-0 z-[100] flex flex-col overflow-hidden"
                 style={{
                   top: "calc(68px + env(safe-area-inset-top, 0px))",
                   backgroundColor: CN.canvas,
@@ -1034,10 +1039,10 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 <div className="flex items-center justify-between gap-3 px-5 pt-2 pb-2 shrink-0">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: CN.surface, color: CN.ink }}
                     >
-                      <Search className="w-4 h-4" strokeWidth={2.5} />
+                      <IcoSearch className="w-[18px] h-[18px]" />
                     </div>
                     <span
                       className="text-[19px] font-extrabold tracking-[-0.02em] truncate"
@@ -1047,12 +1052,12 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                     </span>
                   </div>
                   <NookCircleButton
-                    size={38}
+                    size={40}
                     tone="surface"
                     onClick={() => setShowSearchOverlay(false)}
                     aria-label="Đóng tìm kiếm"
                   >
-                    <X className="w-4 h-4" strokeWidth={2.4} />
+                    <IcoClose className="w-[17px] h-[17px]" />
                   </NookCircleButton>
                 </div>
                 <div className="flex-1 overflow-y-auto px-1">

@@ -111,7 +111,7 @@ export function getRecordTotalBags(record?: { colBags?: number[]; totalBags?: nu
 }
 
 export function getWorkers(): LocalWorker[] {
-  return load<LocalWorker>(KEYS.workers);
+  return load<LocalWorker>(KEYS.workers).filter(w => w && typeof w.name === "string" && w.name.trim() !== "" && !w.name.trim().startsWith("#"));
 }
 
 export function createWorker(name: string): LocalWorker {
@@ -132,7 +132,7 @@ export function deleteWorker(id: number) {
 }
 
 export function getGardenOwners(): LocalGardenOwner[] {
-  return load<LocalGardenOwner>(KEYS.gardens);
+  return load<LocalGardenOwner>(KEYS.gardens).filter(g => g && typeof g.name === "string" && g.name.trim() !== "" && !g.name.trim().startsWith("#"));
 }
 
 export function createGardenOwner(name: string): LocalGardenOwner {

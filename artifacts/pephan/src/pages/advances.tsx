@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
 import { Plus, Trash2, X, Pencil } from "lucide-react";
-import { IcoNguoi, IcoPrint, IcoWallet, IcoCart, IcoAlertCircle } from "@/components/icons/AppIcons";
+import { IcoNguoi, IcoPrint, IcoWallet, IcoCart, IcoAlertCircle, IcoPlus } from "@/components/icons/AppIcons";
 import { IconKhoan, IconThemChu } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -724,9 +724,9 @@ export default function AdvancesPage() {
       >
         <div
           className="w-[50px] h-[50px] rounded-[18px] flex items-center justify-center shrink-0"
-          style={{ border: `2px dashed ${CN.tertiary}`, color: CN.secondary }}
+          style={{ backgroundColor: CN.well, color: CN.ink }}
         >
-          <Plus className="w-5 h-5" strokeWidth={2.4} />
+          <IcoPlus className="w-5 h-5" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-[15px] font-bold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
@@ -938,8 +938,8 @@ export default function AdvancesPage() {
           style={{ backgroundColor: CN.surface }}
         >
           <div
-            className="w-14 h-14 rounded-[18px] flex items-center justify-center mb-1"
-            style={{ border: `2px dashed ${CN.tertiary}`, color: CN.secondary }}
+            className="w-16 h-16 rounded-full flex items-center justify-center mb-1.5"
+            style={{ backgroundColor: CN.well, color: CN.secondary }}
           >
             <IcoCart className="w-7 h-7" />
           </div>

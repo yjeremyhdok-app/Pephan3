@@ -36,7 +36,7 @@ export function BottomSheet({ open, onClose, title, children }: BottomSheetProps
                 onClose();
               }
             }}
-            className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md z-50 flex flex-col max-h-[88vh] overflow-hidden"
+            className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-lg md:max-w-xl z-50 flex flex-col max-h-[88dvh] landscape:max-h-[92dvh] overflow-hidden"
             style={{
               backgroundColor: CN.surface,
               borderRadius: "30px 30px 0 0",

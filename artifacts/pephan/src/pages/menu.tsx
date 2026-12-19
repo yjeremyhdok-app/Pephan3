@@ -2,12 +2,12 @@ import { useState, useEffect } from "react";
 import { ChevronRight } from "lucide-react";
 import { useT } from "@/hooks/use-language";
 import { useLocation } from "wouter";
-import { IcoCaiDat, IcoThongTin, IcoMenu } from "@/components/icons/AppIcons";
+import { IcoCaiDat, IcoThongTin, IcoSliders } from "@/components/icons/AppIcons";
 import { motion } from "framer-motion";
 import { sound } from "@/lib/sound";
 import { haptics } from "@/lib/haptics";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
+import { WorkerAvatarIcon } from "@/components/SwitchFAB";
 
 function getNickname(): string | null {
   try { return localStorage.getItem("pephan_nickname") ?? null; } catch { return null; }
@@ -36,7 +36,7 @@ export default function MenuPage() {
       path: "/settings",
     },
     {
-      icon: <IcoMenu className="w-6 h-6" />,
+      icon: <IcoSliders className="w-6 h-6" />,
       label: t("menu_app_settings"),
       subtitle: t("app_settings_title") || "Giao diện & ngôn ngữ",
       path: "/app-settings",
@@ -72,17 +72,7 @@ export default function MenuPage() {
             color: CN.cardInkFg,
           }}
         >
-          <div className="relative shrink-0">
-            <PastelAvatar name={greetingName} seed={greetingName} size={56} />
-            <span
-              className="absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full"
-              style={{
-                backgroundColor: CN.accent,
-                border: `2.5px solid ${CN.cardInkBg}`,
-              }}
-              aria-hidden="true"
-            />
-          </div>
+          <WorkerAvatarIcon size={56} bgColor={CN.cardInkFg} iconColor={CN.cardInkBg} />
 
           <div className="flex-1 min-w-0">
             <p

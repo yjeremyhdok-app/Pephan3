@@ -4,8 +4,8 @@ import {
   useGetWorkers, useCreateWorker, useUpdateWorker, useDeleteWorker,
   useGetGardenOwners, useCreateGardenOwner, useUpdateGardenOwner, useDeleteGardenOwner,
 } from "@/lib/local-api-hooks";
-import { Trash2, Plus, Check, X, Pencil, Hash } from "lucide-react";
-import { IcoThemNguoi, IcoThemChu, IcoCongViec, IcoKetHop, IcoCayNong, IcoCuoc, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoTinhBao, IcoScale, IcoXoa, IcoCaPheLogo, IcoTieuLogo } from "@/components/icons/AppIcons";
+import { Trash2, Check, X, Pencil, Hash } from "lucide-react";
+import { IcoThemNguoi, IcoThemChu, IcoCongViec, IcoKetHop, IcoCayNong, IcoCuoc, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoTinhBao, IcoScale, IcoXoa, IcoCaPheLogo, IcoTieuLogo, IcoPlus } from "@/components/icons/AppIcons";
 import { useUITheme } from "@/hooks/use-ui-theme";
 import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
@@ -13,6 +13,7 @@ import { AnimatePresence } from "framer-motion";
 import { useAppState } from "@/hooks/use-app-state";
 import { useT } from "@/hooks/use-language";
 import { useLamCong } from "@/hooks/use-lam-cong";
+import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
 
 const CUSTOM_JOBS_KEY = "pephan_custom_hai_khoans";
 type CalcType = "ho" | "sao_hecta" | "kg" | "bao" | "san_luong_kg";
@@ -257,7 +258,7 @@ export default function SettingsPage() {
                 }}
               >
                 <div className="w-10 h-10 rounded-full shrink-0 flex items-center justify-center" style={{ backgroundColor: active ? "rgba(255,255,255,0.14)" : "var(--cn-surface)" }}>
-                  {job.key === "hai_ca_phe" ? <IcoCaPheLogo className="w-7 h-7" /> : <IcoTieuLogo className="w-7 h-7" />}
+                  {job.key === "hai_ca_phe" ? <IcoCaPheLogo className="w-6 h-6" /> : <IcoTieuLogo className="w-6 h-6" />}
                 </div>
                 <div className="flex-1 min-w-0">
                   <p className="font-extrabold text-[15px] leading-tight truncate" style={{ fontFamily: "var(--font-display)" }}>
@@ -323,7 +324,7 @@ export default function SettingsPage() {
                           className="flex-1 text-left p-3 flex items-center gap-3 active:scale-[0.98] transition-transform cursor-pointer min-w-0"
                           style={{ color: active ? "var(--cn-ink-inverse)" : "var(--cn-ink)" }}
                         >
-                          <div className="w-9 h-9 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: active ? "rgba(255,255,255,0.14)" : "var(--cn-surface)" }}>
+                          <div className="w-10 h-10 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: active ? "rgba(255,255,255,0.14)" : "var(--cn-surface)" }}>
                             <IcoCayNong className="w-5 h-5" />
                           </div>
                           <div className="flex-1 min-w-0">
@@ -369,13 +370,13 @@ export default function SettingsPage() {
                   type="button"
                   onClick={() => { setShowAddJob(true); setTimeout(() => newJobInputRef.current?.focus(), 50); }}
                   className="w-full flex items-center justify-center gap-2 p-3 rounded-full text-[13.5px] font-extrabold cursor-pointer active:scale-[0.98] transition-transform"
-                  style={{ border: "2px dashed var(--cn-hairline)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
+                  style={{ backgroundColor: "var(--cn-canvas)", border: "1.5px dashed var(--cn-tertiary)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
                 >
-                  <Plus className="w-4 h-4" />
+                  <IcoPlus className="w-4 h-4" />
                   {t("add_custom_job_btn")}
                 </button>
               ) : (
-                <div className="flex gap-2 rounded-full p-1.5" style={{ backgroundColor: "var(--cn-well)" }}>
+                <div className="flex items-center gap-2 rounded-[22px] p-1.5" style={{ backgroundColor: "var(--cn-canvas)" }}>
                   <input
                     ref={newJobInputRef}
                     type="text"
@@ -383,25 +384,28 @@ export default function SettingsPage() {
                     onChange={e => setNewJobName(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter") handleAddCustomJob(); if (e.key === "Escape") { setShowAddJob(false); setNewJobName(""); } }}
                     placeholder={t("custom_job_name_ph")}
-                    className="flex-1 rounded-full px-3.5 py-2 text-[14px] font-medium outline-none bg-transparent"
-                    style={{ color: "var(--cn-ink)" }}
+                    className="flex-1 min-w-0 rounded-full px-4 py-2.5 text-[14px] font-semibold outline-none border-0"
+                    style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-ink)" }}
                   />
                   <button
                     type="button"
                     onClick={handleAddCustomJob}
                     disabled={!newJobName.trim()}
-                    className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 disabled:opacity-40 cursor-pointer"
-                    style={{ backgroundColor: "var(--cn-ink)", color: "var(--cn-ink-inverse)" }}
+                    className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer disabled:cursor-not-allowed"
+                    style={{
+                      backgroundColor: newJobName.trim() ? "var(--cn-ink)" : "var(--cn-well)",
+                      color: newJobName.trim() ? "var(--cn-ink-inverse)" : "var(--cn-tertiary)",
+                    }}
                   >
-                    <Check className="w-4 h-4" />
+                    <Check className="w-[18px] h-[18px]" strokeWidth={2.75} />
                   </button>
                   <button
                     type="button"
                     onClick={() => { setShowAddJob(false); setNewJobName(""); }}
-                    className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer"
+                    className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
                     style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-secondary)" }}
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-[18px] h-[18px]" strokeWidth={2.5} />
                   </button>
                 </div>
               )}
@@ -467,15 +471,16 @@ export default function SettingsPage() {
               setCombineModeState(next);
               saveCombineMode(next);
             })}
-            className="relative flex-shrink-0 w-13 h-7 rounded-full transition-colors duration-200 cursor-pointer"
+            className="relative inline-flex items-center shrink-0 w-[54px] h-[32px] p-[3px] rounded-full transition-colors duration-200 cursor-pointer"
             style={{ backgroundColor: combineMode.enabled ? "var(--cn-accent)" : "var(--cn-well)" }}
             aria-label={combineMode.enabled ? t("combine_enabled") : t("combine_disabled")}
           >
             <span
-              className="absolute top-1 left-1 w-5 h-5 rounded-full transition-transform duration-200"
+              className="block w-[26px] h-[26px] rounded-full transition-transform duration-200"
               style={{
                 backgroundColor: "#FFFFFF",
-                transform: combineMode.enabled ? "translateX(24px)" : "translateX(0px)",
+                boxShadow: "0 2px 6px rgba(21, 23, 28, 0.14)",
+                transform: combineMode.enabled ? "translateX(22px)" : "translateX(0px)",
               }}
             />
           </button>
@@ -558,7 +563,7 @@ export default function SettingsPage() {
             className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
             style={{ backgroundColor: "var(--cn-ink)", color: "var(--cn-ink-inverse)" }}
           >
-            <Plus className="w-5 h-5" />
+            <IcoPlus className="w-5 h-5" />
           </button>
         </form>
 
@@ -596,12 +601,7 @@ export default function SettingsPage() {
                 </div>
               ) : (
                 <div className="flex items-center px-3 py-2.5 gap-2.5">
-                  <span
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0"
-                    style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
-                  >
-                    {(w.name || "?").trim().slice(0, 1).toUpperCase()}
-                  </span>
+                  <PastelAvatar name={w.name} seed={`worker-${w.id}-${w.name}`} size={34} />
                   <span className="font-bold text-[14.5px] flex-1 min-w-0 truncate" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{w.name}</span>
                   <button
                     type="button"
@@ -658,7 +658,7 @@ export default function SettingsPage() {
             className="w-11 h-11 rounded-full flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
             style={{ backgroundColor: "var(--cn-ink)", color: "var(--cn-ink-inverse)" }}
           >
-            <Plus className="w-5 h-5" />
+            <IcoPlus className="w-5 h-5" />
           </button>
         </form>
 
@@ -696,12 +696,7 @@ export default function SettingsPage() {
                 </div>
               ) : (
                 <div className="flex items-center px-3 py-2.5 gap-2.5">
-                  <span
-                    className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-extrabold shrink-0"
-                    style={{ backgroundColor: "var(--cn-well)", color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}
-                  >
-                    {(g.name || "?").trim().slice(0, 1).toUpperCase()}
-                  </span>
+                  <PastelAvatar name={g.name} seed={`owner-${g.id}-${g.name}`} size={34} />
                   <span className="font-bold text-[14.5px] flex-1 min-w-0 truncate" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{g.name}</span>
                   <button
                     type="button"

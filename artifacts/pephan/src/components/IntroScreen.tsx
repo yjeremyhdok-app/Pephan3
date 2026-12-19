@@ -1,6 +1,17 @@
 import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Scale, PackageCheck, CalendarCheck } from "lucide-react";
+import {
+  IcoScale,
+  IcoBox,
+  IcoLich,
+  IcoLeaf,
+  IcoDollar,
+  IcoTinhHo,
+  IcoNhom,
+  IcoChecklist,
+  IcoDockClock,
+  IcoDockBars,
+} from "@/components/icons/AppIcons";
 import { markIntroSeen } from "@/lib/intro";
 import { useT } from "@/hooks/use-language";
 import { CN } from "@/theme/cornerNook";
@@ -9,9 +20,9 @@ import { PephanWordmark } from "@/components/corner-nook/PephanLogoMark";
 type Props = { onDone: () => void };
 
 const SLIDE_META = [
-  { id: "hai_khoan", Icon: Scale },
-  { id: "lam_khoan", Icon: PackageCheck },
-  { id: "lam_cong",  Icon: CalendarCheck },
+  { id: "hai_khoan", Icon: IcoScale },
+  { id: "lam_khoan", Icon: IcoBox },
+  { id: "lam_cong",  Icon: IcoLich },
 ];
 
 export default function IntroScreen({ onDone }: Props) {
@@ -25,9 +36,9 @@ export default function IntroScreen({ onDone }: Props) {
       title: t("intro_slide1_title"),
       subtitle: t("intro_slide1_sub"),
       bullets: [
-        { icon: "🌿", text: t("intro_slide1_b1") },
-        { icon: "📅", text: t("intro_slide1_b2") },
-        { icon: "💰", text: t("intro_slide1_b3") },
+        { Icon: IcoLeaf,   text: t("intro_slide1_b1") },
+        { Icon: IcoLich,   text: t("intro_slide1_b2") },
+        { Icon: IcoDollar, text: t("intro_slide1_b3") },
       ],
     },
     {
@@ -35,9 +46,9 @@ export default function IntroScreen({ onDone }: Props) {
       title: t("intro_slide2_title"),
       subtitle: t("intro_slide2_sub"),
       bullets: [
-        { icon: "🕳️", text: t("intro_slide2_b1") },
-        { icon: "📦", text: t("intro_slide2_b2") },
-        { icon: "👥", text: t("intro_slide2_b3") },
+        { Icon: IcoTinhHo, text: t("intro_slide2_b1") },
+        { Icon: IcoBox,    text: t("intro_slide2_b2") },
+        { Icon: IcoNhom,   text: t("intro_slide2_b3") },
       ],
     },
     {
@@ -45,9 +56,9 @@ export default function IntroScreen({ onDone }: Props) {
       title: t("intro_slide3_title"),
       subtitle: t("intro_slide3_sub"),
       bullets: [
-        { icon: "📋", text: t("intro_slide3_b1") },
-        { icon: "⏰", text: t("intro_slide3_b2") },
-        { icon: "📊", text: t("intro_slide3_b3") },
+        { Icon: IcoChecklist, text: t("intro_slide3_b1") },
+        { Icon: IcoDockClock, text: t("intro_slide3_b2") },
+        { Icon: IcoDockBars,  text: t("intro_slide3_b3") },
       ],
     },
   ];
@@ -112,9 +123,9 @@ export default function IntroScreen({ onDone }: Props) {
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.08, duration: 0.32, type: "spring", stiffness: 260, damping: 22 }}
                   className="w-16 h-16 rounded-[22px] flex items-center justify-center mb-5 landscape:hidden"
-                  style={{ background: CN.well }}
+                  style={{ background: CN.well, color: CN.ink }}
                 >
-                  <SlideIcon size={30} color={CN.ink} strokeWidth={2.2} />
+                  <SlideIcon className="w-8 h-8" />
                 </motion.div>
 
                 {/* Label */}
@@ -141,21 +152,29 @@ export default function IntroScreen({ onDone }: Props) {
 
                 {/* Bullets */}
                 <div className="w-full space-y-2.5 landscape:space-y-1.5">
-                  {slide.bullets.map((b, i) => (
-                    <motion.div
-                      key={i}
-                      initial={{ opacity: 0, x: -12 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.16 + i * 0.07, duration: 0.25 }}
-                      className="flex items-center gap-3 rounded-[18px] px-4 py-3 landscape:py-2 text-left"
-                      style={{ background: CN.well }}
-                    >
-                      <span className="text-lg shrink-0">{b.icon}</span>
-                      <span className="font-semibold text-sm leading-snug" style={{ color: CN.ink }}>
-                        {b.text}
-                      </span>
-                    </motion.div>
-                  ))}
+                  {slide.bullets.map((b, i) => {
+                    const BulletIcon = b.Icon;
+                    return (
+                      <motion.div
+                        key={i}
+                        initial={{ opacity: 0, x: -12 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.16 + i * 0.07, duration: 0.25 }}
+                        className="flex items-center gap-3 rounded-[20px] px-3 py-2.5 landscape:py-2 text-left"
+                        style={{ background: CN.well }}
+                      >
+                        <span
+                          className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                          style={{ background: CN.surface, color: CN.ink }}
+                        >
+                          <BulletIcon className="w-[18px] h-[18px]" />
+                        </span>
+                        <span className="font-semibold text-sm leading-snug" style={{ color: CN.ink }}>
+                          {b.text}
+                        </span>
+                      </motion.div>
+                    );
+                  })}
                 </div>
               </motion.div>
             </AnimatePresence>

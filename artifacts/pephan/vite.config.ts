@@ -2,45 +2,47 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 import path from "path";
-import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
 const port = Number(process.env.PORT) || 3000;
 const basePath = process.env.BASE_PATH || "/";
 
 export default defineConfig({
-  define: {
-    "import.meta.env.VITE_GOOGLE_API_KEY": JSON.stringify(
-      process.env.VITE_GOOGLE_API_KEY ?? process.env.GOOGLE_API_KEY ?? ""
-    ),
-    "import.meta.env.VITE_DEEPSEEK_API_KEY": JSON.stringify(
-      process.env.VITE_DEEPSEEK_API_KEY ?? process.env.DEEPSEEK_API_KEY ?? ""
-    ),
-  },
   base: basePath,
   plugins: [
     react(),
     tailwindcss(),
-    runtimeErrorOverlay(),
-    ...(process.env.NODE_ENV !== "production" &&
-    process.env.REPL_ID !== undefined
-      ? [
-          await import("@replit/vite-plugin-cartographer").then((m) =>
-            m.cartographer({
-              root: path.resolve(import.meta.dirname, ".."),
-            }),
-          ),
-          await import("@replit/vite-plugin-dev-banner").then((m) =>
-            m.devBanner(),
-          ),
-        ]
-      : []),
   ],
   resolve: {
     alias: {
       "@": path.resolve(import.meta.dirname, "src"),
       "@assets": path.resolve(import.meta.dirname, "..", "..", "attached_assets"),
     },
-    dedupe: ["react", "react-dom"],
+    dedupe: [
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+    ],
+  },
+  optimizeDeps: {
+    include: [
+      "react",
+      "react-dom",
+      "react-dom/client",
+      "react/jsx-runtime",
+      "react/jsx-dev-runtime",
+      "@capacitor/local-notifications",
+      "@radix-ui/react-switch",
+      "@tanstack/react-query",
+      "clsx",
+      "date-fns",
+      "framer-motion",
+      "lucide-react",
+      "sonner",
+      "tailwind-merge",
+      "wouter",
+    ],
   },
   root: path.resolve(import.meta.dirname),
   build: {

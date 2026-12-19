@@ -4,8 +4,8 @@ import { useAppState } from "@/hooks/use-app-state";
 import { useLamCong } from "@/hooks/use-lam-cong";
 import { format, parseISO, isValid, parse } from "date-fns";
 import { getDayName } from "@/lib/day-utils";
-import { Search, X, ArrowLeft, ChevronRight, List } from "lucide-react";
-import { IcoLich, IcoNguoi } from "@/components/icons/AppIcons";
+import { ChevronRight, List } from "lucide-react";
+import { IcoLich, IcoNguoi, IcoSearch, IcoBack, IcoClose } from "@/components/icons/AppIcons";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation } from "wouter";
 import { useT } from "@/hooks/use-language";
@@ -307,7 +307,7 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
             className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
             style={{ backgroundColor: CN.surface, color: CN.ink }}
           >
-            <ArrowLeft className="w-5 h-5" />
+            <IcoBack className="w-[18px] h-[18px]" />
           </button>
           <div>
             <p className="font-extrabold text-[17px] leading-tight tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
@@ -366,7 +366,7 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
     <div className="px-4 pt-2 space-y-4 pb-32 md:max-w-2xl md:mx-auto" style={{ fontFamily: CN.fontBody }}>
       {/* Search bar */}
       <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px]" style={{ color: CN.secondary }} strokeWidth={2.4} />
+        <IcoSearch className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px] pointer-events-none" style={{ color: CN.secondary }} />
         <input
           ref={inputRef}
           type="text"
@@ -383,7 +383,7 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
             className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full cursor-pointer active:scale-95 transition-transform"
             style={{ backgroundColor: CN.well, color: CN.secondary }}
           >
-            <X className="w-4 h-4" strokeWidth={2.4} />
+            <IcoClose className="w-4 h-4" />
           </button>
         )}
       </div>
@@ -397,17 +397,17 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
           <div className="rounded-[28px] p-4 space-y-3" style={{ backgroundColor: CN.surface }}>
             <div className="flex items-center gap-3.5">
               <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: CN.well, color: CN.ink }}>
-                <IcoLich className="w-5 h-5" />
+                <IcoLich className="w-[21px] h-[21px]" />
               </div>
               <div className="min-w-0">
                 <p className="font-extrabold text-[15px]" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("search_hint_date")}</p>
                 <p className="text-[12.5px] font-medium mt-0.5" style={{ color: CN.secondary }}>{t("search_hint_date_ex")}</p>
               </div>
             </div>
-            <div className="h-px" style={{ backgroundColor: CN.hairline }} />
+            <div className="h-px" style={{ backgroundColor: CN.canvas }} />
             <div className="flex items-center gap-3.5">
               <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: CN.well, color: CN.ink }}>
-                <IcoNguoi className="w-5 h-5" />
+                <IcoNguoi className="w-[21px] h-[21px]" />
               </div>
               <div className="min-w-0">
                 <p className="font-extrabold text-[15px]" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("search_hint_worker")}</p>

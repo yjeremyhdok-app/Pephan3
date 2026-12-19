@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { Trophy } from "lucide-react";
+import { IcoTrophy } from "@/components/icons/AppIcons";
 import { useLocalData } from "@/hooks/use-local-data";
 import { useAppState } from "@/hooks/use-app-state";
 import { CN } from "@/theme/cornerNook";
@@ -234,13 +234,17 @@ export function TeamRankingCard({
       const rJob = r.jobType || "hai_ca_phe";
       if (rJob !== targetJobType) return;
       if (targetCalcType !== null && (r.calcType ?? null) !== targetCalcType) return;
-      if (activeGardenOwnerId !== null && r.gardenOwnerId !== activeGardenOwnerId) return;
+      if (!workerNameMap.has(r.workerId)) return;
 
       const kg = Number(r.totalKg) || 0;
       if (kg <= 0) return;
 
+      // Tổng hợp: sum across ALL garden owners
       totalMap.set(r.workerId, (totalMap.get(r.workerId) ?? 0) + kg);
-      if (r.date === selectedDate) {
+
+      // Hôm nay: keep scoped to the currently selected garden owner (if any)
+      const matchesGarden = activeGardenOwnerId === null || r.gardenOwnerId === activeGardenOwnerId;
+      if (r.date === selectedDate && matchesGarden) {
         todayMap.set(r.workerId, (todayMap.get(r.workerId) ?? 0) + kg);
         if (r.workerId === activeWorkerId) {
           savedActiveTodayKg += kg;
@@ -306,7 +310,7 @@ export function TeamRankingCard({
             className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
             style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
           >
-            <Trophy className="w-3.5 h-3.5" strokeWidth={2.4} />
+            <IcoTrophy className="w-4 h-4" />
           </div>
           <h3
             className="text-[15px] font-extrabold tracking-[-0.015em]"

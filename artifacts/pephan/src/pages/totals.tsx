@@ -2,9 +2,9 @@ import { useAppState } from "@/hooks/use-app-state";
 import { JobTypeBadge } from "@/components/JobTypeBadge";
 import { useGetRecords, useGetGardenOwners, useGetWorkers } from "@/lib/local-api-hooks";
 import { useLocalData } from "@/hooks/use-local-data";
-import { Calculator, Calendar, ChevronDown, X, Check, CheckCircle, ChevronRight, CheckSquare, Square, Layers, Pencil } from "lucide-react";
+import { Calendar, ChevronDown, X, Check, CheckCircle, ChevronRight, CheckSquare, Square, Layers, Pencil } from "lucide-react";
 import { IconTinhTong, IconNguoi, IconLich, IconLichSu, IconKhoan, IconThemChu } from "@/components/icons";
-import { IcoDollar, IcoPrint, IcoCart, IcoTrophy, IcoScale, IcoAlertCircle, IcoCaPheLogo, IcoTieuLogo } from "@/components/icons/AppIcons";
+import { IcoCalculator, IcoDollar, IcoPrint, IcoCart, IcoTrophy, IcoScale, IcoAlertCircle, IcoCaPheLogo, IcoTieuLogo } from "@/components/icons/AppIcons";
 import { GuestGate } from "@/components/GuestGate";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -4077,8 +4077,8 @@ function HaiKhoanTotals() {
 
       {(!workerId || !gardenOwnerId) ? (
         <div className="rounded-[30px] p-10 text-center" style={{ backgroundColor: CN.surface }}>
-          <div className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center" style={{ backgroundColor: CN.well }}>
-            <Calculator className="w-7 h-7" style={{ color: CN.secondary }} />
+          <div className="w-16 h-16 rounded-full mx-auto mb-3.5 flex items-center justify-center" style={{ backgroundColor: CN.well }}>
+            <IcoCalculator className="w-7 h-7" style={{ color: CN.secondary }} />
           </div>
           <p className="text-sm font-semibold" style={{ color: CN.secondary }}>{t("warn_need_worker_hai")} & {t("warn_need_garden")}</p>
         </div>

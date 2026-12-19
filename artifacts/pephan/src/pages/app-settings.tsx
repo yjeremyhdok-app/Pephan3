@@ -6,11 +6,22 @@ import { useLanguage, useT } from "@/hooks/use-language";
 import { ChevronRight, Check, X } from "lucide-react";
 import { IcoMauSac, IcoMatTroi, IcoMatTrang, IcoKhoa, IcoBaoMat, IcoBaomatOff, IcoGlobe, IcoXuatDuLieu, IcoNhapDuLieu } from "@/components/icons/AppIcons";
 import { useLocalData } from "@/hooks/use-local-data";
-import { useLamCong, calcDayIncome } from "@/hooks/use-lam-cong";
+import { useLamCong } from "@/hooks/use-lam-cong";
+import { useAppState as useGlobalAppState } from "@/hooks/use-app-state";
 import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import PinDialog from "@/components/PinDialog";
+import { BackupWorkerDialog, type BackupDialogMode } from "@/components/BackupWorkerDialog";
+import {
+  getCurrentWorkerSummaries,
+  exportSelectedBackup,
+  parseBackupFile,
+  applySelectiveImport,
+  type BackupWorkerSummary,
+  type ParsedBackup,
+  type AppliedImportSummary,
+} from "@/lib/backup-selective";
 import { hasPin, clearPin } from "@/lib/pin";
 
 const SHOW_THEME_SWITCHER = false;
@@ -174,77 +185,7 @@ function ThemeColorStrip({ colors }: { colors: string[] }) {
   );
 }
 
-const LS_WORKERS = "pephan_local_workers";
-const LS_GARDENS = "pephan_local_garden_owners";
-const LS_RECORDS = "pephan_local_records";
-const LS_NEXT_ID = "pephan_local_next_id";
-const CUSTOM_JOBS_KEY = "pephan_custom_hai_khoans";
 
-type ImportResult =
-  | { ok: true; workers: { id: number; name: string; createdAt: string }[]; gardenOwners: { id: number; name: string; createdAt: string }[] }
-  | { ok: false; error: string };
-
-async function importData(file: File): Promise<ImportResult> {
-  try {
-    const text = await file.text();
-    const parsed = JSON.parse(text);
-
-    if (parsed.raw && typeof parsed.raw === "object") {
-      for (const [key, value] of Object.entries(parsed.raw)) {
-        if (key.startsWith("pephan_")) {
-          localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
-        }
-      }
-      const uid = localStorage.getItem("pephan_current_uid") || "guest";
-      const attKey = `pephan_lc_attendance_${uid}`;
-      const rawAttendance = (() => { try { return JSON.parse(localStorage.getItem(attKey) || "{}"); } catch { return {}; } })();
-      const hasAtt = Object.keys(rawAttendance).length > 0;
-      if (!hasAtt && Array.isArray(parsed.cham_cong) && parsed.cham_cong.length > 0) {
-        const rebuilt: Record<string, unknown> = {};
-        for (const row of parsed.cham_cong) {
-          if (!row.ngay) continue;
-          rebuilt[row.ngay] = {
-            status: row.trang_thai === "da_lam" ? "worked" : "absent",
-            overtimeHours: row.gio_tang_ca ?? 0,
-            workerCount: row.so_nguoi ?? 1,
-            customHours: row.gio_tuy_chinh ?? undefined,
-            workerName: row.cong_nhan ?? "",
-            gardenOwnerName: row.chu_vuon ?? "",
-          };
-        }
-        localStorage.setItem(attKey, JSON.stringify(rebuilt));
-      }
-      const workers = (() => { try { return JSON.parse(localStorage.getItem(LS_WORKERS) || "[]"); } catch { return []; } })();
-      const gardenOwners = (() => { try { return JSON.parse(localStorage.getItem(LS_GARDENS) || "[]"); } catch { return []; } })();
-      return { ok: true, workers, gardenOwners };
-    }
-
-    const data = (parsed.data && typeof parsed.data === "object" && !Array.isArray(parsed.data))
-      ? parsed.data
-      : parsed;
-    const workers: { id: number; name: string; createdAt: string }[] = Array.isArray(data.workers) ? data.workers : [];
-    const gardenOwners: { id: number; name: string; createdAt: string }[] = Array.isArray(data.gardenOwners) ? data.gardenOwners : [];
-    const records: { id: number }[] = Array.isArray(data.records) ? data.records : [];
-
-    localStorage.setItem(LS_WORKERS, JSON.stringify(workers));
-    localStorage.setItem(LS_GARDENS, JSON.stringify(gardenOwners));
-    localStorage.setItem(LS_RECORDS, JSON.stringify(records));
-
-    const maxId = (arr: { id: number }[]) => arr.reduce((m: number, x: { id: number }) => Math.max(m, x.id || 0), 0);
-    const nextIdToSave = data.nextId ?? { workers: maxId(workers), gardens: maxId(gardenOwners), records: maxId(records) };
-    localStorage.setItem(LS_NEXT_ID, JSON.stringify(nextIdToSave));
-
-    if (Array.isArray(data.customJobs)) localStorage.setItem(CUSTOM_JOBS_KEY, JSON.stringify(data.customJobs));
-    if (data.lamCong && typeof data.lamCong === "object") {
-      for (const [key, value] of Object.entries(data.lamCong)) {
-        if (key.startsWith("pephan_lc_")) localStorage.setItem(key, JSON.stringify(value));
-      }
-    }
-    return { ok: true, workers, gardenOwners };
-  } catch (e) {
-    return { ok: false, error: String(e) };
-  }
-}
 
 const OS_PALETTE: Record<string, string[]> = {
   ios:       ["#007AFF", "#34C759", "#FF9500", "#AF52DE", "#8E8E93"],
@@ -271,6 +212,13 @@ export default function AppSettingsPage() {
 
   const { reloadAll, workers: allWorkers, gardenOwners: allGardens, allRecords } = useLocalData();
   const { attendance, adminSalary, overtimeRate } = useLamCong();
+  const { setWorkerId, setGardenOwnerId } = useGlobalAppState();
+
+  const [backupDialogOpen, setBackupDialogOpen] = useState(false);
+  const [backupDialogMode, setBackupDialogMode] = useState<BackupDialogMode>("export");
+  const [dialogWorkers, setDialogWorkers] = useState<BackupWorkerSummary[]>([]);
+  const [pendingImport, setPendingImport] = useState<ParsedBackup | null>(null);
+  const [importSummary, setImportSummary] = useState<AppliedImportSummary | null>(null);
 
   const [customAccent, setCustomAccent] = useState(() => localStorage.getItem("pephan_accent_color") || "");
 
@@ -291,106 +239,72 @@ export default function AppSettingsPage() {
   };
 
   const handleExport = () => {
-    const uid = localStorage.getItem("pephan_current_uid") || "guest";
-    localStorage.setItem(`pephan_lc_attendance_${uid}`, JSON.stringify(attendance));
+    const summaries = getCurrentWorkerSummaries(allWorkers, allGardens, allRecords);
+    setDialogWorkers(summaries);
+    setPendingImport(null);
+    setImportSummary(null);
+    setBackupDialogMode("export");
+    setBackupDialogOpen(true);
+  };
 
-    const haiRecords = allRecords.map((r: any) => {
-      const worker = allWorkers.find((w: any) => w.id === r.workerId);
-      const garden = allGardens.find((g: any) => g.id === r.gardenOwnerId);
-      const totalKg = r.columns.reduce((sum: number, col: number[]) => sum + col.reduce((s: number, v: number) => s + (v || 0), 0), 0);
-      return {
-        ngay: r.date,
-        cong_nhan: worker?.name ?? `#${r.workerId}`,
-        chu_vuon: garden?.name ?? `#${r.gardenOwnerId}`,
-        loai_viec: r.jobType ?? "hai_ca_phe",
-        so_kg: totalKg,
-      };
-    }).sort((a: any, b: any) => a.ngay.localeCompare(b.ngay));
-
-    const chamCong = Object.entries(attendance)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([date, rec]: [string, any]) => {
-        const income = calcDayIncome(adminSalary, overtimeRate, rec.overtimeHours ?? 0, rec.customHours);
-        return {
-          ngay: date,
-          trang_thai: rec.status === "worked" ? "da_lam" : "vang",
-          cong_nhan: rec.workerName ?? "",
-          chu_vuon: rec.gardenOwnerName ?? "",
-          so_nguoi: rec.workerCount ?? 1,
-          gio_tang_ca: rec.overtimeHours ?? 0,
-          gio_tuy_chinh: rec.customHours ?? null,
-          thu_nhap_moi_ca: income,
-          thu_nhap_thuc: Math.round(income * (rec.workerCount ?? 1)),
-        };
-      });
-
-    const raw: Record<string, unknown> = {};
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key && key.startsWith("pephan_")) {
-        try { raw[key] = JSON.parse(localStorage.getItem(key)!); }
-        catch { raw[key] = localStorage.getItem(key); }
-      }
-    }
-
-    const tongThuNhapLamCong = chamCong.filter(d => d.trang_thai === "da_lam").reduce((sum, d) => sum + d.thu_nhap_thuc, 0);
-    const tongNgayLam = chamCong.filter(d => d.trang_thai === "da_lam").length;
-    const tongNgayVang = chamCong.filter(d => d.trang_thai === "vang").length;
-
-    const payload = {
-      appName: "PEPHAN",
-      version: "2.0",
-      exportedAt: new Date().toISOString(),
-      cong_nhan: allWorkers.map((w: any) => ({ id: w.id, ten: w.name })),
-      chu_vuon: allGardens.map((g: any) => ({ id: g.id, ten: g.name })),
-      ghi_chep_hai: haiRecords,
-      cham_cong: chamCong,
-      tong_ket_lam_cong: {
-        luong_hanh_chinh: adminSalary,
-        tien_tang_ca_moi_gio: overtimeRate,
-        tong_ngay_lam: tongNgayLam,
-        tong_ngay_vang: tongNgayVang,
-        tong_thu_nhap: tongThuNhapLamCong,
-      },
-      raw,
-    };
-
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pephan-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleConfirmExport = (selectedIds: number[], selectAll: boolean) => {
+    const result = exportSelectedBackup({
+      allWorkers,
+      allGardens,
+      allRecords,
+      selectedWorkerIds: selectedIds,
+      selectAll,
+      attendance,
+      adminSalary,
+      overtimeRate,
+    });
+    setBackupDialogOpen(false);
+    setImportStatus({
+      ok: true,
+      msg: language === "ede"
+        ? `Êpôr leh: ${result.fileName}`
+        : selectAll
+          ? "Đã xuất toàn bộ dữ liệu!"
+          : `Đã xuất dữ liệu (${result.exportedWorkers} người làm)!`,
+    });
+    setTimeout(() => setImportStatus(null), 4000);
   };
 
   const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
-    const result = await importData(file);
-    if (result.ok) {
-      const restoredWorkers = result.workers;
-      const restoredGardens = result.gardenOwners;
-      const uid = localStorage.getItem("pephan_current_uid") || "guest";
-      const savedWorkerRaw = localStorage.getItem(`pephan_workerId_${uid}`);
-      const savedWorker = savedWorkerRaw ? parseInt(savedWorkerRaw, 10) : null;
-      const savedGardenRaw = localStorage.getItem(`pephan_gardenOwnerId_${uid}`);
-      const savedGarden = savedGardenRaw ? parseInt(savedGardenRaw, 10) : null;
-      const workerValid = savedWorker != null && restoredWorkers.some(w => w.id === savedWorker);
-      const gardenValid = savedGarden != null && restoredGardens.some(g => g.id === savedGarden);
-      const targetWorker = workerValid ? savedWorker : (restoredWorkers.length > 0 ? restoredWorkers[0].id : null);
-      const targetGarden = gardenValid ? savedGarden : (restoredGardens.length > 0 ? restoredGardens[0].id : null);
-      if (targetWorker != null) localStorage.setItem(`pephan_workerId_${uid}`, String(targetWorker));
-      else localStorage.removeItem(`pephan_workerId_${uid}`);
-      if (targetGarden != null) localStorage.setItem(`pephan_gardenOwnerId_${uid}`, String(targetGarden));
-      else localStorage.removeItem(`pephan_gardenOwnerId_${uid}`);
-      reloadAll();
-      window.dispatchEvent(new Event("pephan:uid-changed"));
-      setImportStatus({ ok: true, msg: t("import_success") });
-    } else {
-      setImportStatus({ ok: false, msg: result.error });
+    const parsedResult = await parseBackupFile(file);
+    if (!parsedResult.ok) {
+      setImportStatus({ ok: false, msg: parsedResult.error });
+      setTimeout(() => setImportStatus(null), 4000);
+      return;
     }
+    setPendingImport(parsedResult.data);
+    setDialogWorkers(parsedResult.data.workerSummaries);
+    setImportSummary(null);
+    setBackupDialogMode("import");
+    setBackupDialogOpen(true);
+  };
+
+  const handleConfirmImport = (selectedIds: number[], selectAll: boolean) => {
+    if (!pendingImport) return;
+    const summary = applySelectiveImport({
+      parsed: pendingImport,
+      selectedWorkerIds: selectedIds,
+      selectAll,
+    });
+    reloadAll();
+    if (summary.primaryWorkerId != null) setWorkerId(summary.primaryWorkerId);
+    if (summary.primaryGardenOwnerId != null) setGardenOwnerId(summary.primaryGardenOwnerId);
+    window.dispatchEvent(new Event("pephan:uid-changed"));
+    window.dispatchEvent(new Event("pephan:records-changed"));
+    window.dispatchEvent(new Event("pephan:worker-changed"));
+    window.dispatchEvent(new Event("pephan:garden-changed"));
+
+    setImportSummary(summary);
+    setBackupDialogMode("import-summary");
+    setImportStatus({ ok: true, msg: t("import_success") });
     setTimeout(() => setImportStatus(null), 4000);
   };
 
@@ -615,7 +529,7 @@ export default function AppSettingsPage() {
             style={{ backgroundColor: "var(--cn-canvas)" }}
           >
             <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-ink)" }}>
-              <IcoXuatDuLieu className="w-5 h-5" />
+              <IcoXuatDuLieu className="w-[22px] h-[22px]" />
             </div>
             <div className="text-left flex-1 min-w-0">
               <p className="font-extrabold text-[15px]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("export_btn_title")}</p>
@@ -629,7 +543,7 @@ export default function AppSettingsPage() {
             style={{ backgroundColor: "var(--cn-canvas)" }}
           >
             <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: "var(--cn-surface)", color: "var(--cn-ink)" }}>
-              <IcoNhapDuLieu className="w-5 h-5" />
+              <IcoNhapDuLieu className="w-[22px] h-[22px]" />
             </div>
             <div className="text-left flex-1 min-w-0">
               <p className="font-extrabold text-[15px]" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{t("import_btn_title")}</p>
@@ -653,14 +567,19 @@ export default function AppSettingsPage() {
         </div>
 
         <div
-          className="flex items-center gap-3 p-3.5 rounded-[20px]"
+          className="flex items-center gap-3.5 p-3.5 rounded-[22px]"
           style={{ backgroundColor: "var(--cn-canvas)" }}
         >
-          {pinHasPin
-            ? <IcoBaoMat className="w-6 h-6 shrink-0" />
-            : <IcoBaomatOff className="w-6 h-6 shrink-0" />}
+          <div
+            className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+            style={{ backgroundColor: "var(--cn-surface)", color: pinHasPin ? "var(--cn-ink)" : "var(--cn-secondary)" }}
+          >
+            {pinHasPin
+              ? <IcoBaoMat className="w-5 h-5" />
+              : <IcoBaomatOff className="w-5 h-5" />}
+          </div>
           <span
-            className="text-[13.5px] font-bold flex-1"
+            className="text-[14px] font-bold flex-1"
             style={{ color: pinHasPin ? "var(--cn-ink)" : "var(--cn-secondary)", fontFamily: "var(--font-display)" }}
           >
             {pinHasPin ? t("pin_set_ok") : t("pin_not_set")}
@@ -764,6 +683,25 @@ export default function AppSettingsPage() {
         />
       )}
     </AnimatePresence>
+
+    {/* ── Export / Import Worker Selection Dialog ─────────────────── */}
+    <BackupWorkerDialog
+      open={backupDialogOpen}
+      mode={backupDialogMode}
+      fileName={pendingImport?.fileName}
+      exportedAt={pendingImport?.exportedAt}
+      workers={dialogWorkers}
+      importSummary={importSummary}
+      onClose={() => setBackupDialogOpen(false)}
+      onConfirmExport={handleConfirmExport}
+      onConfirmImport={handleConfirmImport}
+      onViewWorkerDetails={(wId, gId) => {
+        if (wId != null) setWorkerId(wId);
+        if (gId != null) setGardenOwnerId(gId);
+        setBackupDialogOpen(false);
+        navigate("/history");
+      }}
+    />
     </>
   );
 }

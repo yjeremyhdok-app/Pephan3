@@ -10,9 +10,13 @@ import { CN } from "@/theme/cornerNook";
 export function WorkerAvatarIcon({
   size = 28,
   inverted = false,
+  bgColor,
+  iconColor,
 }: {
   size?: number;
   inverted?: boolean;
+  bgColor?: string;
+  iconColor?: string;
 }) {
   const iconSize = Math.round(size * 0.54);
   return (
@@ -21,8 +25,8 @@ export function WorkerAvatarIcon({
       style={{
         width: size,
         height: size,
-        backgroundColor: inverted ? CN.surface : CN.ink,
-        color: inverted ? CN.ink : CN.inkInverse,
+        backgroundColor: bgColor ?? (inverted ? CN.surface : CN.ink),
+        color: iconColor ?? (inverted ? CN.ink : CN.inkInverse),
       }}
     >
       <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
@@ -99,8 +103,11 @@ export function SwitchFAB() {
       )}
       <div
         ref={ref}
-        className="fixed right-4 z-30 flex flex-col items-end gap-2.5"
-        style={{ bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))" }}
+        className="pephan-fab fixed z-30 flex flex-col items-end gap-2.5"
+        style={{
+          right: "max(1rem, env(safe-area-inset-right, 0px))",
+          bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))",
+        }}
       >
         <AnimatePresence>
           {open && (
