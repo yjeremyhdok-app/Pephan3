@@ -24,17 +24,20 @@ import { getRecordTotalBags, normalizeBagValue, formatBagCount } from "@/lib/loc
 import { SwitchFAB, GardenSwitchFAB } from "@/components/SwitchFAB";
 import { computeAdvanceShare } from "@/lib/advance-share";
 
-function WorkerFabIcon({ active }: { active: boolean }) {
+function WorkerFabIcon({ active, size = 36 }: { active: boolean; size?: number }) {
+  const iconSize = Math.max(12, Math.round(size * 0.52));
   return (
     <div
-      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-opacity"
+      className="rounded-full flex items-center justify-center shrink-0 transition-opacity"
       style={{
+        width: size,
+        height: size,
         backgroundColor: CN.ink,
         color: CN.inkInverse,
         opacity: active ? 1 : 0.45,
       }}
     >
-      <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
         <circle cx="12" cy="8" r="4.5" fill="currentColor" />
         <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
       </svg>
@@ -714,6 +717,8 @@ function LamCongTotals() {
   // ── New feature states ───────────────────────────────────
   const [showStatsDialog_lc, setShowStatsDialog_lc] = useState(false);
   const [showRankingDialog_lc, setShowRankingDialog_lc] = useState(false);
+  const [rankingDateFilter_lc, setRankingDateFilter_lc] = useState<"today" | "all" | "custom">("all");
+  const [rankingCustomDate_lc, setRankingCustomDate_lc] = useState<string>(() => format(new Date(), "yyyy-MM-dd"));
   const [showDayDeductDialog_lc, setShowDayDeductDialog_lc] = useState(false);
   const [showHistoryDialog_lc, setShowHistoryDialog_lc] = useState(false);
   const [deductedDayKeys_lc, setDeductedDayKeys_lc] = useState<Set<string>>(new Set());
@@ -866,6 +871,8 @@ function LamCongTotals() {
     const uid = (() => { try { return localStorage.getItem("pephan_current_uid") || "guest"; } catch { return "guest"; } })();
     const workerList = (workers as any[]) ?? [];
     const gardenOwnerList = (gardenOwners as any[]) ?? [];
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const activeDate = rankingDateFilter_lc === "today" ? todayStr : rankingDateFilter_lc === "custom" ? rankingCustomDate_lc : null;
     return workerList.map(w => {
       let totalDays = 0;
       let totalIncome = 0;
@@ -874,8 +881,8 @@ function LamCongTotals() {
       for (const g of gardenOwnerList) {
         let att: Record<string, any> = {};
         try { att = JSON.parse(localStorage.getItem(`pephan_lc_attendance_${uid}_w${w.id}_g${g.id}`) || "{}"); } catch {}
-        const worked = Object.entries(att).filter(([, v]: [string, any]) =>
-          v.status === "worked" && _attendanceBelongsToJob(v, "lam_cong")
+        const worked = Object.entries(att).filter(([date, v]: [string, any]) =>
+          v.status === "worked" && _attendanceBelongsToJob(v, "lam_cong") && (!activeDate || date === activeDate)
         );
         totalDays += worked.length;
         totalIncome += worked.reduce((s, [date, v]: [string, any]) => {
@@ -888,7 +895,7 @@ function LamCongTotals() {
       }
       return { workerId: w.id, workerName: w.name, days: totalDays, income: totalIncome };
     }).filter(r => r.days > 0).sort((a, b) => b.income - a.income);
-  }, [showRankingDialog_lc, workers, gardenOwners, adminSalary, overtimeRate]);
+  }, [showRankingDialog_lc, rankingDateFilter_lc, rankingCustomDate_lc, workers, gardenOwners, adminSalary, overtimeRate]);
 
 
   const handlePrint = () => {
@@ -1416,50 +1423,178 @@ function LamCongTotals() {
       <AnimatePresence>
         {showRankingDialog_lc && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowRankingDialog_lc(false)} className="fixed inset-0 bg-black/40 z-40" />
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setShowRankingDialog_lc(false)}
+              className="fixed inset-0 z-40"
+              style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+            />
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-10 max-h-[85vh] flex flex-col"
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-10 max-h-[85vh] flex flex-col"
+              style={{ backgroundColor: CN.surface }}
             >
-              <div className="flex justify-between items-center mb-4 shrink-0">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <IcoTrophy className="w-5 h-5 text-amber-500" />
+              <div className="flex justify-center pb-3 shrink-0">
+                <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+              </div>
+              <div className="flex justify-between items-center mb-3.5 shrink-0">
+                <h3
+                  className="font-extrabold text-[19px] flex items-center gap-2"
+                  style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                >
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                  >
+                    <IcoTrophy className="w-4 h-4" />
+                  </span>
                   {t("ranking_title")}
                 </h3>
-                <button onClick={() => setShowRankingDialog_lc(false)} className="p-2 rounded-full hover:bg-gray-100">
-                  <X className="w-5 h-5" />
+                <button
+                  type="button"
+                  onClick={() => setShowRankingDialog_lc(false)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center transition-transform active:scale-95"
+                  style={{ backgroundColor: CN.well, color: CN.ink }}
+                >
+                  <X className="w-4 h-4" />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto space-y-2">
-                {rankingData_lc.length === 0 ? (
-                  <div className="py-10 text-center text-gray-400">
-                    <IcoTrophy className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                    <p className="text-sm">{t("ranking_no_data")}</p>
+
+              {/* Date Filter Segmented Control */}
+              <div className="mb-3.5 shrink-0 space-y-2">
+                <div
+                  className="flex gap-1 p-1 rounded-full"
+                  style={{ backgroundColor: CN.well }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setRankingDateFilter_lc("today")}
+                    className="flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition-all"
+                    style={rankingDateFilter_lc === "today"
+                      ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                      : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    {t("nav_today")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRankingDateFilter_lc("all")}
+                    className="flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition-all"
+                    style={rankingDateFilter_lc === "all"
+                      ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                      : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    {t("ranking_filter_all")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRankingDateFilter_lc("custom")}
+                    className="flex-1 py-2 px-2 rounded-full text-xs font-extrabold transition-all flex items-center justify-center gap-1 min-w-0"
+                    style={rankingDateFilter_lc === "custom"
+                      ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                      : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {rankingDateFilter_lc === "custom" && rankingCustomDate_lc
+                        ? format(parseISO(rankingCustomDate_lc), "dd/MM/yy")
+                        : t("ranking_filter_pick_date")}
+                    </span>
+                  </button>
+                </div>
+
+                {rankingDateFilter_lc === "custom" && (
+                  <div
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-[20px]"
+                    style={{ backgroundColor: CN.canvas }}
+                  >
+                    <span
+                      className="text-xs font-bold flex items-center gap-1.5 shrink-0"
+                      style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+                    >
+                      <Calendar className="w-3.5 h-3.5" style={{ color: CN.accent }} />
+                      {t("ranking_filter_view_date")}
+                    </span>
+                    <input
+                      type="date"
+                      value={rankingCustomDate_lc}
+                      onChange={e => {
+                        if (e.target.value) setRankingCustomDate_lc(e.target.value);
+                      }}
+                      className="text-sm font-extrabold bg-transparent outline-none tabular-nums"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                    />
                   </div>
-                ) : (
-                  rankingData_lc.map((item, idx) => (
-                    <div key={item.workerId} className={cn(
-                      "flex items-center gap-3 px-4 py-3 rounded-2xl border",
-                      idx === 0 ? "bg-amber-50 border-amber-200"
-                        : idx === 1 ? "bg-gray-50 border-gray-200"
-                        : idx === 2 ? "bg-orange-50 border-orange-200"
-                        : "bg-white border-gray-100"
-                    )}>
-                      <span className="text-base w-7 text-center shrink-0">
-                        {idx === 0 ? "Hạng 1" : idx === 1 ? "Hạng 2" : idx === 2 ? "Hạng 3" : <span className="text-xs font-bold text-gray-400">{idx + 1}</span>}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-800 text-sm truncate">{item.workerName}</p>
-                        <p className="text-xs text-gray-400">{item.days} {t("ranking_days_unit")}</p>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="font-bold text-emerald-600 text-sm">{item.income.toLocaleString("vi-VN")} đ</p>
-                      </div>
-                    </div>
-                  ))
                 )}
+              </div>
+
+              <div className="flex-1 overflow-y-auto space-y-2.5">
+                {rankingData_lc.length === 0 ? (
+                  <div className="py-10 text-center" style={{ color: CN.tertiary }}>
+                    <IcoTrophy className="w-10 h-10 mx-auto mb-2 opacity-35" />
+                    <p className="text-sm font-semibold" style={{ fontFamily: CN.fontRounded }}>{t("ranking_no_data")}</p>
+                  </div>
+                ) : (() => {
+                  const maxIncome = Math.max(...rankingData_lc.map(d => d.income), 1);
+                  return rankingData_lc.map((item, idx) => {
+                    const pct = Math.max(8, Math.round((item.income / maxIncome) * 100));
+                    const isLeader = idx === 0;
+                    return (
+                      <div
+                        key={item.workerId}
+                        className="px-4 py-3.5 rounded-[24px] space-y-2.5"
+                        style={{ backgroundColor: CN.well }}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black shrink-0 tabular-nums"
+                            style={isLeader
+                              ? { backgroundColor: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }
+                              : { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
+                          >
+                            {idx + 1}
+                          </span>
+                          <WorkerFabIcon active size={32} />
+                          <div className="flex-1 min-w-0">
+                            <p
+                              className="font-extrabold text-[15px] truncate leading-tight"
+                              style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                            >
+                              {item.workerName}
+                            </p>
+                            <p
+                              className="text-xs font-semibold tabular-nums mt-0.5"
+                              style={{ color: CN.secondary }}
+                            >
+                              {item.days} {t("ranking_days_unit")}
+                            </p>
+                          </div>
+                          <div className="text-right shrink-0">
+                            <p
+                              className="font-black text-[15px] tabular-nums"
+                              style={{ color: isLeader ? CN.accent : CN.ink, fontFamily: CN.fontRounded }}
+                            >
+                              {item.income.toLocaleString("vi-VN")} đ
+                            </p>
+                          </div>
+                        </div>
+                        <div
+                          className="h-2.5 w-full rounded-full overflow-hidden"
+                          style={{ backgroundColor: CN.surface }}
+                        >
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{
+                              width: `${pct}%`,
+                              backgroundColor: isLeader ? CN.accent : CN.ink,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  });
+                })()}
               </div>
             </motion.div>
           </>
@@ -3890,7 +4025,7 @@ function HaiKhoanTotals() {
                       ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
                       : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
                   >
-                    Tổng tất cả
+                    {t("ranking_filter_all")}
                   </button>
                   <button
                     type="button"
@@ -3904,15 +4039,21 @@ function HaiKhoanTotals() {
                     <span className="truncate">
                       {rankingDateFilter === "custom" && rankingCustomDate
                         ? format(parseISO(rankingCustomDate), "dd/MM/yy")
-                        : "Chọn ngày"}
+                        : t("ranking_filter_pick_date")}
                     </span>
                   </button>
                 </div>
                 {rankingDateFilter === "custom" && (
-                  <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl border border-gray-200 bg-white">
-                    <span className="text-xs font-bold text-gray-500 flex items-center gap-1.5 shrink-0">
-                      <Calendar className="w-3.5 h-3.5 text-emerald-600" />
-                      Xem ngày
+                  <div
+                    className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-[20px]"
+                    style={{ backgroundColor: CN.canvas }}
+                  >
+                    <span
+                      className="text-xs font-bold flex items-center gap-1.5 shrink-0"
+                      style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+                    >
+                      <Calendar className="w-3.5 h-3.5" style={{ color: CN.accent }} />
+                      {t("ranking_filter_view_date")}
                     </span>
                     <input
                       type="date"
@@ -3920,7 +4061,8 @@ function HaiKhoanTotals() {
                       onChange={e => {
                         if (e.target.value) setRankingCustomDate(e.target.value);
                       }}
-                      className="text-sm font-extrabold text-gray-800 bg-transparent outline-none tabular-nums"
+                      className="text-sm font-extrabold bg-transparent outline-none tabular-nums"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
                     />
                   </div>
                 )}
@@ -3951,7 +4093,7 @@ function HaiKhoanTotals() {
                           >
                             {idx + 1}
                           </span>
-                          <PastelAvatar name={item.workerName} size={32} />
+                          <WorkerFabIcon active size={32} />
                           <div className="flex-1 min-w-0">
                             <p className="font-extrabold text-sm truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{item.workerName}</p>
                             <p className="text-xs font-semibold tabular-nums" style={{ color: CN.secondary }}>

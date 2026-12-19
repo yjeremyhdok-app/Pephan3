@@ -620,6 +620,9 @@ const vi = {
   ranking_pick_owner:   "Chọn chủ",
   ranking_all_owners:   "Tất cả chủ",
   ranking_days_unit:    "ngày",
+  ranking_filter_all:       "Tổng tất cả",
+  ranking_filter_pick_date: "Chọn ngày",
+  ranking_filter_view_date: "Xem ngày",
 
   // ── Reconciliation (Đối chiếu) ──────────────────────────
   reconcile_btn:          "Đối chiếu",
@@ -1386,6 +1389,9 @@ const ede: typeof vi = {
   ranking_pick_owner:   "Ruah pô đang",
   ranking_all_owners:   "Jih jang pô đang",
   ranking_days_unit:    "hruê",
+  ranking_filter_all:       "Jih jang",
+  ranking_filter_pick_date: "Ruah hruê",
+  ranking_filter_view_date: "Dlăng hruê",
 
   // ── Reconciliation (Đối chiếu) ──────────────────────────
   reconcile_btn:          "Bi mso",
