@@ -1,11 +1,13 @@
 {
+  "id": "/",
   "name": "PEPHAN",
   "short_name": "PEPHAN",
   "description": "Ứng dụng quản lý công việc và nhân công",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ECEEF2",
+  "background_color": "#15171C",
   "theme_color": "#15171C",
   "lang": "vi",
   "icons": [
@@ -19,7 +21,13 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

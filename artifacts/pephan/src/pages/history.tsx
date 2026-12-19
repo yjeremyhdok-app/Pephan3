@@ -1376,10 +1376,6 @@ export default function HistoryPage() {
     [sortedRecords]
   );
 
-  const advancesTotal = useMemo(() =>
-    loadAdvancesTotal(gardenOwnerId ?? null, workerId ?? null),
-    [gardenOwnerId, workerId]
-  );
   const { attendance, adminSalary, overtimeRate, periods } = useLamCong();
   const activeGardenName = (gardenOwners as any[])?.find((g: any) => g.id === gardenOwnerId)?.name ?? null;
 
@@ -1753,14 +1749,6 @@ export default function HistoryPage() {
           ) : isHarvestJob ? (
             <JobTypeBadge jobType={jobType} />
           ) : null}
-          {(isHarvestJob || isCustomJob) && advancesTotal > 0 && (
-            <span
-              className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tabular-nums"
-              style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
-            >
-              {t("adv_total_label") || "Ứng"}: {Math.round(advancesTotal / 1000).toLocaleString("vi-VN")}k
-            </span>
-          )}
         </div>
       </div>
 

@@ -6,7 +6,59 @@ import { useAppState } from "@/hooks/use-app-state";
 import { useGetWorkers, useGetGardenOwners } from "@/lib/local-api-hooks";
 import { sound } from "@/lib/sound";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
+
+export function WorkerAvatarIcon({
+  size = 28,
+  inverted = false,
+}: {
+  size?: number;
+  inverted?: boolean;
+}) {
+  const iconSize = Math.round(size * 0.54);
+  return (
+    <span
+      className="rounded-full flex items-center justify-center shrink-0"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: inverted ? CN.surface : CN.ink,
+        color: inverted ? CN.ink : CN.inkInverse,
+      }}
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="8" r="4.5" fill="currentColor" />
+        <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
+export function OwnerAvatarIcon({
+  size = 28,
+  onWell = false,
+}: {
+  size?: number;
+  onWell?: boolean;
+}) {
+  const iconSize = Math.round(size * 0.54);
+  return (
+    <span
+      className="rounded-full flex items-center justify-center shrink-0"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: onWell ? CN.surface : CN.well,
+        color: CN.ink,
+      }}
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+        <circle cx="11" cy="9.5" r="4" fill="currentColor" />
+        <path d="M4 20.5C4 17 7.13 14 11 14C14.87 14 18 17 18 20.5" fill="currentColor" />
+        <path d="M15 7.5L16 5L17.8 6.8L19.6 4.5L21 7V10H15V7.5Z" fill={CN.accent} />
+      </svg>
+    </span>
+  );
+}
 
 function loadCombineMode(): { enabled: boolean; jobs: string[] } {
   try { return JSON.parse(localStorage.getItem("pephan_combine_mode") || '{"enabled":false,"jobs":[]}'); }
@@ -84,7 +136,7 @@ export function SwitchFAB() {
                         fontFamily: CN.fontRounded,
                       }}
                     >
-                      <PastelAvatar name={w.name} seed={w.id ?? w.name} size={28} />
+                      <WorkerAvatarIcon size={28} />
                       <span className="flex-1 text-left truncate">{w.name}</span>
                       {active && (
                         <span
@@ -201,7 +253,7 @@ export function GardenSwitchFAB() {
                         fontFamily: CN.fontRounded,
                       }}
                     >
-                      <PastelAvatar name={g.name} seed={`g-${g.id ?? g.name}`} size={28} />
+                      <OwnerAvatarIcon size={28} onWell={active} />
                       <span className="flex-1 text-left truncate">{g.name}</span>
                       {active && (
                         <span

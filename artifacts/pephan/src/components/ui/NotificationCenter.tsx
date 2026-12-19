@@ -41,9 +41,6 @@ export function getSmartReminders(
 ): Reminder[] {
   const reminders: Reminder[] = [];
   try {
-    const tourDone = localStorage.getItem("pephan_tour_done") === "true";
-    if (!tourDone) return reminders;
-
     const workers: any[] = JSON.parse(localStorage.getItem("pephan_local_workers") || "[]");
     const gardens: any[] = JSON.parse(localStorage.getItem("pephan_local_garden_owners") || "[]");
 

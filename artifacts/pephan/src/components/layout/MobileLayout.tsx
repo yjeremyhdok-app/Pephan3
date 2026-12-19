@@ -9,9 +9,6 @@ import {
   X,
   Sun,
   Moon,
-  Clock,
-  BarChart3,
-  Wallet,
   LayoutGrid,
   Settings,
   SlidersHorizontal,
@@ -32,6 +29,9 @@ import { sound } from "@/lib/sound";
 import { BottomSheet } from "@/components/ui/BottomSheet";
 import { CN } from "@/theme/cornerNook";
 import { PastelAvatar, NookCircleButton } from "@/components/corner-nook/CornerNookPrimitives";
+import { WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
+import { PephanLogoMark } from "@/components/corner-nook/PephanLogoMark";
+import { IcoDockSun, IcoDockClock, IcoDockBars, IcoDockWallet } from "@/components/icons/AppIcons";
 
 const EDGE_PX = 28;
 const SWIPE_MIN_PX = 72;
@@ -361,10 +361,10 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
   const { progress: swipeProgress, side: swipeSide } = useSwipeBack();
 
   const dockTabs = [
-    { path: "/", label: t("nav_today"), Icon: Sun, tour: undefined as string | undefined },
-    { path: "/history", label: t("nav_history"), Icon: Clock, tour: undefined as string | undefined },
-    { path: "/totals", label: t("nav_totals"), Icon: BarChart3, tour: "step-totals" },
-    { path: "/advances", label: t("nav_advances"), Icon: Wallet, tour: undefined as string | undefined },
+    { path: "/", label: t("nav_today"), Icon: IcoDockSun, tour: undefined as string | undefined },
+    { path: "/history", label: t("nav_history"), Icon: IcoDockClock, tour: undefined as string | undefined },
+    { path: "/totals", label: t("nav_totals"), Icon: IcoDockBars, tour: "step-totals" },
+    { path: "/advances", label: t("nav_advances"), Icon: IcoDockWallet, tour: undefined as string | undefined },
   ];
 
   const hasUnread = events.length > 0 || pendingReminderCount > 0;
@@ -461,12 +461,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 className="flex items-center gap-2 whitespace-nowrap shrink-0"
                 style={{ fontFamily: CN.fontRounded, color: CN.ink }}
               >
-                <span
-                  className="w-8 h-8 rounded-[11px] flex items-center justify-center font-black text-[15px] shrink-0"
-                  style={{ backgroundColor: CN.ink, color: CN.inkInverse }}
-                >
-                  P
-                </span>
+                <PephanLogoMark size={34} variant="dark" className="shrink-0" />
                 <span className="text-[20px] font-extrabold tracking-[-0.03em] leading-none">
                   PEPHAN
                 </span>
@@ -710,11 +705,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                       color: isActive ? CN.ink : CN.tertiary,
                     }}
                   >
-                    <Icon
-                      className="w-[20px] h-[20px]"
-                      strokeWidth={isActive ? 2.5 : 2}
-                      fill={isActive && path === "/" ? "currentColor" : "none"}
-                    />
+                    <Icon className="w-[21px] h-[21px]" />
                     <span
                       className="text-[10.5px] font-bold leading-none truncate max-w-[68px]"
                       style={{ fontFamily: CN.fontRounded }}
@@ -783,7 +774,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                       color: selected ? CN.inkInverse : CN.ink,
                     }}
                   >
-                    <PastelAvatar name={w.name} seed={w.id} size={40} ring={selected ? "white" : "none"} />
+                    <WorkerAvatarIcon size={40} inverted={selected} />
                     <span
                       className="flex-1 text-[15px] font-bold truncate"
                       style={{ fontFamily: CN.fontRounded }}
@@ -832,7 +823,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                       color: selected ? CN.inkInverse : CN.ink,
                     }}
                   >
-                    <PastelAvatar name={g.name} seed={`garden-${g.id}`} size={40} ring={selected ? "white" : "none"} />
+                    <OwnerAvatarIcon size={40} onWell={selected} />
                     <span
                       className="flex-1 text-[15px] font-bold truncate"
                       style={{ fontFamily: CN.fontRounded }}
@@ -1018,37 +1009,53 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 transition={{ duration: 0.16 }}
                 className="fixed inset-0 z-[90]"
                 style={{
-                  backdropFilter: "blur(6px)",
-                  WebkitBackdropFilter: "blur(6px)",
-                  backgroundColor: "rgba(21, 23, 28, 0.44)",
+                  backdropFilter: "blur(4px)",
+                  WebkitBackdropFilter: "blur(4px)",
+                  backgroundColor: "rgba(21, 23, 28, 0.36)",
                 }}
                 onClick={() => setShowSearchOverlay(false)}
               />
               <motion.div
-                initial={{ opacity: 0, y: -10 }}
+                initial={{ opacity: 0, y: 24 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.18, ease: "easeOut" }}
-                className="fixed left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-xl lg:max-w-2xl bottom-0 z-[100] flex flex-col"
-                style={{ top: "72px" }}
+                exit={{ opacity: 0, y: 24 }}
+                transition={{ type: "spring", damping: 30, stiffness: 340 }}
+                className="fixed left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-xl lg:max-w-2xl bottom-0 z-[100] flex flex-col overflow-hidden"
+                style={{
+                  top: "calc(68px + env(safe-area-inset-top, 0px))",
+                  backgroundColor: CN.canvas,
+                  borderRadius: "30px 30px 0 0",
+                  boxShadow: "0 -10px 32px rgba(21, 23, 28, 0.14)",
+                }}
               >
-                <div className="flex items-center justify-between px-5 pt-2 pb-2 shrink-0">
-                  <span
-                    className="text-white text-[15px] font-bold"
-                    style={{ fontFamily: CN.fontRounded }}
-                  >
-                    {t("search_placeholder")}
-                  </span>
+                <div className="flex justify-center pt-3 pb-1 shrink-0">
+                  <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+                </div>
+                <div className="flex items-center justify-between gap-3 px-5 pt-2 pb-2 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div
+                      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                    >
+                      <Search className="w-4 h-4" strokeWidth={2.5} />
+                    </div>
+                    <span
+                      className="text-[19px] font-extrabold tracking-[-0.02em] truncate"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
+                      {t("search_placeholder")}
+                    </span>
+                  </div>
                   <NookCircleButton
-                    size={40}
+                    size={38}
                     tone="surface"
                     onClick={() => setShowSearchOverlay(false)}
                     aria-label="Đóng tìm kiếm"
                   >
-                    <X className="w-4 h-4" />
+                    <X className="w-4 h-4" strokeWidth={2.4} />
                   </NookCircleButton>
                 </div>
-                <div className="flex-1 overflow-y-auto px-2">
+                <div className="flex-1 overflow-y-auto px-1">
                   <SearchPage onClose={() => setShowSearchOverlay(false)} />
                 </div>
               </motion.div>

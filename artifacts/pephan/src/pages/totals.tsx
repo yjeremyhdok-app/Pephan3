@@ -2,7 +2,7 @@ import { useAppState } from "@/hooks/use-app-state";
 import { JobTypeBadge } from "@/components/JobTypeBadge";
 import { useGetRecords, useGetGardenOwners, useGetWorkers } from "@/lib/local-api-hooks";
 import { useLocalData } from "@/hooks/use-local-data";
-import { Calculator, Calendar, ChevronDown, X, CheckCircle, ChevronRight, CheckSquare, Square, Layers, Pencil } from "lucide-react";
+import { Calculator, Calendar, ChevronDown, X, Check, CheckCircle, ChevronRight, CheckSquare, Square, Layers, Pencil } from "lucide-react";
 import { IconTinhTong, IconNguoi, IconLich, IconLichSu, IconKhoan, IconThemChu } from "@/components/icons";
 import { IcoDollar, IcoPrint, IcoCart, IcoTrophy, IcoScale, IcoAlertCircle, IcoCaPheLogo, IcoTieuLogo } from "@/components/icons/AppIcons";
 import { GuestGate } from "@/components/GuestGate";
@@ -19,10 +19,10 @@ import { useUITheme } from "@/hooks/use-ui-theme";
 import { getSecondaryJob, calcSecondaryTotal } from "@/lib/secondary-job";
 import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
 import { getRecordTotalBags, normalizeBagValue, formatBagCount } from "@/lib/local-db";
-import { SwitchFAB, GardenSwitchFAB } from "@/components/SwitchFAB";
+import { SwitchFAB, GardenSwitchFAB, WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
 import { computeAdvanceShare } from "@/lib/advance-share";
+import { CornerNookDatePicker, formatDisplayDate } from "@/components/ui/CornerNookDatePicker";
 
 function WorkerFabIcon({ active, size = 36 }: { active: boolean; size?: number }) {
   const iconSize = Math.max(12, Math.round(size * 0.52));
@@ -42,6 +42,251 @@ function WorkerFabIcon({ active, size = 36 }: { active: boolean; size?: number }
         <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
       </svg>
     </div>
+  );
+}
+
+function DeductAdvanceSheet({
+  open,
+  onClose,
+  advanceItems,
+  selectedDeductIds,
+  toggleDeductItem,
+  toggleAllDeduct,
+  workerIdForShare,
+  advancesTotal,
+  t,
+  backdropZClass = "z-40",
+  sheetZClass = "z-50",
+}: {
+  open: boolean;
+  onClose: () => void;
+  advanceItems: AdvanceItem[];
+  selectedDeductIds: Set<string>;
+  toggleDeductItem: (id: string) => void;
+  toggleAllDeduct: () => void;
+  workerIdForShare: number | null;
+  advancesTotal: number;
+  t: (key: any) => string;
+  backdropZClass?: string;
+  sheetZClass?: string;
+}) {
+  const allSelected = advanceItems.length > 0 && selectedDeductIds.size === advanceItems.length;
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+            className={cn("fixed inset-0", backdropZClass)}
+            style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+          />
+          <motion.div
+            initial={{ y: "100%" }}
+            animate={{ y: 0 }}
+            exit={{ y: "100%" }}
+            transition={{ type: "spring", damping: 28, stiffness: 320 }}
+            className={cn(
+              "fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] p-5 pb-9 max-h-[85vh] flex flex-col",
+              sheetZClass,
+            )}
+            style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
+          >
+            {/* Grab handle */}
+            <div className="flex justify-center pb-3 shrink-0">
+              <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+            </div>
+
+            {/* Header */}
+            <div className="flex justify-between items-center gap-3 mb-1 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span
+                  className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                >
+                  <Check className="w-4 h-4" strokeWidth={3} />
+                </span>
+                <h3
+                  className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+                  style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                >
+                  {t("pick_deduct_title")}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+                style={{ backgroundColor: CN.well, color: CN.ink }}
+              >
+                <X className="w-4 h-4" strokeWidth={2.4} />
+              </button>
+            </div>
+            <p className="text-[13px] font-medium mb-4 pl-[42px] shrink-0" style={{ color: CN.secondary }}>
+              {t("pick_deduct_hint")}
+            </p>
+
+            {advanceItems.length === 0 ? (
+              <div
+                className="py-9 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                style={{ backgroundColor: CN.canvas }}
+              >
+                <div
+                  className="w-12 h-12 rounded-[16px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                  style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                >
+                  <IcoCart className="w-6 h-6" />
+                </div>
+                <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                  {t("no_advance_items")}
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Select all row */}
+                <button
+                  type="button"
+                  onClick={toggleAllDeduct}
+                  className="w-full flex items-center justify-between gap-2.5 px-4 py-2.5 mb-2.5 rounded-[20px] transition-transform active:scale-[0.98] cursor-pointer shrink-0"
+                  style={{ backgroundColor: CN.canvas }}
+                >
+                  <span className="flex items-center gap-3 min-w-0">
+                    <span
+                      className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors"
+                      style={
+                        allSelected
+                          ? { backgroundColor: CN.ink, color: CN.inkInverse }
+                          : { backgroundColor: CN.surface, boxShadow: `inset 0 0 0 1.5px ${CN.hairline}` }
+                      }
+                    >
+                      {allSelected && <Check className="w-3 h-3" strokeWidth={3} />}
+                    </span>
+                    <span
+                      className="text-[14px] font-bold truncate"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
+                      {allSelected ? t("deselect_all") : t("select_all")}
+                    </span>
+                  </span>
+                  <span
+                    className="text-[11.5px] font-bold px-2 py-0.5 rounded-full tabular-nums shrink-0"
+                    style={{ backgroundColor: CN.surface, color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    {selectedDeductIds.size}/{advanceItems.length}
+                  </span>
+                </button>
+
+                {/* Item list */}
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-0.5">
+                  {advanceItems.map(item => {
+                    const checked = selectedDeductIds.has(item.id);
+                    const share = computeAdvanceShare(item, workerIdForShare);
+                    const shareAmt = share.shareAmt;
+                    return (
+                      <button
+                        type="button"
+                        key={item.id}
+                        onClick={() => toggleDeductItem(item.id)}
+                        className="w-full flex items-center gap-3 px-4 py-3.5 rounded-[22px] transition-transform active:scale-[0.98] text-left cursor-pointer"
+                        style={{
+                          backgroundColor: checked ? CN.accentSoft : CN.canvas,
+                        }}
+                      >
+                        <span
+                          className="w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0 transition-colors"
+                          style={
+                            checked
+                              ? { backgroundColor: CN.accent, color: "#FFFFFF" }
+                              : { backgroundColor: CN.surface, boxShadow: `inset 0 0 0 1.5px ${CN.hairline}` }
+                          }
+                        >
+                          {checked && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <p
+                              className="font-bold text-[14.5px] truncate leading-tight"
+                              style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                            >
+                              {item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}
+                            </p>
+                            {share.isShared && (
+                              <span
+                                className="text-[10.5px] font-bold px-2 py-0.5 rounded-full tabular-nums shrink-0"
+                                style={{
+                                  backgroundColor: checked ? CN.surface : CN.well,
+                                  color: checked ? CN.accent : CN.secondary,
+                                  fontFamily: CN.fontRounded,
+                                }}
+                              >
+                                {share.hasWeights ? `${share.workerParts}/${share.totalParts}` : `÷${share.totalParts}`}
+                              </span>
+                            )}
+                          </div>
+                          <p
+                            className="text-[12px] font-medium mt-0.5 tabular-nums"
+                            style={{ color: CN.secondary }}
+                          >
+                            {item.date}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p
+                            className="font-extrabold whitespace-nowrap text-[14.5px] tabular-nums leading-tight"
+                            style={{ color: checked ? CN.accent : CN.ink, fontFamily: CN.fontRounded }}
+                          >
+                            {(shareAmt / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k
+                          </p>
+                          {share.isShared && (
+                            <p
+                              className="text-[11px] font-medium line-through tabular-nums mt-0.5"
+                              style={{ color: CN.tertiary }}
+                            >
+                              {(item.price / 1000).toLocaleString("vi-VN")}k
+                            </p>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Summary total bar */}
+                <div
+                  className="mt-4 rounded-[22px] px-4 py-3.5 flex items-center justify-between gap-2 shrink-0"
+                  style={{ backgroundColor: CN.cardInkBg }}
+                >
+                  <span
+                    className="text-[13px] font-semibold truncate"
+                    style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}
+                  >
+                    {t("total_deduct")} ({selectedDeductIds.size} {t("advances_count")})
+                  </span>
+                  <span
+                    className="font-extrabold text-[18px] tabular-nums whitespace-nowrap"
+                    style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}
+                  >
+                    {advancesTotal.toLocaleString("vi-VN")} đ
+                  </span>
+                </div>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="w-full mt-3 h-12 rounded-full font-extrabold text-[15px] transition-transform active:scale-[0.97] shrink-0 cursor-pointer"
+              style={{ backgroundColor: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }}
+            >
+              {t("confirm_deduct")}
+            </button>
+          </motion.div>
+        </>
+      )}
+    </AnimatePresence>
   );
 }
 
@@ -201,12 +446,12 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
 }) {
   const isCustomJob = jobType !== null && jobType !== "hai_ca_phe" && jobType !== "hai_tieu" && jobType !== "lam_cong";
   const { allRecords } = useLocalData();
-  const { preset } = useUITheme();
 
   const [statsTab, setStatsTab] = useState<"khoan" | "ngay">(jobType === "lam_cong" ? "ngay" : "khoan");
   const todayStr = format(new Date(), "yyyy-MM-dd");
   const [dateFilter, setDateFilter] = useState<"today" | "all" | "custom">("today");
   const [customDate, setCustomDate] = useState<string>(todayStr);
+  const [showCustomDatePicker, setShowCustomDatePicker] = useState(false);
   const activeDate = dateFilter === "today" ? todayStr : dateFilter === "custom" ? customDate : null;
   const [selWorkers, setSelWorkers] = useState<Set<number>>(() => initialWorkerId ? new Set([initialWorkerId]) : new Set());
   const [selOwners, setSelOwners] = useState<Set<number>>(() => initialGardenOwnerId ? new Set([initialGardenOwnerId]) : new Set());
@@ -371,129 +616,248 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
         </button>
       </div>
       {dateFilter === "custom" && (
-        <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl border border-gray-200 bg-white">
-          <span className="text-xs font-bold text-gray-500 flex items-center gap-1.5 shrink-0">
-            <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+        <button
+          type="button"
+          onClick={() => setShowCustomDatePicker(true)}
+          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-[20px] active:scale-[0.985] transition-transform"
+          style={{ backgroundColor: CN.canvas }}
+        >
+          <span
+            className="text-xs font-bold flex items-center gap-1.5 shrink-0"
+            style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+          >
+            <Calendar className="w-3.5 h-3.5" style={{ color: CN.accent }} />
             Xem ngày
           </span>
-          <input
-            type="date"
-            value={customDate}
-            onChange={e => {
-              if (e.target.value) setCustomDate(e.target.value);
-            }}
-            className="text-sm font-extrabold text-gray-800 bg-transparent outline-none tabular-nums"
-          />
-        </div>
+          <span
+            className="text-sm font-extrabold tabular-nums flex items-center gap-1"
+            style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+          >
+            {formatDisplayDate(customDate)}
+            <ChevronRight className="w-3.5 h-3.5" style={{ color: CN.tertiary }} />
+          </span>
+        </button>
       )}
+      <CornerNookDatePicker
+        open={showCustomDatePicker}
+        value={customDate}
+        onChange={ymd => setCustomDate(ymd)}
+        onClose={() => setShowCustomDatePicker(false)}
+      />
     </div>
   );
 
   return (
     <>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose} className="fixed inset-0 bg-black/40 z-40" />
+      <motion.div
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        onClick={onClose}
+        className="fixed inset-0 z-40"
+        style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+      />
       <motion.div
         initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 25, stiffness: 200 }}
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-10 max-h-[85vh] flex flex-col"
+        transition={{ type: "spring", damping: 28, stiffness: 320 }}
+        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-9 max-h-[85vh] flex flex-col"
+        style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
       >
-        <div className="flex justify-between items-center mb-3 shrink-0">
-          <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-            <IconTinhTong className="w-5 h-5 text-emerald-500" />
-            {t("stats_btn")}
-          </h3>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100"><X className="w-5 h-5" /></button>
+        <div className="flex justify-center pb-3 shrink-0">
+          <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+        </div>
+        <div className="flex justify-between items-center gap-3 mb-3.5 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+              style={{ backgroundColor: CN.well, color: CN.ink }}
+            >
+              <IconTinhTong className="w-4 h-4" />
+            </span>
+            <h3
+              className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+              style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+            >
+              {t("stats_btn")}
+            </h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+            style={{ backgroundColor: CN.well, color: CN.ink }}
+          >
+            <X className="w-4 h-4" strokeWidth={2.4} />
+          </button>
         </div>
 
         {/* Tabs — hide for custom piece-rate jobs and for làm công (always shows income-only view) */}
         {!isCustomJob && jobType !== "lam_cong" && (
-          <div className="flex gap-2 mb-4 shrink-0">
-            <button onClick={() => setStatsTab("khoan")}
-              className={cn("flex-1 py-2 rounded-xl text-sm font-bold transition-colors",
-                statsTab === "khoan" ? "text-white shadow-md" : "bg-gray-100 text-gray-600 hover:bg-gray-200"
-              )}
-              style={statsTab === "khoan" ? { background: preset.accentColor } : undefined}
+          <div className="flex rounded-full p-1 mb-4 shrink-0" style={{ backgroundColor: CN.canvas }}>
+            <button
+              type="button"
+              onClick={() => setStatsTab("khoan")}
+              className="flex-1 py-2 rounded-full text-[13px] font-bold transition-colors cursor-pointer"
+              style={{
+                backgroundColor: statsTab === "khoan" ? CN.ink : "transparent",
+                color: statsTab === "khoan" ? CN.inkInverse : CN.secondary,
+                fontFamily: CN.fontRounded,
+              }}
             >{t("badge_hai_khoan")}</button>
-            <button onClick={() => setStatsTab("ngay")}
-              className={cn("flex-1 py-2 rounded-xl text-sm font-bold transition-colors",
-                statsTab === "ngay" ? "bg-[var(--cn-ink)] text-[var(--cn-surface)]" : "bg-gray-100 text-gray-600 hover:bg-sky-50"
-              )}
+            <button
+              type="button"
+              onClick={() => setStatsTab("ngay")}
+              className="flex-1 py-2 rounded-full text-[13px] font-bold transition-colors cursor-pointer"
+              style={{
+                backgroundColor: statsTab === "ngay" ? CN.ink : "transparent",
+                color: statsTab === "ngay" ? CN.inkInverse : CN.secondary,
+                fontFamily: CN.fontRounded,
+              }}
             >{t("badge_hai_ngay")}</button>
           </div>
         )}
 
         <div className="overflow-y-auto flex-1 space-y-4">
           {statsTab === "ngay" ? (
-            <div className="space-y-3">
+            <div className="space-y-3.5">
               {/* Worker selector */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-bold tracking-wide text-gray-500">{t(jobType === "lam_cong" ? "worker_label_lc" : "worker_label")}</p>
-                  <button onClick={toggleAllWorkers} className="text-xs text-sky-600 font-semibold">
+                  <p className="text-xs font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                    {t(jobType === "lam_cong" ? "worker_label_lc" : "worker_label")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={toggleAllWorkers}
+                    className="text-xs font-bold cursor-pointer transition-opacity active:opacity-70"
+                    style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
                     {selWorkers.size === workers.length ? t("stats_deselect") : t("stats_select_all")}
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {workers.map((w: any) => (
-                    <button key={w.id} onClick={() => toggleWorker(w.id)}
-                      className={cn("px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all",
-                        selWorkers.has(w.id) ? "bg-[var(--cn-ink)] text-[var(--cn-surface)] border-[var(--cn-ink)]" : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-                      )}
-                    >{w.name}</button>
-                  ))}
+                  {workers.map((w: any) => {
+                    const active = selWorkers.has(w.id);
+                    return (
+                      <button
+                        type="button"
+                        key={w.id}
+                        onClick={() => toggleWorker(w.id)}
+                        className="px-3.5 py-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95 cursor-pointer"
+                        style={{
+                          backgroundColor: active ? CN.ink : CN.canvas,
+                          color: active ? CN.inkInverse : CN.text,
+                          fontFamily: CN.fontRounded,
+                        }}
+                      >{w.name}</button>
+                    );
+                  })}
                 </div>
               </div>
               {/* Owner selector */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <p className="text-xs font-bold tracking-wide text-gray-500">{t(jobType === "lam_cong" ? "garden_label_lc" : "garden_label")}</p>
-                  <button onClick={toggleAllOwners} className="text-xs text-sky-600 font-semibold">
+                  <p className="text-xs font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                    {t(jobType === "lam_cong" ? "garden_label_lc" : "garden_label")}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={toggleAllOwners}
+                    className="text-xs font-bold cursor-pointer transition-opacity active:opacity-70"
+                    style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
                     {selOwners.size === gardenOwners.length ? t("stats_deselect") : t("stats_select_all")}
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  {gardenOwners.map((g: any) => (
-                    <button key={g.id} onClick={() => toggleOwner(g.id)}
-                      className={cn("px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all",
-                        selOwners.has(g.id) ? "bg-[var(--cn-ink)] text-[var(--cn-surface)] border-[var(--cn-ink)]" : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-                      )}
-                    >{g.name}</button>
-                  ))}
+                  {gardenOwners.map((g: any) => {
+                    const active = selOwners.has(g.id);
+                    return (
+                      <button
+                        type="button"
+                        key={g.id}
+                        onClick={() => toggleOwner(g.id)}
+                        className="px-3.5 py-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95 cursor-pointer"
+                        style={{
+                          backgroundColor: active ? CN.ink : CN.canvas,
+                          color: active ? CN.inkInverse : CN.text,
+                          fontFamily: CN.fontRounded,
+                        }}
+                      >{g.name}</button>
+                    );
+                  })}
                 </div>
               </div>
               {dateFilterBar}
               {/* Results */}
               {!hasSelection ? (
-                <div className="py-8 text-center text-gray-400">
-                  <IconTinhTong className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t("stats_no_data")}</p>
+                <div
+                  className="py-8 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                  style={{ backgroundColor: CN.canvas }}
+                >
+                  <div
+                    className="w-11 h-11 rounded-[15px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                    style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                  >
+                    <IconTinhTong className="w-5 h-5" />
+                  </div>
+                  <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                    {t("stats_no_data")}
+                  </p>
                 </div>
               ) : computedNgayStats.totalDays === 0 ? (
-                <div className="py-8 text-center text-gray-400">
-                  <IconTinhTong className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t("reconcile_no_data")}</p>
+                <div
+                  className="py-8 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                  style={{ backgroundColor: CN.canvas }}
+                >
+                  <div
+                    className="w-11 h-11 rounded-[15px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                    style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                  >
+                    <IconTinhTong className="w-5 h-5" />
+                  </div>
+                  <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                    {t("reconcile_no_data")}
+                  </p>
                 </div>
               ) : (
-                <div className="bg-[var(--cn-well)] rounded-[22px] p-4 space-y-3">
+                <div
+                  className="rounded-[24px] p-4 space-y-3"
+                  style={{ backgroundColor: CN.cardInkBg }}
+                >
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-sky-700 font-semibold">{t(jobType === "lam_cong" ? "badge_lam_ngay" : "badge_hai_ngay")}</span>
-                    <span className="text-sm font-bold text-sky-700">{computedNgayStats.totalDays} {t("days_unit")}</span>
+                    <span className="text-xs font-bold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                      {t(jobType === "lam_cong" ? "badge_lam_ngay" : "badge_hai_ngay")}
+                    </span>
+                    <span className="text-xs font-extrabold tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                      {computedNgayStats.totalDays} {t("days_unit")}
+                    </span>
                   </div>
-                  <div className="h-px bg-sky-100" />
+                  <div className="h-px" style={{ backgroundColor: CN.cardInkMuted, opacity: 0.25 }} />
                   <div className="flex justify-between items-center">
-                    <span className="text-sm text-gray-500">{t("stats_total_income")}</span>
-                    <span className="text-xl font-bold text-sky-700">{computedNgayStats.totalIncome.toLocaleString("vi-VN")} đ</span>
+                    <span className="text-xs font-semibold" style={{ color: CN.cardInkMuted }}>
+                      {t("stats_total_income")}
+                    </span>
+                    <span className="text-xl font-extrabold tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                      {computedNgayStats.totalIncome.toLocaleString("vi-VN")} đ
+                    </span>
                   </div>
                   {computedNgayStats.totalOvertime > 0 && (
                     <div className="flex justify-between items-center text-xs">
-                      <span className="text-amber-600">{t("overtime_total_label") || "Tổng tăng ca"}</span>
-                      <span className="font-semibold text-amber-600">+{computedNgayStats.totalOvertime.toLocaleString("vi-VN")} đ</span>
+                      <span className="font-medium" style={{ color: CN.cardInkMuted }}>
+                        {t("overtime_total_label") || "Tổng tăng ca"}
+                      </span>
+                      <span className="font-bold tabular-nums" style={{ color: CN.accent, fontFamily: CN.fontRounded }}>
+                        +{computedNgayStats.totalOvertime.toLocaleString("vi-VN")} đ
+                      </span>
                     </div>
                   )}
-                  <div className="flex justify-between items-center pt-1 border-t border-sky-100">
-                    <span className="text-sm font-bold text-sky-800">{t("total_income_label") || "Thu nhập hái ngày"}</span>
-                    <span className="text-lg font-bold text-sky-700">{computedNgayStats.totalIncome.toLocaleString("vi-VN")} đ</span>
+                  <div className="h-px" style={{ backgroundColor: CN.cardInkMuted, opacity: 0.25 }} />
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-bold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                      {t("total_income_label") || "Thu nhập hái ngày"}
+                    </span>
+                    <span className="text-lg font-extrabold tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                      {computedNgayStats.totalIncome.toLocaleString("vi-VN")} đ
+                    </span>
                   </div>
                 </div>
               )}
@@ -503,91 +867,162 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
           {/* Worker selector */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-bold tracking-wide text-gray-500">{calcType === "sao_hecta" ? t("doi_lam_label") : t(isCustomJob ? "worker_label_khoan" : "worker_label")}</p>
-              <button onClick={toggleAllWorkers} className="text-xs text-emerald-600 font-semibold">
+              <p className="text-xs font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                {calcType === "sao_hecta" ? t("doi_lam_label") : t(isCustomJob ? "worker_label_khoan" : "worker_label")}
+              </p>
+              <button
+                type="button"
+                onClick={toggleAllWorkers}
+                className="text-xs font-bold cursor-pointer transition-opacity active:opacity-70"
+                style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+              >
                 {selWorkers.size === workers.length ? t("stats_deselect") : t("stats_select_all")}
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {workers.map((w: any) => (
-                <button key={w.id} onClick={() => toggleWorker(w.id)}
-                  className={cn("px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all",
-                    selWorkers.has(w.id) ? "text-white" : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-                  )}
-                  style={selWorkers.has(w.id) ? { background: preset.accentColor, borderColor: preset.accentColor } : undefined}
-                >{w.name}</button>
-              ))}
+              {workers.map((w: any) => {
+                const active = selWorkers.has(w.id);
+                return (
+                  <button
+                    type="button"
+                    key={w.id}
+                    onClick={() => toggleWorker(w.id)}
+                    className="px-3.5 py-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95 cursor-pointer"
+                    style={{
+                      backgroundColor: active ? CN.ink : CN.canvas,
+                      color: active ? CN.inkInverse : CN.text,
+                      fontFamily: CN.fontRounded,
+                    }}
+                  >{w.name}</button>
+                );
+              })}
             </div>
           </div>
 
           {/* Owner selector */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <p className="text-xs font-bold tracking-wide text-gray-500">{t("garden_label")}</p>
-              <button onClick={toggleAllOwners} className="text-xs text-emerald-600 font-semibold">
+              <p className="text-xs font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                {t("garden_label")}
+              </p>
+              <button
+                type="button"
+                onClick={toggleAllOwners}
+                className="text-xs font-bold cursor-pointer transition-opacity active:opacity-70"
+                style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+              >
                 {selOwners.size === gardenOwners.length ? t("stats_deselect") : t("stats_select_all")}
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
-              {gardenOwners.map((g: any) => (
-                <button key={g.id} onClick={() => toggleOwner(g.id)}
-                  className={cn("px-3 py-1.5 rounded-xl text-sm font-semibold border transition-all",
-                    selOwners.has(g.id) ? "bg-[var(--cn-ink)] text-[var(--cn-surface)] border-[var(--cn-ink)]" : "bg-gray-50 text-gray-700 border-gray-200 hover:bg-gray-100"
-                  )}
-                >{g.name}</button>
-              ))}
+              {gardenOwners.map((g: any) => {
+                const active = selOwners.has(g.id);
+                return (
+                  <button
+                    type="button"
+                    key={g.id}
+                    onClick={() => toggleOwner(g.id)}
+                    className="px-3.5 py-1.5 rounded-full text-[13px] font-bold transition-transform active:scale-95 cursor-pointer"
+                    style={{
+                      backgroundColor: active ? CN.ink : CN.canvas,
+                      color: active ? CN.inkInverse : CN.text,
+                      fontFamily: CN.fontRounded,
+                    }}
+                  >{g.name}</button>
+                );
+              })}
             </div>
           </div>
 
           {dateFilterBar}
 
           {/* Results */}
-          <div className={cn("rounded-2xl p-4 transition-colors", hasSelection ? "bg-[var(--cn-well)]" : "bg-gray-50")}>
+          <div
+            className="rounded-[24px] p-4 transition-colors"
+            style={{ backgroundColor: hasSelection ? CN.cardInkBg : CN.canvas }}
+          >
             {!hasSelection ? (
-              <p className="text-sm text-gray-400 text-center">{t("stats_no_data")}</p>
+              <p className="text-[13.5px] font-semibold text-center py-3" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                {t("stats_no_data")}
+              </p>
             ) : (
               <>
-                <div className="flex gap-4">
-                  <div className="flex-1 text-center">
-                    <p className="text-xs text-emerald-600 font-semibold mb-1">{t("stats_total_kg")}</p>
-                    <p className="text-2xl font-bold text-emerald-700"><AnimatedCounter value={totalKg} suffix={` ${_isHoLike(calcType) ? _getHoLikeUnit(calcType, t) : calcType === "sao_hecta" ? t("sao_unit") : "kg"}`} /></p>
+                <div className="flex items-stretch gap-3">
+                  <div className="flex-1 text-center min-w-0">
+                    <p className="text-xs font-bold mb-1" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                      {t("stats_total_kg")}
+                    </p>
+                    <p className="text-[22px] font-extrabold leading-tight tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                      <AnimatedCounter value={totalKg} suffix={` ${_isHoLike(calcType) ? _getHoLikeUnit(calcType, t) : calcType === "sao_hecta" ? t("sao_unit") : "kg"}`} />
+                    </p>
                     {totalBags > 0 && (
-                      <p className="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full mt-1 tabular-nums" style={{ backgroundColor: CN.accentSoft, color: CN.accent }}>
+                      <p
+                        className="inline-block text-[11px] font-extrabold px-2 py-0.5 rounded-full mt-1.5 tabular-nums"
+                        style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                      >
                         {totalBags.toLocaleString("vi-VN")} {t("bao_unit")}
                       </p>
                     )}
-                    <p className="text-xs text-gray-400 mt-1">{selWorkers.size} {t("stat_worker_unit")} × {selOwners.size} {t("stat_garden_unit")}</p>
+                    <p className="text-[11.5px] font-medium mt-1.5" style={{ color: CN.cardInkMuted }}>
+                      {selWorkers.size} {t("stat_worker_unit")} × {selOwners.size} {t("stat_garden_unit")}
+                    </p>
                   </div>
                   {(price > 0 || _isHoLike(calcType) || calcType === "sao_hecta") && (
-                    <div className="flex-1 text-center border-l border-emerald-200">
-                      <p className="text-xs text-amber-600 font-semibold mb-1">{t("stats_total_income")}</p>
-                      <p className="text-2xl font-bold text-amber-600">
-                        <AnimatedCounter value={advancesTotal > 0 ? netIncome : totalIncome} suffix=" đ" />
-                      </p>
-                      {advancesTotal > 0 && (
-                        <p className="text-xs text-rose-500 font-semibold mt-0.5">-{(advancesTotal / 1000).toLocaleString("vi-VN")}k {t("deducted_label")}</p>
-                      )}
-                      {!_isHoLike(calcType) && calcType !== "sao_hecta" && (
-                        <p className="text-xs text-gray-400 mt-1">{price} {t("price_unit")}</p>
-                      )}
-                    </div>
+                    <>
+                      <div className="w-px self-stretch shrink-0" style={{ backgroundColor: CN.cardInkMuted, opacity: 0.25 }} />
+                      <div className="flex-1 text-center min-w-0">
+                        <p className="text-xs font-bold mb-1" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                          {t("stats_total_income")}
+                        </p>
+                        <p className="text-[22px] font-extrabold leading-tight tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                          <AnimatedCounter value={advancesTotal > 0 ? netIncome : totalIncome} suffix=" đ" />
+                        </p>
+                        {advancesTotal > 0 && (
+                          <p className="text-xs font-bold mt-1 tabular-nums" style={{ color: CN.accent, fontFamily: CN.fontRounded }}>
+                            -{(advancesTotal / 1000).toLocaleString("vi-VN")}k {t("deducted_label")}
+                          </p>
+                        )}
+                        {!_isHoLike(calcType) && calcType !== "sao_hecta" && (
+                          <p className="text-[11.5px] font-medium mt-1.5 tabular-nums" style={{ color: CN.cardInkMuted }}>
+                            {price} {t("price_unit")}
+                          </p>
+                        )}
+                      </div>
+                    </>
                   )}
                 </div>
                 {/* Deduct button — only for single worker+owner pair */}
                 {singleWorkerId && singleOwnerId && price > 0 && (
                   <button
+                    type="button"
                     onClick={() => setShowDeductDialog(true)}
-                    className="mt-3 w-full flex items-center justify-between px-4 py-2.5 bg-white border border-rose-200 rounded-2xl hover:bg-rose-50 transition-colors"
+                    className="mt-3.5 w-full flex items-center justify-between gap-2 px-4 py-3 rounded-[18px] transition-transform active:scale-[0.98] cursor-pointer"
+                    style={{ backgroundColor: CN.surface }}
                   >
-                    <span className="flex items-center gap-2 text-sm font-medium text-rose-600">
-                      <IcoCart className="w-4 h-4" />
+                    <span className="flex items-center gap-2 text-[13.5px] font-bold" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      <IcoCart className="w-4 h-4 shrink-0" />
                       {t("deduct_btn")}
                     </span>
                     {advancesTotal > 0
-                      ? <span className="text-xs text-rose-500 font-semibold">-{(advancesTotal / 1000).toLocaleString("vi-VN")}k</span>
+                      ? (
+                        <span className="text-xs font-extrabold tabular-nums" style={{ color: CN.accent, fontFamily: CN.fontRounded }}>
+                          -{(advancesTotal / 1000).toLocaleString("vi-VN")}k
+                        </span>
+                      )
                       : advanceItems.length > 0
-                        ? <span className="text-xs font-bold text-rose-500 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full">{advanceItems.length} {t("adv_count_found")}</span>
-                        : <span className="text-xs text-gray-400 italic">{t("no_advances")}</span>
+                        ? (
+                          <span
+                            className="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full tabular-nums"
+                            style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                          >
+                            {advanceItems.length} {t("adv_count_found")}
+                          </span>
+                        )
+                        : (
+                          <span className="text-xs font-medium" style={{ color: CN.tertiary }}>
+                            {t("no_advances")}
+                          </span>
+                        )
                     }
                   </button>
                 )}
@@ -600,83 +1035,19 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
       </motion.div>
 
       {/* Deduct dialog */}
-      <AnimatePresence>
-        {showDeductDialog && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowDeductDialog(false)} className="fixed inset-0 bg-black/40 z-[60]" />
-            <motion.div
-              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-[70] p-5 pb-8"
-            >
-              <div className="flex justify-between items-center mb-1">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <CheckSquare className="w-5 h-5 text-rose-500" />
-                  {t("pick_deduct_title")}
-                </h3>
-                <button onClick={() => setShowDeductDialog(false)} className="p-2 rounded-full hover:bg-gray-100">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <p className="text-xs text-gray-400 mb-4">{t("pick_deduct_hint")}</p>
-              {advanceItems.length === 0 ? (
-                <div className="py-8 text-center text-gray-400">
-                  <IcoCart className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t("no_advance_items")}</p>
-                </div>
-              ) : (
-                <>
-                  <button onClick={toggleAllDeduct}
-                    className="w-full flex items-center gap-2 px-3 py-2 mb-3 bg-gray-50 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
-                  >
-                    {selectedDeductIds.size === advanceItems.length
-                      ? <CheckSquare className="w-4 h-4 text-rose-500" />
-                      : <Square className="w-4 h-4 text-gray-400" />}
-                    {selectedDeductIds.size === advanceItems.length ? t("deselect_all") : t("select_all")}
-                  </button>
-                  <div className="space-y-2 max-h-52 overflow-y-auto">
-                    {advanceItems.map(item => {
-                      const checked = selectedDeductIds.has(item.id);
-                      const share = computeAdvanceShare(item, singleWorkerId);
-                      const shareAmt = share.shareAmt;
-                      return (
-                        <button key={item.id} onClick={() => toggleDeductItem(item.id)}
-                          className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all text-left",
-                            checked ? "bg-rose-50 border-rose-200" : "bg-white border-gray-100 hover:bg-gray-50"
-                          )}
-                        >
-                          {checked ? <CheckSquare className="w-5 h-5 text-rose-500 shrink-0" /> : <Square className="w-5 h-5 text-gray-300 shrink-0" />}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-semibold text-gray-800 text-sm truncate">{item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}</p>
-                              {share.isShared && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">{share.hasWeights ? `${share.workerParts}/${share.totalParts}` : `÷${share.totalParts}`}</span>}
-                            </div>
-                            <p className="text-xs text-gray-400">{item.date}</p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className={cn("font-bold whitespace-nowrap text-sm", checked ? "text-rose-600" : "text-gray-700")}>
-                              {(shareAmt / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k
-                            </p>
-                            {share.isShared && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 bg-[var(--cn-accent-soft)] rounded-[22px] px-4 py-3 flex items-center justify-between">
-                    <span className="font-semibold text-rose-700 text-sm">{t("total_deduct")} ({selectedDeductIds.size} {t("advances_count")})</span>
-                    <span className="font-bold text-rose-600 text-lg">{advancesTotal.toLocaleString("vi-VN")} đ</span>
-                  </div>
-                </>
-              )}
-              <button onClick={() => setShowDeductDialog(false)}
-                className="w-full mt-3 h-12 bg-[var(--cn-accent)] hover:opacity-90 text-[var(--cn-surface)] rounded-full font-bold transition-all"
-              >{t("confirm_deduct")}</button>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      <DeductAdvanceSheet
+        open={showDeductDialog}
+        onClose={() => setShowDeductDialog(false)}
+        advanceItems={advanceItems}
+        selectedDeductIds={selectedDeductIds}
+        toggleDeductItem={toggleDeductItem}
+        toggleAllDeduct={toggleAllDeduct}
+        workerIdForShare={singleWorkerId}
+        advancesTotal={advancesTotal}
+        t={t}
+        backdropZClass="z-[60]"
+        sheetZClass="z-[70]"
+      />
     </>
   );
 }
@@ -719,6 +1090,7 @@ function LamCongTotals() {
   const [showRankingDialog_lc, setShowRankingDialog_lc] = useState(false);
   const [rankingDateFilter_lc, setRankingDateFilter_lc] = useState<"today" | "all" | "custom">("all");
   const [rankingCustomDate_lc, setRankingCustomDate_lc] = useState<string>(() => format(new Date(), "yyyy-MM-dd"));
+  const [showRankingDatePicker_lc, setShowRankingDatePicker_lc] = useState(false);
   const [showDayDeductDialog_lc, setShowDayDeductDialog_lc] = useState(false);
   const [showHistoryDialog_lc, setShowHistoryDialog_lc] = useState(false);
   const [deductedDayKeys_lc, setDeductedDayKeys_lc] = useState<Set<string>>(new Set());
@@ -1118,7 +1490,7 @@ function LamCongTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <PastelAvatar name={w.name} size={28} />
+                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} />
                     <span className="truncate">{w.name}</span>
                   </button>
                 ))}
@@ -1150,7 +1522,7 @@ function LamCongTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <PastelAvatar name={g.name} size={28} />
+                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} />
                     <span className="truncate">{g.name}</span>
                   </button>
                 ))}
@@ -1322,83 +1694,17 @@ function LamCongTotals() {
       </div>
 
       {/* Deduct Dialog (LamCong) */}
-      <AnimatePresence>
-        {showDeductDialog && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowDeductDialog(false)} className="fixed inset-0 bg-black/40 z-40" />
-            <motion.div
-              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-8"
-            >
-              <div className="flex justify-between items-center mb-1">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <CheckSquare className="w-5 h-5 text-rose-500" />
-                  {t("pick_deduct_title")}
-                </h3>
-                <button onClick={() => setShowDeductDialog(false)} className="p-2 rounded-full hover:bg-gray-100">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <p className="text-xs text-gray-400 mb-4">{t("pick_deduct_hint")}</p>
-              {advanceItems.length === 0 ? (
-                <div className="py-8 text-center text-gray-400">
-                  <IcoCart className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t("no_advance_items")}</p>
-                </div>
-              ) : (
-                <>
-                  <button onClick={toggleAllDeduct}
-                    className="w-full flex items-center gap-2 px-3 py-2 mb-3 bg-gray-50 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
-                  >
-                    {selectedDeductIds.size === advanceItems.length
-                      ? <CheckSquare className="w-4 h-4 text-rose-500" />
-                      : <Square className="w-4 h-4 text-gray-400" />}
-                    {selectedDeductIds.size === advanceItems.length ? t("deselect_all") : t("select_all")}
-                  </button>
-                  <div className="space-y-2 max-h-52 overflow-y-auto">
-                    {advanceItems.map(item => {
-                      const checked = selectedDeductIds.has(item.id);
-                      const share = computeAdvanceShare(item, printWorkerId);
-                      const shareAmt = share.shareAmt;
-                      return (
-                        <button key={item.id} onClick={() => toggleDeductItem(item.id)}
-                          className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all text-left",
-                            checked ? "bg-rose-50 border-rose-200" : "bg-white border-gray-100 hover:bg-gray-50"
-                          )}
-                        >
-                          {checked ? <CheckSquare className="w-5 h-5 text-rose-500 shrink-0" /> : <Square className="w-5 h-5 text-gray-300 shrink-0" />}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-semibold text-gray-800 text-sm truncate">{item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}</p>
-                              {share.isShared && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">{share.hasWeights ? `${share.workerParts}/${share.totalParts}` : `÷${share.totalParts}`}</span>}
-                            </div>
-                            <p className="text-xs text-gray-400">{item.date}</p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className={cn("font-bold whitespace-nowrap text-sm", checked ? "text-rose-600" : "text-gray-700")}>
-                              {(shareAmt / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k
-                            </p>
-                            {share.isShared && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 bg-[var(--cn-accent-soft)] rounded-[22px] px-4 py-3 flex items-center justify-between">
-                    <span className="font-semibold text-rose-700 text-sm">{t("total_deduct")} ({selectedDeductIds.size} {t("advances_count")})</span>
-                    <span className="font-bold text-rose-600 text-lg">{advancesTotal.toLocaleString("vi-VN")} đ</span>
-                  </div>
-                </>
-              )}
-              <button onClick={() => setShowDeductDialog(false)}
-                className="w-full mt-3 h-12 bg-[var(--cn-accent)] hover:opacity-90 text-[var(--cn-surface)] rounded-full font-bold transition-all"
-              >{t("confirm_deduct")}</button>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      <DeductAdvanceSheet
+        open={showDeductDialog}
+        onClose={() => setShowDeductDialog(false)}
+        advanceItems={advanceItems}
+        selectedDeductIds={selectedDeductIds}
+        toggleDeductItem={toggleDeductItem}
+        toggleAllDeduct={toggleAllDeduct}
+        workerIdForShare={printWorkerId}
+        advancesTotal={advancesTotal}
+        t={t}
+      />
 
       {/* Stats Dialog (LamCong) */}
       <AnimatePresence>
@@ -1505,8 +1811,10 @@ function LamCongTotals() {
                 </div>
 
                 {rankingDateFilter_lc === "custom" && (
-                  <div
-                    className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-[20px]"
+                  <button
+                    type="button"
+                    onClick={() => setShowRankingDatePicker_lc(true)}
+                    className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-[20px] active:scale-[0.985] transition-transform"
                     style={{ backgroundColor: CN.canvas }}
                   >
                     <span
@@ -1516,17 +1824,21 @@ function LamCongTotals() {
                       <Calendar className="w-3.5 h-3.5" style={{ color: CN.accent }} />
                       {t("ranking_filter_view_date")}
                     </span>
-                    <input
-                      type="date"
-                      value={rankingCustomDate_lc}
-                      onChange={e => {
-                        if (e.target.value) setRankingCustomDate_lc(e.target.value);
-                      }}
-                      className="text-sm font-extrabold bg-transparent outline-none tabular-nums"
+                    <span
+                      className="text-sm font-extrabold tabular-nums flex items-center gap-1"
                       style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-                    />
-                  </div>
+                    >
+                      {formatDisplayDate(rankingCustomDate_lc)}
+                      <ChevronRight className="w-3.5 h-3.5" style={{ color: CN.tertiary }} />
+                    </span>
+                  </button>
                 )}
+                <CornerNookDatePicker
+                  open={showRankingDatePicker_lc}
+                  value={rankingCustomDate_lc}
+                  onChange={ymd => setRankingCustomDate_lc(ymd)}
+                  onClose={() => setShowRankingDatePicker_lc(false)}
+                />
               </div>
 
               <div className="flex-1 overflow-y-auto space-y-2.5">
@@ -1606,43 +1918,103 @@ function LamCongTotals() {
       <AnimatePresence>
         {showDayDeductDialog_lc && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowDayDeductDialog_lc(false)} className="fixed inset-0 bg-black/40 z-40" />
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setShowDayDeductDialog_lc(false)}
+              className="fixed inset-0 z-40"
+              style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+            />
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-8"
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-9 max-h-[85vh] flex flex-col"
+              style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
             >
-              <div className="flex justify-between items-center mb-1">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <IconLich className="w-5 h-5 text-sky-500" />
-                  {t("pick_day_deduct_title")}
-                </h3>
-                <button onClick={() => setShowDayDeductDialog_lc(false)} className="p-2 rounded-full hover:bg-gray-100">
-                  <X className="w-5 h-5" />
+              <div className="flex justify-center pb-3 shrink-0">
+                <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+              </div>
+              <div className="flex justify-between items-center gap-3 mb-1 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: CN.well, color: CN.ink }}
+                  >
+                    <IconLich className="w-4 h-4" />
+                  </span>
+                  <h3
+                    className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {t("pick_day_deduct_title")}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDayDeductDialog_lc(false)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+                  style={{ backgroundColor: CN.well, color: CN.ink }}
+                >
+                  <X className="w-4 h-4" strokeWidth={2.4} />
                 </button>
               </div>
-              <p className="text-xs text-gray-400 mb-4">{t("pick_day_deduct_hint")}</p>
+              <p className="text-[13px] font-medium mb-4 pl-[42px] shrink-0" style={{ color: CN.secondary }}>
+                {t("pick_day_deduct_hint")}
+              </p>
+
               {workedEntries.length === 0 ? (
-                <div className="py-8 text-center text-gray-400">
-                  <IconLich className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t("no_day_deduct_items")}</p>
+                <div
+                  className="py-9 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                  style={{ backgroundColor: CN.canvas }}
+                >
+                  <div
+                    className="w-12 h-12 rounded-[16px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                    style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                  >
+                    <IconLich className="w-6 h-6" />
+                  </div>
+                  <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                    {t("no_day_deduct_items")}
+                  </p>
                 </div>
               ) : (
                 <>
-                  <button
-                    onClick={() => {
-                      if (deductedDayKeys_lc.size === workedEntries.length) { setDeductedDayKeys_lc(new Set()); setCustomDayAmounts_lc({}); }
-                      else { setDeductedDayKeys_lc(new Set(workedEntries.map(e => e.date))); }
-                    }}
-                    className="w-full flex items-center gap-2 px-3 py-2 mb-3 bg-gray-50 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
-                  >
-                    {deductedDayKeys_lc.size === workedEntries.length
-                      ? <CheckSquare className="w-4 h-4 text-sky-500" />
-                      : <Square className="w-4 h-4 text-gray-400" />}
-                    {deductedDayKeys_lc.size === workedEntries.length ? t("deselect_all") : t("select_all")}
-                  </button>
-                  <div className="space-y-2 max-h-64 overflow-y-auto">
+                  {(() => {
+                    const allChecked = deductedDayKeys_lc.size === workedEntries.length;
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (allChecked) { setDeductedDayKeys_lc(new Set()); setCustomDayAmounts_lc({}); }
+                          else { setDeductedDayKeys_lc(new Set(workedEntries.map(e => e.date))); }
+                        }}
+                        className="w-full flex items-center justify-between gap-2.5 px-4 py-2.5 mb-2.5 rounded-[20px] transition-transform active:scale-[0.98] cursor-pointer shrink-0"
+                        style={{ backgroundColor: CN.canvas }}
+                      >
+                        <span className="flex items-center gap-3 min-w-0">
+                          <span
+                            className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors"
+                            style={
+                              allChecked
+                                ? { backgroundColor: CN.ink, color: CN.inkInverse }
+                                : { backgroundColor: CN.surface, boxShadow: `inset 0 0 0 1.5px ${CN.hairline}` }
+                            }
+                          >
+                            {allChecked && <Check className="w-3 h-3" strokeWidth={3} />}
+                          </span>
+                          <span className="text-[14px] font-bold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                            {allChecked ? t("deselect_all") : t("select_all")}
+                          </span>
+                        </span>
+                        <span
+                          className="text-[11.5px] font-bold px-2 py-0.5 rounded-full tabular-nums shrink-0"
+                          style={{ backgroundColor: CN.surface, color: CN.secondary, fontFamily: CN.fontRounded }}
+                        >
+                          {deductedDayKeys_lc.size}/{workedEntries.length}
+                        </span>
+                      </button>
+                    );
+                  })()}
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
                     {[...workedEntries].sort((a, b) => b.date.localeCompare(a.date)).map(e => {
                       const key = e.date;
                       const checked = deductedDayKeys_lc.has(key);
@@ -1658,40 +2030,69 @@ function LamCongTotals() {
                       const remainingVnd = Math.max(0, fullIncome - effectiveDeduct);
                       const isPartial = checked && customAmtVnd !== null && customAmtVnd < fullIncome;
                       return (
-                        <div key={key} className={cn("rounded-2xl border transition-all overflow-hidden", checked ? "bg-sky-50 border-sky-200" : "bg-white border-gray-100")}>
-                          <button onClick={() => setDeductedDayKeys_lc(prev => { const s = new Set(prev); s.has(key) ? s.delete(key) : s.add(key); return s; })}
-                            className="w-full flex items-center gap-3 px-4 py-3 text-left"
+                        <div
+                          key={key}
+                          className="rounded-[22px] overflow-hidden transition-colors"
+                          style={{ backgroundColor: checked ? CN.accentSoft : CN.canvas }}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setDeductedDayKeys_lc(prev => { const s = new Set(prev); s.has(key) ? s.delete(key) : s.add(key); return s; })}
+                            className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:scale-[0.98] transition-transform cursor-pointer"
                           >
-                            {checked ? <CheckSquare className="w-5 h-5 text-sky-500 shrink-0" /> : <Square className="w-5 h-5 text-gray-300 shrink-0" />}
+                            <span
+                              className="w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0 transition-colors"
+                              style={
+                                checked
+                                  ? { backgroundColor: CN.accent, color: "#FFFFFF" }
+                                  : { backgroundColor: CN.surface, boxShadow: `inset 0 0 0 1.5px ${CN.hairline}` }
+                              }
+                            >
+                              {checked && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                            </span>
                             <div className="flex-1 min-w-0">
-                              <p className="font-semibold text-gray-800 text-sm">{format(parseISO(key), "dd/MM/yyyy")}</p>
-                              <p className="text-xs text-gray-400 capitalize">
+                              <p className="font-bold text-[14.5px] leading-tight tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                                {format(parseISO(key), "dd/MM/yyyy")}
+                              </p>
+                              <p className="text-[12px] font-medium capitalize mt-0.5" style={{ color: CN.secondary }}>
                                 {getDayName(parseISO(key), t)}
                                 {checked && (
-                                  <span className={cn("ml-1.5 font-bold", isPartial ? "text-orange-500" : "text-emerald-600")}>
+                                  <span
+                                    className="ml-1.5 font-bold"
+                                    style={{ color: isPartial ? CN.accent : CN.ink }}
+                                  >
                                     · {isPartial ? `Đã lấy ${(effectiveDeduct / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k` : "Đã lấy hết"}
                                   </span>
                                 )}
                               </p>
                             </div>
-                            <p className={cn("font-bold whitespace-nowrap text-sm shrink-0", checked ? "text-sky-600" : "text-gray-700")}>
+                            <p
+                              className="font-extrabold whitespace-nowrap text-[14.5px] shrink-0 tabular-nums"
+                              style={{ color: checked ? CN.accent : CN.ink, fontFamily: CN.fontRounded }}
+                            >
                               {fullIncome.toLocaleString("vi-VN")} đ
                             </p>
                           </button>
                           {checked && (
-                            <div className="px-4 pb-3">
+                            <div className="px-3.5 pb-3">
                               <button
+                                type="button"
                                 onClick={() => { setCustomAmountDialogKey_lc(key); setTempCustomAmount_lc(customK); }}
-                                className={cn("w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs border transition-all",
-                                  isPartial ? "bg-sky-100 border-sky-300 text-sky-700" : "bg-white border-gray-200 text-gray-500 hover:bg-gray-50"
-                                )}
+                                className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[14px] text-[12px] font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                                style={{
+                                  backgroundColor: isPartial ? CN.ink : CN.surface,
+                                  color: isPartial ? CN.inkInverse : CN.secondary,
+                                  fontFamily: CN.fontRounded,
+                                }}
                               >
-                                <span className="flex items-center gap-1.5">
+                                <span className="flex items-center gap-1.5 truncate">
                                   <Pencil className="w-3 h-3 shrink-0" />
                                   {isPartial ? `${t("custom_amount_taken_label")}: ${(effectiveDeduct / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k` : t("custom_amount_placeholder")}
                                 </span>
                                 {isPartial && (
-                                  <span className="font-semibold text-emerald-600 whitespace-nowrap">{t("custom_amount_remaining")} {remainingVnd.toLocaleString("vi-VN")} đ</span>
+                                  <span className="whitespace-nowrap tabular-nums opacity-85">
+                                    {t("custom_amount_remaining")} {remainingVnd.toLocaleString("vi-VN")} đ
+                                  </span>
                                 )}
                               </button>
                             </div>
@@ -1700,15 +2101,27 @@ function LamCongTotals() {
                       );
                     })}
                   </div>
-                  <div className="mt-4 bg-[var(--cn-well)] rounded-[22px] px-4 py-3 flex items-center justify-between">
-                    <span className="font-semibold text-sky-700 text-sm">{t("total_deduct")} ({deductedDayKeys_lc.size} {t("days_unit")})</span>
-                    <span className="font-bold text-sky-600 text-lg">{dayDeductTotal_lc.toLocaleString("vi-VN")} đ</span>
+                  <div
+                    className="mt-4 rounded-[22px] px-4 py-3.5 flex items-center justify-between gap-2 shrink-0"
+                    style={{ backgroundColor: CN.cardInkBg }}
+                  >
+                    <span className="text-[13px] font-semibold truncate" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                      {t("total_deduct")} ({deductedDayKeys_lc.size} {t("days_unit")})
+                    </span>
+                    <span className="font-extrabold text-[18px] tabular-nums whitespace-nowrap" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                      {dayDeductTotal_lc.toLocaleString("vi-VN")} đ
+                    </span>
                   </div>
                 </>
               )}
-              <button onClick={() => setShowDayDeductDialog_lc(false)}
-                className="w-full mt-3 h-12 bg-[var(--cn-ink)] hover:opacity-90 text-[var(--cn-surface)] rounded-full font-bold transition-all"
-              >{t("confirm_deduct")}</button>
+              <button
+                type="button"
+                onClick={() => setShowDayDeductDialog_lc(false)}
+                className="w-full mt-3 h-12 rounded-full font-extrabold text-[15px] transition-transform active:scale-[0.97] shrink-0 cursor-pointer"
+                style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
+              >
+                {t("confirm_deduct")}
+              </button>
             </motion.div>
           </>
         )}
@@ -1795,51 +2208,109 @@ function LamCongTotals() {
       <AnimatePresence>
         {showHistoryDialog_lc && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowHistoryDialog_lc(false)} className="fixed inset-0 bg-black/40 z-40" />
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setShowHistoryDialog_lc(false)}
+              className="fixed inset-0 z-40"
+              style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+            />
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-10"
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-9 max-h-[85vh] flex flex-col"
+              style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
             >
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <IconLich className="w-5 h-5 text-sky-500" />
-                  {t("deducted_days_header")}
-                </h3>
-                <button onClick={() => setShowHistoryDialog_lc(false)} className="p-2 rounded-full hover:bg-gray-100">
-                  <X className="w-5 h-5" />
+              <div className="flex justify-center pb-3 shrink-0">
+                <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+              </div>
+              <div className="flex justify-between items-center gap-3 mb-4 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: CN.well, color: CN.ink }}
+                  >
+                    <IconLich className="w-4 h-4" />
+                  </span>
+                  <h3
+                    className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {t("deducted_days_header")}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowHistoryDialog_lc(false)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+                  style={{ backgroundColor: CN.well, color: CN.ink }}
+                >
+                  <X className="w-4 h-4" strokeWidth={2.4} />
                 </button>
               </div>
               {deductedDayItems_lc.length === 0 ? (
-                <div className="py-10 text-center text-gray-400">
-                  <IconLich className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t("no_day_deduct_items")}</p>
+                <div
+                  className="py-10 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                  style={{ backgroundColor: CN.canvas }}
+                >
+                  <div
+                    className="w-12 h-12 rounded-[16px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                    style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                  >
+                    <IconLich className="w-6 h-6" />
+                  </div>
+                  <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                    {t("no_day_deduct_items")}
+                  </p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[55vh] overflow-y-auto">
+                <div className="space-y-2 max-h-[55vh] overflow-y-auto pr-0.5">
                   {deductedDayItems_lc.map(item => {
                     const hasCustom = item.income < item.originalIncome;
                     return (
-                      <div key={item.key} className="flex items-center justify-between gap-2 bg-[var(--cn-well)] rounded-[22px] px-4 py-3 border border-sky-100">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
+                      <div
+                        key={item.key}
+                        className="flex items-center justify-between gap-2.5 rounded-[20px] px-4 py-3.5"
+                        style={{ backgroundColor: CN.canvas }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CN.accent }} />
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-gray-800">{item.label}</p>
-                            <p className="text-[11px] text-gray-400">{t("badge_lam_ngay")}</p>
-                            {hasCustom && <p className="text-[11px] text-gray-400">{t("deducted_original")}: {item.originalIncome.toLocaleString("vi-VN")} đ</p>}
+                            <p className="text-[14.5px] font-bold leading-tight tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                              {item.label}
+                            </p>
+                            <p className="text-[11.5px] font-medium mt-0.5" style={{ color: CN.secondary }}>
+                              {t("badge_lam_ngay")}
+                            </p>
+                            {hasCustom && (
+                              <p className="text-[11px] font-medium tabular-nums mt-0.5" style={{ color: CN.tertiary }}>
+                                {t("deducted_original")}: {item.originalIncome.toLocaleString("vi-VN")} đ
+                              </p>
+                            )}
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-sm font-bold text-sky-600">-{item.income.toLocaleString("vi-VN")} đ</p>
-                          {hasCustom && <p className="text-[11px] text-emerald-500">{t("deducted_remaining")}: {(item.originalIncome - item.income).toLocaleString("vi-VN")} đ</p>}
+                          <p className="text-[14.5px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                            -{item.income.toLocaleString("vi-VN")} đ
+                          </p>
+                          {hasCustom && (
+                            <p className="text-[11px] font-semibold tabular-nums mt-0.5" style={{ color: CN.secondary }}>
+                              {t("deducted_remaining")}: {(item.originalIncome - item.income).toLocaleString("vi-VN")} đ
+                            </p>
+                          )}
                         </div>
                       </div>
                     );
                   })}
-                  <div className="flex justify-between items-center px-4 py-3 bg-[var(--cn-well)] rounded-[22px] mt-2">
-                    <span className="text-sm font-bold text-sky-700">{t("total_deduct")} ({deductedDayItems_lc.length} {t("days_unit")})</span>
-                    <span className="text-sm font-bold text-sky-700">-{dayDeductTotal_lc.toLocaleString("vi-VN")} đ</span>
+                  <div
+                    className="flex justify-between items-center gap-2 px-4 py-3.5 rounded-[22px] mt-2"
+                    style={{ backgroundColor: CN.cardInkBg }}
+                  >
+                    <span className="text-[13px] font-semibold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                      {t("total_deduct")} ({deductedDayItems_lc.length} {t("days_unit")})
+                    </span>
+                    <span className="text-[16px] font-extrabold tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                      -{dayDeductTotal_lc.toLocaleString("vi-VN")} đ
+                    </span>
                   </div>
                 </div>
               )}
@@ -2018,125 +2489,226 @@ function LamCongTotals() {
       <AnimatePresence>
         {showPrintDialog && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               onClick={() => { setShowPrintDialog(false); setShowWorkerPicker(false); setShowOwnerPicker(false); }}
-              className="fixed inset-0 bg-black/40 z-40" />
+              className="fixed inset-0 z-40"
+              style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+            />
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-6 pb-8 max-h-[90vh] overflow-y-auto"
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-9 max-h-[90vh] flex flex-col"
+              style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
             >
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <IcoPrint className="w-5 h-5 text-blue-500" />
-                  {t("summary_title")}
-                </h3>
-                <button onClick={() => { setShowPrintDialog(false); setShowWorkerPicker(false); setShowOwnerPicker(false); }}
-                  className="p-2 rounded-full hover:bg-gray-100"><X className="w-5 h-5" /></button>
+              <div className="flex justify-center pb-3 shrink-0">
+                <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
               </div>
-
-              <div className="space-y-2 mb-4">
+              <div className="flex justify-between items-center gap-3 mb-3.5 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: CN.well, color: CN.ink }}
+                  >
+                    <IcoPrint className="w-4 h-4" />
+                  </span>
+                  <h3
+                    className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {t("summary_title")}
+                  </h3>
+                </div>
                 <button
-                  onClick={() => { setShowWorkerPicker(p => !p); setShowOwnerPicker(false); }}
-                  className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-colors",
-                    showWorkerPicker ? "bg-emerald-50 border-emerald-300" : "bg-gray-50 border-gray-200 hover:bg-gray-100"
-                  )}
+                  type="button"
+                  onClick={() => { setShowPrintDialog(false); setShowWorkerPicker(false); setShowOwnerPicker(false); }}
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+                  style={{ backgroundColor: CN.well, color: CN.ink }}
                 >
-                  <IconNguoi className="w-5 h-5 text-emerald-500 shrink-0" />
-                  <div className="flex-1 text-left">
-                    <p className="text-xs text-gray-500 font-medium">{t("worker_picker")}</p>
-                    <p className="font-bold text-gray-800 text-sm">{getWorkerName(printWorkerId)}</p>
-                  </div>
-                  <ChevronRight className={cn("w-4 h-4 text-gray-400 transition-transform", showWorkerPicker && "rotate-90")} />
+                  <X className="w-4 h-4" strokeWidth={2.4} />
                 </button>
-
-                <AnimatePresence>
-                  {showWorkerPicker && (
-                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                      <div className="space-y-1 pl-2 max-h-40 overflow-y-auto">
-                        <button onClick={() => { setPrintWorkerId(null); setShowWorkerPicker(false); }}
-                          className={cn("w-full text-left px-3 py-2 rounded-xl text-sm font-medium transition-colors",
-                            printWorkerId === null ? "bg-emerald-100 text-emerald-700" : "hover:bg-gray-100 text-gray-600"
-                          )}>{t("not_selected")}</button>
-                        {(workers as any[] | undefined)?.map((w: any) => (
-                          <button key={w.id} onClick={() => { setPrintWorkerId(w.id); setShowWorkerPicker(false); }}
-                            className={cn("w-full text-left px-3 py-2 rounded-xl text-sm font-medium transition-colors",
-                              printWorkerId === w.id ? "bg-emerald-100 text-emerald-700" : "hover:bg-gray-100 text-gray-700"
-                            )}>{w.name}</button>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                <button
-                  onClick={() => { setShowOwnerPicker(p => !p); setShowWorkerPicker(false); }}
-                  className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-colors",
-                    showOwnerPicker ? "bg-amber-50 border-amber-300" : "bg-gray-50 border-gray-200 hover:bg-gray-100"
-                  )}
-                >
-                  <IconThemChu size={20} />
-                  <div className="flex-1 text-left">
-                    <p className="text-xs text-gray-500 font-medium">{t("owner_picker")}</p>
-                    <p className="font-bold text-gray-800 text-sm">{getOwnerName(printOwnerId)}</p>
-                  </div>
-                  <ChevronRight className={cn("w-4 h-4 text-gray-400 transition-transform", showOwnerPicker && "rotate-90")} />
-                </button>
-
-                <AnimatePresence>
-                  {showOwnerPicker && (
-                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                      <div className="space-y-1 pl-2 max-h-40 overflow-y-auto">
-                        <button onClick={() => { setPrintOwnerId(null); setShowOwnerPicker(false); }}
-                          className={cn("w-full text-left px-3 py-2 rounded-xl text-sm font-medium transition-colors",
-                            printOwnerId === null ? "bg-amber-100 text-amber-700" : "hover:bg-gray-100 text-gray-600"
-                          )}>{t("not_selected")}</button>
-                        {(gardenOwners as any[] | undefined)?.map((g: any) => (
-                          <button key={g.id} onClick={() => { setPrintOwnerId(g.id); setShowOwnerPicker(false); }}
-                            className={cn("w-full text-left px-3 py-2 rounded-xl text-sm font-medium transition-colors",
-                              printOwnerId === g.id ? "bg-amber-100 text-amber-700" : "hover:bg-gray-100 text-gray-700"
-                            )}>{g.name}</button>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
               </div>
 
-              <div className="bg-[var(--cn-well)] rounded-[22px] p-4 space-y-3 mb-4">
-                <div className="flex justify-between">
-                  <span className="text-gray-500 text-sm">{t("print_days_label")}</span>
-                  <span className="font-bold text-emerald-600">{workedEntries.length} {t("days_unit")}</span>
+              <div className="overflow-y-auto flex-1 space-y-3 pr-0.5">
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowWorkerPicker(p => !p); setShowOwnerPicker(false); }}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
+                    style={{ backgroundColor: showWorkerPicker ? CN.well : CN.canvas }}
+                  >
+                    <WorkerAvatarIcon size={34} />
+                    <div className="flex-1 text-left min-w-0">
+                      <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>{t("worker_picker")}</p>
+                      <p className="font-extrabold text-[14.5px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                        {getWorkerName(printWorkerId)}
+                      </p>
+                    </div>
+                    <ChevronRight
+                      className={cn("w-4 h-4 transition-transform shrink-0", showWorkerPicker && "rotate-90")}
+                      style={{ color: CN.tertiary }}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {showWorkerPicker && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                        <div className="space-y-1.5 py-1 max-h-40 overflow-y-auto">
+                          <button
+                            type="button"
+                            onClick={() => { setPrintWorkerId(null); setShowWorkerPicker(false); }}
+                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2 rounded-[16px] text-[13.5px] font-bold transition-colors cursor-pointer"
+                            style={{
+                              backgroundColor: printWorkerId === null ? CN.ink : CN.canvas,
+                              color: printWorkerId === null ? CN.inkInverse : CN.secondary,
+                              fontFamily: CN.fontRounded,
+                            }}
+                          >
+                            <span>{t("not_selected")}</span>
+                            {printWorkerId === null && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
+                          </button>
+                          {(workers as any[] | undefined)?.map((w: any) => {
+                            const active = printWorkerId === w.id;
+                            return (
+                              <button
+                                type="button"
+                                key={w.id}
+                                onClick={() => { setPrintWorkerId(w.id); setShowWorkerPicker(false); }}
+                                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-[16px] text-[13.5px] font-bold transition-colors cursor-pointer"
+                                style={{
+                                  backgroundColor: active ? CN.ink : CN.canvas,
+                                  color: active ? CN.inkInverse : CN.ink,
+                                  fontFamily: CN.fontRounded,
+                                }}
+                              >
+                                <WorkerAvatarIcon size={26} inverted={active} />
+                                <span className="flex-1 truncate">{w.name}</span>
+                                {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <button
+                    type="button"
+                    onClick={() => { setShowOwnerPicker(p => !p); setShowWorkerPicker(false); }}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
+                    style={{ backgroundColor: showOwnerPicker ? CN.well : CN.canvas }}
+                  >
+                    <OwnerAvatarIcon size={34} onWell={showOwnerPicker} />
+                    <div className="flex-1 text-left min-w-0">
+                      <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>{t("owner_picker")}</p>
+                      <p className="font-extrabold text-[14.5px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                        {getOwnerName(printOwnerId)}
+                      </p>
+                    </div>
+                    <ChevronRight
+                      className={cn("w-4 h-4 transition-transform shrink-0", showOwnerPicker && "rotate-90")}
+                      style={{ color: CN.tertiary }}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {showOwnerPicker && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                        <div className="space-y-1.5 py-1 max-h-40 overflow-y-auto">
+                          <button
+                            type="button"
+                            onClick={() => { setPrintOwnerId(null); setShowOwnerPicker(false); }}
+                            className="w-full flex items-center justify-between gap-2 text-left px-3.5 py-2 rounded-[16px] text-[13.5px] font-bold transition-colors cursor-pointer"
+                            style={{
+                              backgroundColor: printOwnerId === null ? CN.ink : CN.canvas,
+                              color: printOwnerId === null ? CN.inkInverse : CN.secondary,
+                              fontFamily: CN.fontRounded,
+                            }}
+                          >
+                            <span>{t("not_selected")}</span>
+                            {printOwnerId === null && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
+                          </button>
+                          {(gardenOwners as any[] | undefined)?.map((g: any) => {
+                            const active = printOwnerId === g.id;
+                            return (
+                              <button
+                                type="button"
+                                key={g.id}
+                                onClick={() => { setPrintOwnerId(g.id); setShowOwnerPicker(false); }}
+                                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-[16px] text-[13.5px] font-bold transition-colors cursor-pointer"
+                                style={{
+                                  backgroundColor: active ? CN.ink : CN.canvas,
+                                  color: active ? CN.inkInverse : CN.ink,
+                                  fontFamily: CN.fontRounded,
+                                }}
+                              >
+                                <OwnerAvatarIcon size={26} onWell={active} />
+                                <span className="flex-1 truncate">{g.name}</span>
+                                {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 text-sm">{t("print_ot_label")}</span>
-                  <span className="font-bold text-purple-600">{totalOtHours}h</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 text-sm">{t("print_salary_label")} ({adminSalary}k/{t("days_unit")})</span>
-                  <span className="font-semibold text-gray-800">{(workedEntries.length * adminSalary * 1000).toLocaleString("vi-VN")} đ</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500 text-sm">{t("print_ot_pay_label")} ({overtimeRate}k/h)</span>
-                  <span className="font-semibold text-gray-800">{(totalOtHours * overtimeRate * 1000).toLocaleString("vi-VN")} đ</span>
-                </div>
-                {advancesTotal > 0 && (
-                  <div className="flex justify-between text-rose-500">
-                    <span className="text-sm">{t("deduct_row_label")}</span>
-                    <span className="font-semibold">-{advancesTotal.toLocaleString("vi-VN")} đ</span>
+
+                <div className="rounded-[24px] p-4 space-y-2.5 text-[13.5px]" style={{ backgroundColor: CN.canvas }}>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-medium" style={{ color: CN.secondary }}>{t("print_days_label")}</span>
+                    <span className="font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      {workedEntries.length} {t("days_unit")}
+                    </span>
                   </div>
-                )}
-                <div className="h-px bg-gray-200" />
-                <div className="flex justify-between text-lg">
-                  <span className="font-bold text-gray-800">{t("print_total_label")}</span>
-                  <span className="font-bold text-amber-600">{netIncome.toLocaleString("vi-VN")} đ</span>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-medium" style={{ color: CN.secondary }}>{t("print_ot_label")}</span>
+                    <span className="font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      {totalOtHours}h
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-medium" style={{ color: CN.secondary }}>{t("print_salary_label")} ({adminSalary}k/{t("days_unit")})</span>
+                    <span className="font-bold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      {(workedEntries.length * adminSalary * 1000).toLocaleString("vi-VN")} đ
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-medium" style={{ color: CN.secondary }}>{t("print_ot_pay_label")} ({overtimeRate}k/h)</span>
+                    <span className="font-bold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      {(totalOtHours * overtimeRate * 1000).toLocaleString("vi-VN")} đ
+                    </span>
+                  </div>
+                  {advancesTotal > 0 && (
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="font-semibold" style={{ color: CN.accent }}>{t("deduct_row_label")}</span>
+                      <span className="font-extrabold tabular-nums" style={{ color: CN.accent, fontFamily: CN.fontRounded }}>
+                        -{advancesTotal.toLocaleString("vi-VN")} đ
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className="rounded-[22px] px-4 py-3.5 flex justify-between items-center gap-2"
+                  style={{ backgroundColor: CN.cardInkBg }}
+                >
+                  <span className="text-[13.5px] font-semibold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                    {t("print_total_label")}
+                  </span>
+                  <span className="text-[18.5px] font-extrabold tabular-nums whitespace-nowrap" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                    {netIncome.toLocaleString("vi-VN")} đ
+                  </span>
                 </div>
               </div>
 
-              <button onClick={handlePrint}
-                className="w-full h-12 bg-[var(--cn-ink)] hover:opacity-90 text-[var(--cn-surface)] rounded-full font-bold flex items-center justify-center gap-2 transition-all"
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="w-full mt-3.5 h-12 rounded-full font-extrabold text-[15px] flex items-center justify-center gap-2 transition-transform active:scale-[0.97] shrink-0 cursor-pointer"
+                style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
               >
-                <IcoPrint className="w-5 h-5" />
+                <IcoPrint className="w-4 h-4" />
                 {t("print_slip_btn")}
               </button>
             </motion.div>
@@ -2309,7 +2881,7 @@ function CombineTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <PastelAvatar name={w.name} size={28} />
+                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} />
                     <span className="truncate">{w.name}</span>
                   </button>
                 ))}
@@ -2341,7 +2913,7 @@ function CombineTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <PastelAvatar name={g.name} size={28} />
+                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} />
                     <span className="truncate">{g.name}</span>
                   </button>
                 ))}
@@ -2471,6 +3043,7 @@ function HaiKhoanTotals() {
   const [rankingOwnerId, setRankingOwnerId] = useState<number | null>(null);
   const [rankingDateFilter, setRankingDateFilter] = useState<"today" | "all" | "custom">("today");
   const [rankingCustomDate, setRankingCustomDate] = useState<string>(() => format(new Date(), "yyyy-MM-dd"));
+  const [showRankingDatePicker, setShowRankingDatePicker] = useState(false);
   const [showReconcileDialog, setShowReconcileDialog] = useState(false);
   const [reconcileOwnerId, setReconcileOwnerId] = useState<number | null>(null);
   const [reconcileWorkerId, setReconcileWorkerId] = useState<number | null>(null);
@@ -3460,7 +4033,7 @@ function HaiKhoanTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <PastelAvatar name={w.name} size={28} />
+                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} />
                     <span className="truncate">{w.name}</span>
                   </button>
                 ))}
@@ -3492,7 +4065,7 @@ function HaiKhoanTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <PastelAvatar name={g.name} size={28} />
+                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} />
                     <span className="truncate">{g.name}</span>
                   </button>
                 ))}
@@ -3865,51 +4438,109 @@ function HaiKhoanTotals() {
       <AnimatePresence>
         {showHistoryDialog && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowHistoryDialog(false)} className="fixed inset-0 bg-black/40 z-40" />
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setShowHistoryDialog(false)}
+              className="fixed inset-0 z-40"
+              style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+            />
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-10"
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-9 max-h-[85vh] flex flex-col"
+              style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
             >
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <IconLich className="w-5 h-5 text-sky-500" />
-                  {t("deducted_days_header")}
-                </h3>
-                <button onClick={() => setShowHistoryDialog(false)} className="p-2 rounded-full hover:bg-gray-100">
-                  <X className="w-5 h-5" />
+              <div className="flex justify-center pb-3 shrink-0">
+                <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+              </div>
+              <div className="flex justify-between items-center gap-3 mb-4 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: CN.well, color: CN.ink }}
+                  >
+                    <IconLich className="w-4 h-4" />
+                  </span>
+                  <h3
+                    className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {t("deducted_days_header")}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowHistoryDialog(false)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+                  style={{ backgroundColor: CN.well, color: CN.ink }}
+                >
+                  <X className="w-4 h-4" strokeWidth={2.4} />
                 </button>
               </div>
               {deductedDayItems.length === 0 ? (
-                <div className="py-10 text-center text-gray-400">
-                  <IconLich className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t("no_day_deduct_items")}</p>
+                <div
+                  className="py-10 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                  style={{ backgroundColor: CN.canvas }}
+                >
+                  <div
+                    className="w-12 h-12 rounded-[16px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                    style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                  >
+                    <IconLich className="w-6 h-6" />
+                  </div>
+                  <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                    {t("no_day_deduct_items")}
+                  </p>
                 </div>
               ) : (
-                <div className="space-y-2 max-h-[55vh] overflow-y-auto">
+                <div className="space-y-2 max-h-[55vh] overflow-y-auto pr-0.5">
                   {deductedDayItems.map(item => {
                     const hasCustom = item.income < item.originalIncome;
                     return (
-                      <div key={item.key} className="flex items-center justify-between gap-2 bg-[var(--cn-well)] rounded-[22px] px-4 py-3 border border-sky-100">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <span className="w-2 h-2 rounded-full bg-sky-400 shrink-0" />
+                      <div
+                        key={item.key}
+                        className="flex items-center justify-between gap-2.5 rounded-[20px] px-4 py-3.5"
+                        style={{ backgroundColor: CN.canvas }}
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: CN.accent }} />
                           <div className="min-w-0">
-                            <p className="text-sm font-semibold text-gray-800">{item.label}</p>
-                            <p className="text-[11px] text-gray-400">{item.isNgay ? (isCustomJob ? t("badge_lam_ngay") : t("badge_hai_ngay")) : (isCustomJob ? t("badge_lam_khoan") : t("badge_hai_khoan"))}</p>
-                            {hasCustom && <p className="text-[11px] text-gray-400">{t("deducted_original")}: {item.originalIncome.toLocaleString("vi-VN")} đ</p>}
+                            <p className="text-[14.5px] font-bold leading-tight tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                              {item.label}
+                            </p>
+                            <p className="text-[11.5px] font-medium mt-0.5" style={{ color: CN.secondary }}>
+                              {item.isNgay ? (isCustomJob ? t("badge_lam_ngay") : t("badge_hai_ngay")) : (isCustomJob ? t("badge_lam_khoan") : t("badge_hai_khoan"))}
+                            </p>
+                            {hasCustom && (
+                              <p className="text-[11px] font-medium tabular-nums mt-0.5" style={{ color: CN.tertiary }}>
+                                {t("deducted_original")}: {item.originalIncome.toLocaleString("vi-VN")} đ
+                              </p>
+                            )}
                           </div>
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-sm font-bold text-sky-600">-{item.income.toLocaleString("vi-VN")} đ</p>
-                          {hasCustom && <p className="text-[11px] text-emerald-500">{t("deducted_remaining")}: {(item.originalIncome - item.income).toLocaleString("vi-VN")} đ</p>}
+                          <p className="text-[14.5px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                            -{item.income.toLocaleString("vi-VN")} đ
+                          </p>
+                          {hasCustom && (
+                            <p className="text-[11px] font-semibold tabular-nums mt-0.5" style={{ color: CN.secondary }}>
+                              {t("deducted_remaining")}: {(item.originalIncome - item.income).toLocaleString("vi-VN")} đ
+                            </p>
+                          )}
                         </div>
                       </div>
                     );
                   })}
-                  <div className="flex justify-between items-center px-4 py-3 bg-[var(--cn-well)] rounded-[22px] mt-2">
-                    <span className="text-sm font-bold text-sky-700">{t("total_deduct")} ({deductedDayItems.length} {t("days_unit")})</span>
-                    <span className="text-sm font-bold text-sky-700">-{dayDeductTotal.toLocaleString("vi-VN")} đ</span>
+                  <div
+                    className="flex justify-between items-center gap-2 px-4 py-3.5 rounded-[22px] mt-2"
+                    style={{ backgroundColor: CN.cardInkBg }}
+                  >
+                    <span className="text-[13px] font-semibold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                      {t("total_deduct")} ({deductedDayItems.length} {t("days_unit")})
+                    </span>
+                    <span className="text-[16px] font-extrabold tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                      -{dayDeductTotal.toLocaleString("vi-VN")} đ
+                    </span>
                   </div>
                 </div>
               )}
@@ -4044,8 +4675,10 @@ function HaiKhoanTotals() {
                   </button>
                 </div>
                 {rankingDateFilter === "custom" && (
-                  <div
-                    className="flex items-center justify-between gap-2 px-4 py-2.5 rounded-[20px]"
+                  <button
+                    type="button"
+                    onClick={() => setShowRankingDatePicker(true)}
+                    className="w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-[20px] active:scale-[0.985] transition-transform"
                     style={{ backgroundColor: CN.canvas }}
                   >
                     <span
@@ -4055,17 +4688,21 @@ function HaiKhoanTotals() {
                       <Calendar className="w-3.5 h-3.5" style={{ color: CN.accent }} />
                       {t("ranking_filter_view_date")}
                     </span>
-                    <input
-                      type="date"
-                      value={rankingCustomDate}
-                      onChange={e => {
-                        if (e.target.value) setRankingCustomDate(e.target.value);
-                      }}
-                      className="text-sm font-extrabold bg-transparent outline-none tabular-nums"
+                    <span
+                      className="text-sm font-extrabold tabular-nums flex items-center gap-1"
                       style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-                    />
-                  </div>
+                    >
+                      {formatDisplayDate(rankingCustomDate)}
+                      <ChevronRight className="w-3.5 h-3.5" style={{ color: CN.tertiary }} />
+                    </span>
+                  </button>
                 )}
+                <CornerNookDatePicker
+                  open={showRankingDatePicker}
+                  value={rankingCustomDate}
+                  onChange={ymd => setRankingCustomDate(ymd)}
+                  onClose={() => setShowRankingDatePicker(false)}
+                />
               </div>
               <div className="flex-1 overflow-y-auto space-y-2.5">
                 {rankingData.length === 0 ? (
@@ -4131,49 +4768,92 @@ function HaiKhoanTotals() {
       <AnimatePresence>
         {showReconcileDialog && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowReconcileDialog(false)} className="fixed inset-0 bg-black/40 z-40" />
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setShowReconcileDialog(false)}
+              className="fixed inset-0 z-40"
+              style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+            />
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-10 max-h-[85vh] flex flex-col"
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-9 max-h-[85vh] flex flex-col"
+              style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
             >
-              <div className="flex justify-between items-center mb-3 shrink-0">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <IcoScale className="w-5 h-5 text-teal-500" />
-                  {t("reconcile_title")}
-                </h3>
-                <button onClick={() => setShowReconcileDialog(false)} className="p-2 rounded-full hover:bg-gray-100">
-                  <X className="w-5 h-5" />
+              <div className="flex justify-center pb-3 shrink-0">
+                <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+              </div>
+              <div className="flex justify-between items-center gap-3 mb-3.5 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: CN.well, color: CN.ink }}
+                  >
+                    <IcoScale className="w-4 h-4" />
+                  </span>
+                  <h3
+                    className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {t("reconcile_title")}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowReconcileDialog(false)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+                  style={{ backgroundColor: CN.well, color: CN.ink }}
+                >
+                  <X className="w-4 h-4" strokeWidth={2.4} />
                 </button>
               </div>
+
               <div className="space-y-2 mb-3 shrink-0">
                 {/* Owner picker */}
                 <button
+                  type="button"
                   onClick={() => { setShowReconcileOwnerPicker(p => !p); setShowReconcileWorkerPicker(false); }}
-                  className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-colors",
-                    showReconcileOwnerPicker ? "bg-amber-50 border-amber-300" : "bg-gray-50 border-gray-200 hover:bg-gray-100"
-                  )}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
+                  style={{ backgroundColor: showReconcileOwnerPicker ? CN.well : CN.canvas }}
                 >
-                  <IconThemChu size={20} />
+                  <OwnerAvatarIcon size={34} onWell={showReconcileOwnerPicker} />
                   <div className="flex-1 text-left min-w-0">
-                    <p className="text-xs text-gray-500 font-medium">{t("garden_label")}</p>
-                    <p className="font-bold text-gray-800 text-sm truncate">
+                    <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>
+                      {t("garden_label")}
+                    </p>
+                    <p className="font-extrabold text-[14.5px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                       {reconcileOwnerId ? (gardenOwners as any[])?.find((g: any) => g.id === reconcileOwnerId)?.name ?? t("reconcile_pick_owner") : t("reconcile_pick_owner")}
                     </p>
                   </div>
-                  <ChevronRight className={cn("w-4 h-4 text-gray-400 transition-transform shrink-0", showReconcileOwnerPicker && "rotate-90")} />
+                  <ChevronRight
+                    className={cn("w-4 h-4 transition-transform shrink-0", showReconcileOwnerPicker && "rotate-90")}
+                    style={{ color: CN.tertiary }}
+                  />
                 </button>
                 <AnimatePresence>
                   {showReconcileOwnerPicker && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                      <div className="space-y-1 pl-2 max-h-40 overflow-y-auto">
-                        {(gardenOwners as any[])?.map((g: any) => (
-                          <button key={g.id} onClick={() => { setReconcileOwnerId(g.id); setShowReconcileOwnerPicker(false); }}
-                            className={cn("w-full text-left px-3 py-2 rounded-xl text-sm font-medium transition-colors",
-                              reconcileOwnerId === g.id ? "bg-amber-100 text-amber-700" : "hover:bg-gray-100 text-gray-700"
-                            )}>{g.name}</button>
-                        ))}
+                      <div className="space-y-1.5 py-1 max-h-40 overflow-y-auto">
+                        {(gardenOwners as any[])?.map((g: any) => {
+                          const active = reconcileOwnerId === g.id;
+                          return (
+                            <button
+                              type="button"
+                              key={g.id}
+                              onClick={() => { setReconcileOwnerId(g.id); setShowReconcileOwnerPicker(false); }}
+                              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-[16px] text-[13.5px] font-bold transition-colors cursor-pointer"
+                              style={{
+                                backgroundColor: active ? CN.ink : CN.canvas,
+                                color: active ? CN.inkInverse : CN.ink,
+                                fontFamily: CN.fontRounded,
+                              }}
+                            >
+                              <OwnerAvatarIcon size={26} onWell={active} />
+                              <span className="flex-1 truncate">{g.name}</span>
+                              {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
+                            </button>
+                          );
+                        })}
                       </div>
                     </motion.div>
                   )}
@@ -4181,59 +4861,113 @@ function HaiKhoanTotals() {
 
                 {/* Worker picker */}
                 <button
+                  type="button"
                   onClick={() => { setShowReconcileWorkerPicker(p => !p); setShowReconcileOwnerPicker(false); }}
-                  className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-colors",
-                    showReconcileWorkerPicker ? "bg-emerald-50 border-emerald-300" : "bg-gray-50 border-gray-200 hover:bg-gray-100"
-                  )}
+                  className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
+                  style={{ backgroundColor: showReconcileWorkerPicker ? CN.well : CN.canvas }}
                 >
-                  <IconNguoi className="w-5 h-5 text-emerald-500 shrink-0" />
+                  <WorkerAvatarIcon size={34} />
                   <div className="flex-1 text-left min-w-0">
-                    <p className="text-xs text-gray-500 font-medium">{t("worker_picker")}</p>
-                    <p className="font-bold text-gray-800 text-sm truncate">
+                    <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>
+                      {t("worker_picker")}
+                    </p>
+                    <p className="font-extrabold text-[14.5px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                       {reconcileWorkerId ? (workers as any[])?.find((w: any) => w.id === reconcileWorkerId)?.name ?? t("reconcile_pick_worker") : t("reconcile_pick_worker")}
                     </p>
                   </div>
-                  <ChevronRight className={cn("w-4 h-4 text-gray-400 transition-transform shrink-0", showReconcileWorkerPicker && "rotate-90")} />
+                  <ChevronRight
+                    className={cn("w-4 h-4 transition-transform shrink-0", showReconcileWorkerPicker && "rotate-90")}
+                    style={{ color: CN.tertiary }}
+                  />
                 </button>
                 <AnimatePresence>
                   {showReconcileWorkerPicker && (
                     <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                      <div className="space-y-1 pl-2 max-h-40 overflow-y-auto">
-                        {(workers as any[])?.map((w: any) => (
-                          <button key={w.id} onClick={() => { setReconcileWorkerId(w.id); setShowReconcileWorkerPicker(false); }}
-                            className={cn("w-full text-left px-3 py-2 rounded-xl text-sm font-medium transition-colors",
-                              reconcileWorkerId === w.id ? "bg-emerald-100 text-emerald-700" : "hover:bg-gray-100 text-gray-700"
-                            )}>{w.name}</button>
-                        ))}
+                      <div className="space-y-1.5 py-1 max-h-40 overflow-y-auto">
+                        {(workers as any[])?.map((w: any) => {
+                          const active = reconcileWorkerId === w.id;
+                          return (
+                            <button
+                              type="button"
+                              key={w.id}
+                              onClick={() => { setReconcileWorkerId(w.id); setShowReconcileWorkerPicker(false); }}
+                              className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-[16px] text-[13.5px] font-bold transition-colors cursor-pointer"
+                              style={{
+                                backgroundColor: active ? CN.ink : CN.canvas,
+                                color: active ? CN.inkInverse : CN.ink,
+                                fontFamily: CN.fontRounded,
+                              }}
+                            >
+                              <WorkerAvatarIcon size={26} inverted={active} />
+                              <span className="flex-1 truncate">{w.name}</span>
+                              {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
+                            </button>
+                          );
+                        })}
                       </div>
                     </motion.div>
                   )}
                 </AnimatePresence>
               </div>
-              <div className="flex bg-gray-100 rounded-xl p-1 mb-3 shrink-0">
-                <button onClick={() => setReconcileMode("columns")}
-                  className={cn("flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors",
-                    reconcileMode === "columns" ? "bg-white text-teal-600 shadow-sm" : "text-gray-500 hover:text-gray-700"
-                  )}>
+
+              {/* Segmented mode pill */}
+              <div className="flex rounded-full p-1 mb-3 shrink-0" style={{ backgroundColor: CN.canvas }}>
+                <button
+                  type="button"
+                  onClick={() => setReconcileMode("columns")}
+                  className="flex-1 py-2 rounded-full text-[12.5px] font-bold transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: reconcileMode === "columns" ? CN.ink : "transparent",
+                    color: reconcileMode === "columns" ? CN.inkInverse : CN.secondary,
+                    fontFamily: CN.fontRounded,
+                  }}
+                >
                   {t("reconcile_mode_cols")}
                 </button>
-                <button onClick={() => setReconcileMode("kg")}
-                  className={cn("flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors",
-                    reconcileMode === "kg" ? "bg-white text-teal-600 shadow-sm" : "text-gray-500 hover:text-gray-700"
-                  )}>
+                <button
+                  type="button"
+                  onClick={() => setReconcileMode("kg")}
+                  className="flex-1 py-2 rounded-full text-[12.5px] font-bold transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: reconcileMode === "kg" ? CN.ink : "transparent",
+                    color: reconcileMode === "kg" ? CN.inkInverse : CN.secondary,
+                    fontFamily: CN.fontRounded,
+                  }}
+                >
                   {t("reconcile_mode_kg")}
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto">
+
+              <div className="flex-1 overflow-y-auto pr-0.5">
                 {(!reconcileOwnerId || !reconcileWorkerId) ? (
-                  <div className="py-10 text-center text-gray-400">
-                    <IcoScale className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                    <p className="text-sm">{t("reconcile_pick_hint")}</p>
+                  <div
+                    className="py-9 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                    style={{ backgroundColor: CN.canvas }}
+                  >
+                    <div
+                      className="w-12 h-12 rounded-[16px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                      style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                    >
+                      <IcoScale className="w-6 h-6" />
+                    </div>
+                    <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                      {t("reconcile_pick_hint")}
+                    </p>
                   </div>
                 ) : reconcileData.length === 0 ? (
-                  <div className="py-10 text-center text-gray-400">
-                    <IcoScale className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                    <p className="text-sm">{t("reconcile_no_data")}</p>
+                  <div
+                    className="py-9 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                    style={{ backgroundColor: CN.canvas }}
+                  >
+                    <div
+                      className="w-12 h-12 rounded-[16px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                      style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                    >
+                      <IcoScale className="w-6 h-6" />
+                    </div>
+                    <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                      {t("reconcile_no_data")}
+                    </p>
                   </div>
                 ) : reconcileMode === "kg" ? (
                   <div className="space-y-2">
@@ -4242,32 +4976,52 @@ function HaiKhoanTotals() {
                       const recBags = getRecordTotalBags(r);
                       const hasMultipleCols = colSums.length > 1;
                       return (
-                        <div key={r.id} className="flex items-center justify-between px-4 py-3 bg-white rounded-2xl border border-gray-100">
-                          <span className="text-sm text-gray-700">{format(parseISO(r.date), "dd/MM/yyyy")}</span>
-                          <span className="font-bold text-teal-600 text-sm text-right">
-                            {hasMultipleCols
-                              ? colSums.map((s: number, i: number) => (
-                                  <span key={i}>{i > 0 && <span className="text-gray-400 font-normal mx-1">|</span>}{s}kg</span>
-                                ))
-                              : <>{r.totalKg} kg</>}
-                            {recBags > 0 && <span className="ml-1.5 text-[11px] font-extrabold text-orange-600">({formatBagCount(recBags)} {t("bao_unit")})</span>}
+                        <div
+                          key={r.id}
+                          className="flex items-center justify-between gap-2 px-4 py-3.5 rounded-[20px]"
+                          style={{ backgroundColor: CN.canvas }}
+                        >
+                          <span className="text-[13.5px] font-bold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                            {format(parseISO(r.date), "dd/MM/yyyy")}
+                          </span>
+                          <span className="font-extrabold text-[14px] text-right tabular-nums flex items-center flex-wrap justify-end gap-1.5" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                            <span>
+                              {hasMultipleCols
+                                ? colSums.map((s: number, i: number) => (
+                                    <span key={i}>{i > 0 && <span className="font-normal mx-1" style={{ color: CN.tertiary }}>|</span>}{s} kg</span>
+                                  ))
+                                : <>{r.totalKg} kg</>}
+                            </span>
+                            {recBags > 0 && (
+                              <span
+                                className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
+                                style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                              >
+                                {formatBagCount(recBags)} {t("bao_unit")}
+                              </span>
+                            )}
                           </span>
                         </div>
                       );
                     })}
-                    <div className="flex items-center justify-between px-4 py-3 bg-teal-50 rounded-2xl border border-teal-200 mt-1">
-                      <span className="text-sm font-bold text-teal-700">{t("reconcile_total")}</span>
-                      <span className="font-bold text-teal-700">
+                    <div
+                      className="flex items-center justify-between gap-2 px-4 py-3.5 rounded-[22px] mt-1"
+                      style={{ backgroundColor: CN.cardInkBg }}
+                    >
+                      <span className="text-[13.5px] font-semibold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                        {t("reconcile_total")}
+                      </span>
+                      <span className="font-extrabold text-[16.5px] tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
                         {reconcileData.reduce((s, r) => s + r.totalKg, 0)} kg
                         {(() => {
                           const tb = reconcileData.reduce((s, r) => s + getRecordTotalBags(r), 0);
-                          return tb > 0 ? <span className="ml-1.5 text-orange-600">· {formatBagCount(tb)} {t("bao_unit")}</span> : null;
+                          return tb > 0 ? <span className="ml-1.5" style={{ color: CN.accent }}>· {formatBagCount(tb)} {t("bao_unit")}</span> : null;
                         })()}
                       </span>
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {reconcileData.map(r => {
                       const dayKg = r.totalKg ?? r.columns.reduce(
                         (sum: number, col: number[]) =>
@@ -4275,35 +5029,45 @@ function HaiKhoanTotals() {
                         0
                       );
                       return (
-                        <div key={r.id} className="bg-white rounded-2xl border border-gray-100 overflow-hidden">
-                          <div className="px-4 py-2 bg-gray-50 border-b border-gray-100 flex items-center justify-between">
-                            <span className="text-sm font-semibold text-gray-700">{format(parseISO(r.date), "dd/MM/yyyy")}</span>
+                        <div key={r.id} className="rounded-[22px] overflow-hidden" style={{ backgroundColor: CN.canvas }}>
+                          <div className="px-4 py-2.5 flex items-center justify-between" style={{ borderBottom: `1px solid ${CN.hairline}` }}>
+                            <span className="text-[13.5px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                              {format(parseISO(r.date), "dd/MM/yyyy")}
+                            </span>
                             {getRecordTotalBags(r) > 0 && (
-                              <span className="text-[11px] font-extrabold px-2 py-0.5 rounded-full" style={{ backgroundColor: CN.accentSoft, color: CN.accent }}>
+                              <span
+                                className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
+                                style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                              >
                                 {formatBagCount(getRecordTotalBags(r))} {t("bao_unit")}
                               </span>
                             )}
                           </div>
-                          <div className="px-4 py-2 space-y-1.5">
+                          <div className="px-4 py-2.5 space-y-1.5">
                             {r.columns.map((col: number[], colIdx: number) => {
                               const cells = col.filter((v: number) => v != null && v !== 0);
                               const colSum = cells.reduce((s: number, v: number) => s + v, 0);
                               const colBag = normalizeBagValue((r as any).colBags?.[colIdx]);
                               return (
                                 <div key={colIdx} className="flex items-start gap-2">
-                                  <span className="text-xs text-gray-500 font-medium w-14 shrink-0 pt-0.5">{t("col_label")} {colIdx + 1}:</span>
-                                  <span className="text-sm font-bold text-teal-600 flex flex-wrap gap-x-1 items-center">
+                                  <span className="text-[12px] font-semibold w-14 shrink-0 pt-0.5" style={{ color: CN.secondary }}>
+                                    {t("col_label")} {colIdx + 1}:
+                                  </span>
+                                  <span className="text-[13.5px] font-bold flex flex-wrap gap-x-1 items-center tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                                     {cells.length > 0
                                       ? <>
                                           {cells.map((v: number, vi: number) => (
-                                            <span key={vi}>{vi > 0 && <span className="text-gray-300 font-normal">|</span>} {v}</span>
+                                            <span key={vi}>{vi > 0 && <span className="font-normal mr-1" style={{ color: CN.tertiary }}>|</span>}{v}</span>
                                           ))}
-                                          <span className="text-gray-400 font-normal mx-0.5">=</span>
-                                          <span className="text-teal-700">{colSum}</span>
+                                          <span className="font-normal mx-0.5" style={{ color: CN.tertiary }}>=</span>
+                                          <span className="font-extrabold" style={{ color: CN.accent }}>{colSum}</span>
                                         </>
-                                      : <span className="text-gray-300 font-normal">—</span>}
+                                      : <span className="font-normal" style={{ color: CN.tertiary }}>—</span>}
                                     {colBag > 0 && (
-                                      <span className="ml-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full" style={{ backgroundColor: CN.accentSoft, color: CN.accent }}>
+                                      <span
+                                        className="ml-1 text-[10px] font-extrabold px-1.5 py-0.5 rounded-full tabular-nums"
+                                        style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                                      >
                                         {formatBagCount(colBag)} {t("bao_unit")}
                                       </span>
                                     )}
@@ -4312,21 +5076,26 @@ function HaiKhoanTotals() {
                               );
                             })}
                           </div>
-                          <div className="px-4 py-1.5 bg-teal-50/50 border-t border-gray-100 flex items-center justify-end gap-1.5">
-                            <span className="text-[11px] font-medium text-gray-500">{t("reconcile_total")}:</span>
-                            <span className="text-sm font-extrabold text-teal-700 tabular-nums">{dayKg} kg</span>
+                          <div className="px-4 py-2 flex items-center justify-end gap-1.5" style={{ backgroundColor: CN.well }}>
+                            <span className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>{t("reconcile_total")}:</span>
+                            <span className="text-[13.5px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{dayKg} kg</span>
                           </div>
                         </div>
                       );
                     })}
                     {reconcileData.length > 0 && (
-                      <div className="flex items-center justify-between px-4 py-3 bg-teal-50 rounded-2xl border border-teal-200 mt-1">
-                        <span className="text-sm font-bold text-teal-700">{t("reconcile_total")}</span>
-                        <span className="font-bold text-teal-700">
+                      <div
+                        className="flex items-center justify-between gap-2 px-4 py-3.5 rounded-[22px] mt-1"
+                        style={{ backgroundColor: CN.cardInkBg }}
+                      >
+                        <span className="text-[13.5px] font-semibold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                          {t("reconcile_total")}
+                        </span>
+                        <span className="font-extrabold text-[16.5px] tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
                           {reconcileData.reduce((s, r) => s + r.totalKg, 0)} kg
                           {(() => {
                             const tb = reconcileData.reduce((s, r) => s + getRecordTotalBags(r), 0);
-                            return tb > 0 ? <span className="ml-1.5 text-orange-600">· {formatBagCount(tb)} {t("bao_unit")}</span> : null;
+                            return tb > 0 ? <span className="ml-1.5" style={{ color: CN.accent }}>· {formatBagCount(tb)} {t("bao_unit")}</span> : null;
                           })()}
                         </span>
                       </div>
@@ -4340,83 +5109,17 @@ function HaiKhoanTotals() {
       </AnimatePresence>
 
       {/* Deduct Dialog (HaiKhoan) */}
-      <AnimatePresence>
-        {showDeductDialog && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowDeductDialog(false)} className="fixed inset-0 bg-black/40 z-40" />
-            <motion.div
-              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-8"
-            >
-              <div className="flex justify-between items-center mb-1">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <CheckSquare className="w-5 h-5 text-rose-500" />
-                  {t("pick_deduct_title")}
-                </h3>
-                <button onClick={() => setShowDeductDialog(false)} className="p-2 rounded-full hover:bg-gray-100">
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-              <p className="text-xs text-gray-400 mb-4">{t("pick_deduct_hint")}</p>
-              {advanceItems.length === 0 ? (
-                <div className="py-8 text-center text-gray-400">
-                  <IcoCart className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t("no_advance_items")}</p>
-                </div>
-              ) : (
-                <>
-                  <button onClick={toggleAllDeduct}
-                    className="w-full flex items-center gap-2 px-3 py-2 mb-3 bg-gray-50 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
-                  >
-                    {selectedDeductIds.size === advanceItems.length
-                      ? <CheckSquare className="w-4 h-4 text-rose-500" />
-                      : <Square className="w-4 h-4 text-gray-400" />}
-                    {selectedDeductIds.size === advanceItems.length ? t("deselect_all") : t("select_all")}
-                  </button>
-                  <div className="space-y-2 max-h-52 overflow-y-auto">
-                    {advanceItems.map(item => {
-                      const checked = selectedDeductIds.has(item.id);
-                      const share = computeAdvanceShare(item, printWorkerId);
-                      const shareAmt = share.shareAmt;
-                      return (
-                        <button key={item.id} onClick={() => toggleDeductItem(item.id)}
-                          className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all text-left",
-                            checked ? "bg-rose-50 border-rose-200" : "bg-white border-gray-100 hover:bg-gray-50"
-                          )}
-                        >
-                          {checked ? <CheckSquare className="w-5 h-5 text-rose-500 shrink-0" /> : <Square className="w-5 h-5 text-gray-300 shrink-0" />}
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-semibold text-gray-800 text-sm truncate">{item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}</p>
-                              {share.isShared && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">{share.hasWeights ? `${share.workerParts}/${share.totalParts}` : `÷${share.totalParts}`}</span>}
-                            </div>
-                            <p className="text-xs text-gray-400">{item.date}</p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p className={cn("font-bold whitespace-nowrap text-sm", checked ? "text-rose-600" : "text-gray-700")}>
-                              {(shareAmt / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k
-                            </p>
-                            {share.isShared && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="mt-4 bg-[var(--cn-accent-soft)] rounded-[22px] px-4 py-3 flex items-center justify-between">
-                    <span className="font-semibold text-rose-700 text-sm">{t("total_deduct")} ({selectedDeductIds.size} {t("advances_count")})</span>
-                    <span className="font-bold text-rose-600 text-lg">{advancesTotal.toLocaleString("vi-VN")} đ</span>
-                  </div>
-                </>
-              )}
-              <button onClick={() => setShowDeductDialog(false)}
-                className="w-full mt-3 h-12 bg-[var(--cn-accent)] hover:opacity-90 text-[var(--cn-surface)] rounded-full font-bold transition-all"
-              >{t("confirm_deduct")}</button>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      <DeductAdvanceSheet
+        open={showDeductDialog}
+        onClose={() => setShowDeductDialog(false)}
+        advanceItems={advanceItems}
+        selectedDeductIds={selectedDeductIds}
+        toggleDeductItem={toggleDeductItem}
+        toggleAllDeduct={toggleAllDeduct}
+        workerIdForShare={printWorkerId}
+        advancesTotal={advancesTotal}
+        t={t}
+      />
 
       {/* Day Deduct Dialog */}
       <AnimatePresence>
@@ -4472,39 +5175,100 @@ function HaiKhoanTotals() {
           }, 0);
           return (
             <>
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-                onClick={() => setShowDayDeductDialog(false)} className="fixed inset-0 bg-black/40 z-40" />
+              <motion.div
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                onClick={() => setShowDayDeductDialog(false)}
+                className="fixed inset-0 z-40"
+                style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+              />
               <motion.div
                 initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-                transition={{ type: "spring", damping: 25, stiffness: 200 }}
-                className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-5 pb-8"
+                transition={{ type: "spring", damping: 28, stiffness: 320 }}
+                className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-9 max-h-[85vh] flex flex-col"
+                style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
               >
-                <div className="flex justify-between items-center mb-1">
-                  <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                    <IconLich className="w-5 h-5 text-sky-500" />
-                    {t("pick_day_deduct_title")}
-                  </h3>
-                  <button onClick={() => setShowDayDeductDialog(false)} className="p-2 rounded-full hover:bg-gray-100">
-                    <X className="w-5 h-5" />
+                <div className="flex justify-center pb-3 shrink-0">
+                  <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+                </div>
+                <div className="flex justify-between items-center gap-3 mb-1 shrink-0">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: CN.well, color: CN.ink }}
+                    >
+                      <IconLich className="w-4 h-4" />
+                    </span>
+                    <h3
+                      className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
+                      {t("pick_day_deduct_title")}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowDayDeductDialog(false)}
+                    className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+                    style={{ backgroundColor: CN.well, color: CN.ink }}
+                  >
+                    <X className="w-4 h-4" strokeWidth={2.4} />
                   </button>
                 </div>
-                <p className="text-xs text-gray-400 mb-4">{t("pick_day_deduct_hint")}</p>
+                <p className="text-[13px] font-medium mb-4 pl-[42px] shrink-0" style={{ color: CN.secondary }}>
+                  {t("pick_day_deduct_hint")}
+                </p>
+
                 {allDayItems.length === 0 ? (
-                  <div className="py-8 text-center text-gray-400">
-                    <IconLich className="w-10 h-10 mx-auto mb-2 opacity-30" />
-                    <p className="text-sm">{t("no_day_deduct_items")}</p>
+                  <div
+                    className="py-9 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
+                    style={{ backgroundColor: CN.canvas }}
+                  >
+                    <div
+                      className="w-12 h-12 rounded-[16px] border-2 border-dashed flex items-center justify-center mb-2.5"
+                      style={{ borderColor: CN.hairline, color: CN.tertiary }}
+                    >
+                      <IconLich className="w-6 h-6" />
+                    </div>
+                    <p className="text-[13.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                      {t("no_day_deduct_items")}
+                    </p>
                   </div>
                 ) : (
                   <>
-                    <button onClick={toggleAllDays}
-                      className="w-full flex items-center gap-2 px-3 py-2 mb-3 bg-gray-50 rounded-xl text-sm font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
-                    >
-                      {deductedDayKeys.size === allDayItems.length
-                        ? <CheckSquare className="w-4 h-4 text-sky-500" />
-                        : <Square className="w-4 h-4 text-gray-400" />}
-                      {deductedDayKeys.size === allDayItems.length ? t("deselect_all") : t("select_all")}
-                    </button>
-                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                    {(() => {
+                      const allChecked = deductedDayKeys.size === allDayItems.length;
+                      return (
+                        <button
+                          type="button"
+                          onClick={toggleAllDays}
+                          className="w-full flex items-center justify-between gap-2.5 px-4 py-2.5 mb-2.5 rounded-[20px] transition-transform active:scale-[0.98] cursor-pointer shrink-0"
+                          style={{ backgroundColor: CN.canvas }}
+                        >
+                          <span className="flex items-center gap-3 min-w-0">
+                            <span
+                              className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 transition-colors"
+                              style={
+                                allChecked
+                                  ? { backgroundColor: CN.ink, color: CN.inkInverse }
+                                  : { backgroundColor: CN.surface, boxShadow: `inset 0 0 0 1.5px ${CN.hairline}` }
+                              }
+                            >
+                              {allChecked && <Check className="w-3 h-3" strokeWidth={3} />}
+                            </span>
+                            <span className="text-[14px] font-bold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                              {allChecked ? t("deselect_all") : t("select_all")}
+                            </span>
+                          </span>
+                          <span
+                            className="text-[11.5px] font-bold px-2 py-0.5 rounded-full tabular-nums shrink-0"
+                            style={{ backgroundColor: CN.surface, color: CN.secondary, fontFamily: CN.fontRounded }}
+                          >
+                            {deductedDayKeys.size}/{allDayItems.length}
+                          </span>
+                        </button>
+                      );
+                    })()}
+                    <div className="space-y-2 max-h-64 overflow-y-auto pr-0.5">
                       {allDayItems.map(item => {
                         const checked = deductedDayKeys.has(item.key);
                         const secChecked = deductedSecondaryKeys.has(item.key);
@@ -4515,63 +5279,124 @@ function HaiKhoanTotals() {
                         const effectiveDeduct = customAmtVnd !== null ? Math.min(customAmtVnd, displayInc) : displayInc;
                         const remainingVnd = displayInc - effectiveDeduct;
                         return (
-                          <div key={item.key} className={cn("rounded-2xl border transition-all overflow-hidden", checked ? "bg-sky-50 border-sky-200" : "bg-white border-gray-100")}>
-                            <button onClick={() => toggleDayItem(item.key)}
-                              className="w-full flex items-center gap-3 px-4 py-3 text-left"
+                          <div
+                            key={item.key}
+                            className="rounded-[22px] overflow-hidden transition-colors"
+                            style={{ backgroundColor: checked ? CN.accentSoft : CN.canvas }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleDayItem(item.key)}
+                              className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:scale-[0.98] transition-transform cursor-pointer"
                             >
-                              {checked ? <CheckSquare className="w-5 h-5 text-sky-500 shrink-0" /> : <Square className="w-5 h-5 text-gray-300 shrink-0" />}
+                              <span
+                                className="w-[22px] h-[22px] rounded-full flex items-center justify-center shrink-0 transition-colors"
+                                style={
+                                  checked
+                                    ? { backgroundColor: CN.accent, color: "#FFFFFF" }
+                                    : { backgroundColor: CN.surface, boxShadow: `inset 0 0 0 1.5px ${CN.hairline}` }
+                                }
+                              >
+                                {checked && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
+                              </span>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <p className="font-semibold text-gray-800 text-sm">{item.label}</p>
-                                  <span className={cn("flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0",
-                                    item.isNgay ? "bg-sky-100 text-sky-700" : "bg-emerald-100 text-emerald-700"
-                                  )}>
+                                  <p className="font-bold text-[14.5px] leading-tight tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                                    {item.label}
+                                  </p>
+                                  <span
+                                    className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2 py-0.5 rounded-full shrink-0"
+                                    style={{
+                                      backgroundColor: checked ? CN.surface : CN.well,
+                                      color: checked ? CN.accent : CN.secondary,
+                                      fontFamily: CN.fontRounded,
+                                    }}
+                                  >
                                     {item.isNgay ? <IconLich className="w-2.5 h-2.5 shrink-0" /> : <IconKhoan className="w-2.5 h-2.5 shrink-0" />}
                                     {item.isNgay ? (isCustomJob ? t("badge_lam_ngay") : t("badge_hai_ngay")) : (isCustomJob ? t("badge_lam_khoan") : t("badge_hai_khoan"))}
                                   </span>
                                 </div>
-                                <p className="text-xs text-gray-400 capitalize">{item.dayName}</p>
+                                <p className="text-[12px] font-medium capitalize mt-0.5" style={{ color: CN.secondary }}>
+                                  {item.dayName}
+                                </p>
                               </div>
-                              <p className={cn("font-bold whitespace-nowrap text-sm shrink-0", checked ? "text-sky-600" : "text-gray-700")}>
+                              <p
+                                className="font-extrabold whitespace-nowrap text-[14.5px] shrink-0 tabular-nums"
+                                style={{ color: checked ? CN.accent : CN.ink, fontFamily: CN.fontRounded }}
+                              >
                                 {displayInc.toLocaleString("vi-VN")} đ
                               </p>
                             </button>
                             {checked && (
-                              <div className="px-4 pb-3 space-y-1.5">
+                              <div className="px-3.5 pb-3 space-y-1.5">
                                 {item.secIncome > 0 && (
-                                  <button onClick={(e) => toggleSecondary(e, item.key)}
-                                    className={cn("w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition-all",
-                                      secChecked ? "bg-emerald-100 text-emerald-700" : "bg-white border border-gray-200 text-gray-500 hover:bg-gray-50"
-                                    )}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => toggleSecondary(e, item.key)}
+                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-[14px] text-[12px] font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                                    style={{
+                                      backgroundColor: secChecked ? CN.ink : CN.surface,
+                                      color: secChecked ? CN.inkInverse : CN.secondary,
+                                      fontFamily: CN.fontRounded,
+                                    }}
                                   >
-                                    {secChecked ? <CheckSquare className="w-3.5 h-3.5 shrink-0" /> : <Square className="w-3.5 h-3.5 shrink-0" />}
-                                    <span className="flex-1 text-left">{t("secondary_job_label")}</span>
-                                    <span className="font-semibold">+{item.secIncome.toLocaleString("vi-VN")} đ</span>
+                                    <span
+                                      className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
+                                      style={
+                                        secChecked
+                                          ? { backgroundColor: CN.surface, color: CN.ink }
+                                          : { backgroundColor: CN.well }
+                                      }
+                                    >
+                                      {secChecked && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+                                    </span>
+                                    <span className="flex-1 text-left truncate">{t("secondary_job_label")}</span>
+                                    <span className="tabular-nums">+{item.secIncome.toLocaleString("vi-VN")} đ</span>
                                   </button>
                                 )}
                                 {item.overtimeIncome > 0 && (
-                                  <button onClick={(e) => toggleOt(e, item.key)}
-                                    className={cn("w-full flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs transition-all",
-                                      otChecked ? "bg-orange-100 text-orange-700" : "bg-white border border-gray-200 text-gray-500 hover:bg-gray-50"
-                                    )}
+                                  <button
+                                    type="button"
+                                    onClick={(e) => toggleOt(e, item.key)}
+                                    className="w-full flex items-center gap-2 px-3 py-2 rounded-[14px] text-[12px] font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                                    style={{
+                                      backgroundColor: otChecked ? CN.ink : CN.surface,
+                                      color: otChecked ? CN.inkInverse : CN.secondary,
+                                      fontFamily: CN.fontRounded,
+                                    }}
                                   >
-                                    {otChecked ? <CheckSquare className="w-3.5 h-3.5 shrink-0" /> : <Square className="w-3.5 h-3.5 shrink-0" />}
-                                    <span className="flex-1 text-left">{t("overtime_btn")} ({item.overtimeHours}h × {item.otRate}k)</span>
-                                    <span className="font-semibold">+{item.overtimeIncome.toLocaleString("vi-VN")} đ</span>
+                                    <span
+                                      className="w-4 h-4 rounded-full flex items-center justify-center shrink-0"
+                                      style={
+                                        otChecked
+                                          ? { backgroundColor: CN.surface, color: CN.ink }
+                                          : { backgroundColor: CN.well }
+                                      }
+                                    >
+                                      {otChecked && <Check className="w-2.5 h-2.5" strokeWidth={3} />}
+                                    </span>
+                                    <span className="flex-1 text-left truncate">{t("overtime_btn")} ({item.overtimeHours}h × {item.otRate}k)</span>
+                                    <span className="tabular-nums">+{item.overtimeIncome.toLocaleString("vi-VN")} đ</span>
                                   </button>
                                 )}
                                 <button
+                                  type="button"
                                   onClick={(e) => { e.stopPropagation(); setCustomAmountDialogKey(item.key); setTempCustomAmount(customK); }}
-                                  className={cn("w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs border transition-all",
-                                    customAmtVnd !== null ? "bg-sky-100 border-sky-300 text-sky-700" : "bg-white border-gray-200 text-gray-500 hover:bg-gray-50"
-                                  )}
+                                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-[14px] text-[12px] font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                                  style={{
+                                    backgroundColor: customAmtVnd !== null ? CN.ink : CN.surface,
+                                    color: customAmtVnd !== null ? CN.inkInverse : CN.secondary,
+                                    fontFamily: CN.fontRounded,
+                                  }}
                                 >
-                                  <span className="flex items-center gap-1.5">
+                                  <span className="flex items-center gap-1.5 truncate">
                                     <Pencil className="w-3 h-3 shrink-0" />
                                     {customAmtVnd !== null ? `${t("custom_amount_taken_label")}: ${customK}k` : t("custom_amount_placeholder")}
                                   </span>
                                   {customAmtVnd !== null && (
-                                    <span className="font-semibold text-emerald-600 whitespace-nowrap">{t("custom_amount_remaining")} {remainingVnd.toLocaleString("vi-VN")} đ</span>
+                                    <span className="whitespace-nowrap tabular-nums opacity-85">
+                                      {t("custom_amount_remaining")} {remainingVnd.toLocaleString("vi-VN")} đ
+                                    </span>
                                   )}
                                 </button>
                               </div>
@@ -4580,15 +5405,27 @@ function HaiKhoanTotals() {
                         );
                       })}
                     </div>
-                    <div className="mt-4 bg-[var(--cn-well)] rounded-[22px] px-4 py-3 flex items-center justify-between">
-                      <span className="font-semibold text-sky-700 text-sm">{t("total_deduct")} ({deductedDayKeys.size} {t("days_unit")})</span>
-                      <span className="font-bold text-sky-600 text-lg">{selectedDayTotal.toLocaleString("vi-VN")} đ</span>
+                    <div
+                      className="mt-4 rounded-[22px] px-4 py-3.5 flex items-center justify-between gap-2 shrink-0"
+                      style={{ backgroundColor: CN.cardInkBg }}
+                    >
+                      <span className="text-[13px] font-semibold truncate" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                        {t("total_deduct")} ({deductedDayKeys.size} {t("days_unit")})
+                      </span>
+                      <span className="font-extrabold text-[18px] tabular-nums whitespace-nowrap" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                        {selectedDayTotal.toLocaleString("vi-VN")} đ
+                      </span>
                     </div>
                   </>
                 )}
-                <button onClick={() => setShowDayDeductDialog(false)}
-                  className="w-full mt-3 h-12 bg-[var(--cn-ink)] hover:opacity-90 text-[var(--cn-surface)] rounded-full font-bold transition-all"
-                >{t("confirm_deduct")}</button>
+                <button
+                  type="button"
+                  onClick={() => setShowDayDeductDialog(false)}
+                  className="w-full mt-3 h-12 rounded-full font-extrabold text-[15px] transition-transform active:scale-[0.97] shrink-0 cursor-pointer"
+                  style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
+                >
+                  {t("confirm_deduct")}
+                </button>
               </motion.div>
 
               {/* Custom amount popup */}
@@ -4675,8 +5512,10 @@ function HaiKhoanTotals() {
       </AnimatePresence>
 
       {/* Per-day records */}
-      <div className="space-y-2">
-        <p className="text-sm font-semibold text-gray-500 ml-2">{t("day_detail")}</p>
+      <div className="space-y-2.5">
+        <p className="text-[13px] font-bold px-1" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+          {t("day_detail")}
+        </p>
         {sortedRecords.map((record: any) => {
           const dateObj = parseISO(record.date);
           const dateStr = record.date;
@@ -4693,241 +5532,374 @@ function HaiKhoanTotals() {
           const secKg = secJob ? calcSecondaryTotal(secJob.columns) : 0;
           const secDayIncome = secJob && secJob.price !== null ? secKg * (secJob.price ?? 0) * 1000 : 0;
           const totalDayIncome = dayIncome + secDayIncome;
+          const hasSecSummary = Boolean(secJob && secKg > 0);
 
           return (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              key={record.id} className="bg-[var(--cn-surface)] rounded-[26px] overflow-hidden"
+            <motion.div
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+              key={record.id}
+              className="rounded-[26px] overflow-hidden"
+              style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
             >
-              <button onClick={() => setExpandedId(isExpanded ? null : dateStr)}
-                className="w-full p-4 flex justify-between items-center hover:bg-emerald-50 transition-colors"
+              <button
+                type="button"
+                onClick={() => setExpandedId(isExpanded ? null : dateStr)}
+                className="w-full px-4 py-3.5 flex justify-between items-center gap-3 text-left transition-transform active:scale-[0.99] cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <div>
-                    <p className="font-bold text-gray-800 text-lg">{format(dateObj, "dd/MM/yyyy")}</p>
-                    <p className="text-sm text-gray-500 capitalize">{getDayName(dateObj, t)}</p>
-                  </div>
-                  <div className="flex items-center gap-1 flex-wrap">
-                    <span className="flex items-center gap-0.5 text-[10px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p
+                      className="font-extrabold text-[17.5px] leading-tight tabular-nums"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
+                      {format(dateObj, "dd/MM/yyyy")}
+                    </p>
+                    <span
+                      className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2.5 py-0.5 rounded-full shrink-0"
+                      style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
                       <IconKhoan className="w-2.5 h-2.5 shrink-0" />
                       {isCustomJob ? t("badge_lam_khoan") : t("badge_hai_khoan")}
                     </span>
-                    {isCustomJob && record.jobType && (
-                      <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">
-                        {getJobDisplayLabel(record.jobType)}
-                      </span>
-                    )}
-                    {isCustomJob && ct && (() => {
-                      const labelKey = ct === "ho" ? "calc_type_label_ho"
-                        : ct === "sao_hecta" ? "calc_type_label_sao"
-                        : ct === "bao" ? "calc_type_label_bao"
-                        : ct === "san_luong_kg" ? "calc_type_label_sl_kg"
-                        : "calc_type_label_kg";
-                      const colorClass = ct === "bao"
-                        ? "bg-violet-100 text-violet-700"
-                        : ct === "ho"
-                        ? "bg-amber-100 text-amber-700"
-                        : ct === "sao_hecta"
-                        ? "bg-teal-100 text-teal-700"
-                        : ct === "san_luong_kg"
-                        ? "bg-cyan-100 text-cyan-700"
-                        : "bg-sky-100 text-sky-700";
-                      return (
-                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${colorClass}`}>
-                          {t(labelKey)}
-                        </span>
-                      );
-                    })()}
-                    {(() => {
-                      if (!isCustomJob || !record.jobType || ct !== "ho" || hoWC <= 1) return null;
-                      const session = _loadHoSession(record.jobType, record.date, ct);
-                      const allIds = session.workerIds ?? [];
-                      const groupNames = allIds
-                        .map(id => (workers as any[])?.find((w: any) => w.id === id)?.name)
-                        .filter(Boolean) as string[];
-                      if (groupNames.length === 0) return null;
-                      return (<>
-                        {groupNames.map(name => (
-                          <span key={name} className="text-[10px] font-bold bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                            <IconNguoi className="w-2.5 h-2.5 shrink-0" />
-                            {name}
-                          </span>
-                        ))}
-                      </>);
-                    })()}
-                    {secDayIncome > 0 && (
-                      <span className="text-[10px] font-bold bg-violet-100 text-violet-700 px-2 py-0.5 rounded-full flex items-center gap-0.5">
-                        <Layers className="w-2.5 h-2.5" />
-                        {secKg} kg · +{secDayIncome.toLocaleString("vi-VN")} đ
-                      </span>
-                    )}
                   </div>
+                  <p className="text-[12.5px] font-medium capitalize mt-0.5" style={{ color: CN.secondary }}>
+                    {getDayName(dateObj, t)}
+                  </p>
+                  {((isCustomJob && record.jobType) || (isCustomJob && ct) || secDayIncome > 0 || (isCustomJob && ct === "ho" && hoWC > 1)) && (
+                    <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                      {isCustomJob && record.jobType && (
+                        <span
+                          className="text-[10.5px] font-bold px-2 py-0.5 rounded-full"
+                          style={{ backgroundColor: CN.canvas, color: CN.text, fontFamily: CN.fontRounded }}
+                        >
+                          {getJobDisplayLabel(record.jobType)}
+                        </span>
+                      )}
+                      {isCustomJob && ct && (() => {
+                        const labelKey = ct === "ho" ? "calc_type_label_ho"
+                          : ct === "sao_hecta" ? "calc_type_label_sao"
+                          : ct === "bao" ? "calc_type_label_bao"
+                          : ct === "san_luong_kg" ? "calc_type_label_sl_kg"
+                          : "calc_type_label_kg";
+                        return (
+                          <span
+                            className="text-[10.5px] font-bold px-2 py-0.5 rounded-full"
+                            style={{ backgroundColor: CN.canvas, color: CN.secondary, fontFamily: CN.fontRounded }}
+                          >
+                            {t(labelKey)}
+                          </span>
+                        );
+                      })()}
+                      {(() => {
+                        if (!isCustomJob || !record.jobType || ct !== "ho" || hoWC <= 1) return null;
+                        const session = _loadHoSession(record.jobType, record.date, ct);
+                        const allIds = session.workerIds ?? [];
+                        const groupNames = allIds
+                          .map(id => (workers as any[])?.find((w: any) => w.id === id)?.name)
+                          .filter(Boolean) as string[];
+                        if (groupNames.length === 0) return null;
+                        return (<>
+                          {groupNames.map(name => (
+                            <span
+                              key={name}
+                              className="text-[10.5px] font-bold px-2 py-0.5 rounded-full flex items-center gap-0.5"
+                              style={{ backgroundColor: CN.canvas, color: CN.secondary, fontFamily: CN.fontRounded }}
+                            >
+                              <IconNguoi className="w-2.5 h-2.5 shrink-0" />
+                              {name}
+                            </span>
+                          ))}
+                        </>);
+                      })()}
+                      {secDayIncome > 0 && (
+                        <span
+                          className="text-[10.5px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 tabular-nums"
+                          style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                        >
+                          <Layers className="w-2.5 h-2.5" />
+                          {secKg} kg · +{secDayIncome.toLocaleString("vi-VN")} đ
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2.5 shrink-0">
                   <div className="text-right">
                     {ct === "sao_hecta" ? (<>
-                      <p className="text-2xl font-bold text-emerald-600">{khoanExtra.areaValue ?? record.totalKg}</p>
-                      <p className="text-xs text-gray-500">{t("sao_unit")}</p>
+                      <p className="text-[22px] font-extrabold leading-none tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                        {khoanExtra.areaValue ?? record.totalKg}
+                      </p>
+                      <p className="text-[11.5px] font-medium mt-0.5" style={{ color: CN.secondary }}>{t("sao_unit")}</p>
                       {dayIncome > 0 && (
-                        <p className="text-sm font-bold text-amber-600 whitespace-nowrap mt-0.5">{Math.round(dayIncome).toLocaleString("vi-VN")} đ</p>
+                        <p className="text-[13.5px] font-extrabold whitespace-nowrap tabular-nums mt-0.5" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                          {Math.round(dayIncome).toLocaleString("vi-VN")} đ
+                        </p>
                       )}
                       {saoWC > 1 && dayIncome > 0 && (
-                        <p className="text-[10px] text-gray-400 whitespace-nowrap">{t("tong_label")}: {Math.round(dayIncome * saoWC).toLocaleString("vi-VN")} đ</p>
+                        <p className="text-[10.5px] font-medium whitespace-nowrap tabular-nums" style={{ color: CN.tertiary }}>
+                          {t("tong_label")}: {Math.round(dayIncome * saoWC).toLocaleString("vi-VN")} đ
+                        </p>
                       )}
                     </>) : (ct === "ho" || ct === "bao" || ct === "san_luong_kg") ? (<>
-                      <p className="text-2xl font-bold text-emerald-600">{khoanExtra.holeCount ?? record.totalKg}</p>
-                      <p className="text-xs text-gray-500">{_getHoLikeUnit(ct, t)}</p>
-                      {hoWC > 1 && <p className="text-[10px] text-sky-500 font-semibold whitespace-nowrap">{hoWC} {t("n_workers_unit")}</p>}
+                      <p className="text-[22px] font-extrabold leading-none tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                        {khoanExtra.holeCount ?? record.totalKg}
+                      </p>
+                      <p className="text-[11.5px] font-medium mt-0.5" style={{ color: CN.secondary }}>{_getHoLikeUnit(ct, t)}</p>
+                      {hoWC > 1 && (
+                        <p className="text-[10.5px] font-bold whitespace-nowrap" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                          {hoWC} {t("n_workers_unit")}
+                        </p>
+                      )}
                       {dayIncome > 0 && (
-                        <p className="text-sm font-bold text-amber-600 whitespace-nowrap mt-0.5">{Math.round(dayIncome).toLocaleString("vi-VN")} đ</p>
+                        <p className="text-[13.5px] font-extrabold whitespace-nowrap tabular-nums mt-0.5" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                          {Math.round(dayIncome).toLocaleString("vi-VN")} đ
+                        </p>
                       )}
                       {hoWC > 1 && dayIncome > 0 && (
-                        <p className="text-[10px] text-gray-400 whitespace-nowrap">{t("tong_label")}: {Math.round(dayIncome * hoWC).toLocaleString("vi-VN")} đ</p>
+                        <p className="text-[10.5px] font-medium whitespace-nowrap tabular-nums" style={{ color: CN.tertiary }}>
+                          {t("tong_label")}: {Math.round(dayIncome * hoWC).toLocaleString("vi-VN")} đ
+                        </p>
                       )}
                     </>) : (<>
-                      <p className="text-2xl font-bold text-emerald-600">{record.totalKg}</p>
-                      <p className="text-xs text-gray-500">kg</p>
+                      <div className="flex items-baseline justify-end gap-1">
+                        <p className="text-[22px] font-extrabold leading-none tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                          {record.totalKg}
+                        </p>
+                        <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>kg</p>
+                      </div>
                       {getRecordTotalBags(record) > 0 && (
                         <span
-                          className="inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full tabular-nums mt-0.5"
+                          className="inline-block text-[10.5px] font-extrabold px-2 py-0.5 rounded-full tabular-nums mt-1"
                           style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
                         >
                           {formatBagCount(getRecordTotalBags(record))} {t("bao_unit")}
                         </span>
                       )}
                       {dayIncome > 0 && (
-                        <p className="text-sm font-bold text-amber-600 whitespace-nowrap mt-0.5">{Math.round(dayIncome).toLocaleString("vi-VN")} đ</p>
+                        <p className="text-[13.5px] font-extrabold whitespace-nowrap tabular-nums mt-1" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                          {Math.round(dayIncome).toLocaleString("vi-VN")} đ
+                        </p>
                       )}
                     </>)}
                     {secDayIncome > 0 && (
-                      <p className="text-[10px] text-violet-600 font-semibold whitespace-nowrap">+{secDayIncome.toLocaleString("vi-VN")} đ</p>
+                      <p className="text-[10.5px] font-bold whitespace-nowrap tabular-nums" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                        +{secDayIncome.toLocaleString("vi-VN")} đ
+                      </p>
                     )}
                   </div>
-                  <ChevronDown className={cn("w-5 h-5 text-gray-400 transition-transform", isExpanded && "rotate-180")} />
+                  <ChevronDown
+                    className={cn("w-4 h-4 transition-transform shrink-0", isExpanded && "rotate-180")}
+                    style={{ color: CN.tertiary }}
+                  />
                 </div>
               </button>
 
               <AnimatePresence>
                 {isExpanded && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                    className="border-t border-gray-100 bg-gray-50 px-4 py-3"
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden"
                   >
-                    {ct === "sao_hecta" ? (
-                      <div className="space-y-2">
-                        <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                          <span className="font-medium text-sm text-gray-700">{t("sao_area_label")}</span>
-                          <span className="font-bold text-emerald-600">{khoanExtra.areaValue ?? 0} {t("sao_unit")}</span>
-                        </div>
-                        <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                          <span className="font-medium text-sm text-gray-700">{t("don_gia_label")}</span>
-                          <span className="font-bold text-emerald-600">{khoanExtra.pricePerArea ?? price}k/{t("sao_unit")}</span>
-                        </div>
-                        <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                          <span className="font-medium text-sm text-gray-700">{t("so_nguoi_label")}</span>
-                          <span className="font-bold text-emerald-600">{khoanExtra.workerCount ?? 1} {t("worker_unit_person")}</span>
-                        </div>
-                        <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                          <span className="font-medium text-sm text-gray-700">{t("tong_label")}</span>
-                          <span className="font-bold text-emerald-600">{((khoanExtra.pricePerArea ?? price) * 1000).toLocaleString("vi-VN")} đ</span>
-                        </div>
-                        <div className="flex justify-between items-center bg-amber-50 rounded-lg p-2 border border-amber-100 mt-1">
-                          <span className="font-medium text-sm text-amber-700">{t("per_person_label")}</span>
-                          <span className="font-bold text-amber-600">{dayIncome.toLocaleString("vi-VN")} đ</span>
-                        </div>
-                      </div>
-                    ) : (ct === "ho" || ct === "bao" || ct === "san_luong_kg") ? (
-                      (() => {
-                        const hoWC = (khoanExtra as any).workerIds?.length || khoanExtra.workerCount || 1;
-                        const grossDay = hoWC > 1 ? dayIncome * hoWC : null;
-                        const hoUnit = _getHoLikeUnit(ct, t);
-                        const countLabel = ct === "bao" ? t("bao_count_label") : ct === "san_luong_kg" ? t("sl_kg_count_label") : t("ho_count_label");
-                        const priceLabel = ct === "bao" ? t("bao_price_label") : ct === "san_luong_kg" ? t("sl_kg_price_label") : t("gia_ho_label");
-                        return (
-                          <div className="space-y-2">
-                            <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                              <span className="font-medium text-sm text-gray-700">{countLabel}</span>
-                              <span className="font-bold text-emerald-600">{khoanExtra.holeCount ?? 0} {hoUnit}</span>
-                            </div>
-                            <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                              <span className="font-medium text-sm text-gray-700">{priceLabel}</span>
-                              <span className="font-bold text-emerald-600">{khoanExtra.pricePerHole ?? 0}k/{hoUnit}</span>
-                            </div>
-                            {hoWC > 1 && (
-                              <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                                <span className="font-medium text-sm text-gray-700">{t("so_nguoi_label")}</span>
-                                <span className="font-bold text-sky-600">{hoWC} {t("worker_unit_person")}</span>
-                              </div>
-                            )}
-                            {grossDay !== null && (
-                              <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                                <span className="font-medium text-sm text-gray-700">{t("tong_label")}</span>
-                                <span className="font-bold text-emerald-600">{Math.round(grossDay).toLocaleString("vi-VN")} đ</span>
-                              </div>
-                            )}
-                            <div className="flex justify-between items-center bg-amber-50 rounded-lg p-2 border border-amber-100 mt-1">
-                              <span className="font-medium text-sm text-amber-700">{hoWC > 1 ? t("per_person_label") : t("day_income_label")}</span>
-                              <span className="font-bold text-amber-600">{Math.round(dayIncome).toLocaleString("vi-VN")} đ</span>
-                            </div>
+                    <div className="px-3.5 pb-3.5 pt-1">
+                      {ct === "sao_hecta" ? (
+                        <div className="space-y-1.5">
+                          <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                            <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>{t("sao_area_label")}</span>
+                            <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                              {khoanExtra.areaValue ?? 0} {t("sao_unit")}
+                            </span>
                           </div>
-                        );
-                      })()
-                    ) : (
-                      <div className="space-y-2">
-                        <p className="text-sm font-semibold text-gray-700 mb-3">{t("col_detail")}</p>
-                        {record.columns.map((col: number[], idx: number) => {
-                          const colTotal = col.reduce((sum, val) => sum + (val || 0), 0);
-                          const colBag = normalizeBagValue((record as any).colBags?.[idx]);
+                          <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                            <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>{t("don_gia_label")}</span>
+                            <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                              {khoanExtra.pricePerArea ?? price}k/{t("sao_unit")}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                            <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>{t("so_nguoi_label")}</span>
+                            <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                              {khoanExtra.workerCount ?? 1} {t("worker_unit_person")}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                            <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>{t("tong_label")}</span>
+                            <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                              {((khoanExtra.pricePerArea ?? price) * 1000).toLocaleString("vi-VN")} đ
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center rounded-[18px] px-4 py-3 mt-1" style={{ backgroundColor: CN.cardInkBg }}>
+                            <span className="font-semibold text-[13px]" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>{t("per_person_label")}</span>
+                            <span className="font-extrabold text-[15.5px] tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                              {dayIncome.toLocaleString("vi-VN")} đ
+                            </span>
+                          </div>
+                        </div>
+                      ) : (ct === "ho" || ct === "bao" || ct === "san_luong_kg") ? (
+                        (() => {
+                          const hoWC = (khoanExtra as any).workerIds?.length || khoanExtra.workerCount || 1;
+                          const grossDay = hoWC > 1 ? dayIncome * hoWC : null;
+                          const hoUnit = _getHoLikeUnit(ct, t);
+                          const countLabel = ct === "bao" ? t("bao_count_label") : ct === "san_luong_kg" ? t("sl_kg_count_label") : t("ho_count_label");
+                          const priceLabel = ct === "bao" ? t("bao_price_label") : ct === "san_luong_kg" ? t("sl_kg_price_label") : t("gia_ho_label");
                           return (
-                            <div key={idx} className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                              <span className="font-medium text-sm text-gray-700">{t("col_label")} {idx + 1}</span>
-                              <div className="flex items-center gap-1.5">
-                                {colBag > 0 && (
-                                  <span
-                                    className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
-                                    style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
-                                  >
-                                    {formatBagCount(colBag)} {t("bao_unit")}
+                            <div className="space-y-1.5">
+                              <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                                <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>{countLabel}</span>
+                                <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                                  {khoanExtra.holeCount ?? 0} {hoUnit}
+                                </span>
+                              </div>
+                              <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                                <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>{priceLabel}</span>
+                                <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                                  {khoanExtra.pricePerHole ?? 0}k/{hoUnit}
+                                </span>
+                              </div>
+                              {hoWC > 1 && (
+                                <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                                  <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>{t("so_nguoi_label")}</span>
+                                  <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                                    {hoWC} {t("worker_unit_person")}
                                   </span>
-                                )}
-                                <span className="font-bold text-emerald-600 tabular-nums">{colTotal} kg</span>
+                                </div>
+                              )}
+                              {grossDay !== null && (
+                                <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                                  <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>{t("tong_label")}</span>
+                                  <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                                    {Math.round(grossDay).toLocaleString("vi-VN")} đ
+                                  </span>
+                                </div>
+                              )}
+                              <div className="flex justify-between items-center rounded-[18px] px-4 py-3 mt-1" style={{ backgroundColor: CN.cardInkBg }}>
+                                <span className="font-semibold text-[13px]" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                                  {hoWC > 1 ? t("per_person_label") : t("day_income_label")}
+                                </span>
+                                <span className="font-extrabold text-[15.5px] tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                                  {Math.round(dayIncome).toLocaleString("vi-VN")} đ
+                                </span>
                               </div>
                             </div>
                           );
-                        })}
-                        {price > 0 && (
-                          <div className="flex justify-between items-center bg-white rounded-lg p-2 border border-gray-100">
-                            <span className="font-medium text-sm text-gray-700">{t("don_gia_label")}</span>
-                            <span className="font-bold text-emerald-600">{record.totalKg} kg × {price}k/kg</span>
-                          </div>
-                        )}
-                        <div className="flex justify-between items-center bg-amber-50 rounded-lg p-2 border border-amber-100 mt-1">
-                          <span className="font-medium text-sm text-amber-700">{t("day_income_label")}</span>
-                          <span className="font-bold text-amber-600">{dayIncome.toLocaleString("vi-VN")} đ</span>
-                        </div>
-                        {secJob && secKg > 0 && (
-                          <>
-                            <div className="flex justify-between items-center bg-violet-50 rounded-lg p-2 border border-violet-100">
-                              <span className="font-medium text-sm text-violet-700 flex items-center gap-1">
-                                <Layers className="w-3.5 h-3.5" />
-                                {secJob.name || t("secondary_job_label")}
-                              </span>
-                              <span className="text-sm text-violet-600 font-semibold">
-                                {secKg} kg{secJob.price !== null ? ` × ${secJob.price}k` : ""}
-                              </span>
-                            </div>
-                            {secDayIncome > 0 && (
-                              <div className="flex justify-between items-center bg-violet-50 rounded-lg p-2 border border-violet-100">
-                                <span className="font-medium text-sm text-violet-700">{t("secondary_job_income_label")}</span>
-                                <span className="font-bold text-violet-600">+{secDayIncome.toLocaleString("vi-VN")} đ</span>
+                        })()
+                      ) : (
+                        <div className="space-y-1.5">
+                          <p className="text-[12.5px] font-bold px-1 mb-2" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                            {t("col_detail")}
+                          </p>
+                          {record.columns.map((col: number[], idx: number) => {
+                            const colTotal = col.reduce((sum, val) => sum + (val || 0), 0);
+                            const colBag = normalizeBagValue((record as any).colBags?.[idx]);
+                            return (
+                              <div
+                                key={idx}
+                                className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5"
+                                style={{ backgroundColor: CN.canvas }}
+                              >
+                                <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>
+                                  {t("col_label")} {idx + 1}
+                                </span>
+                                <div className="flex items-center gap-2">
+                                  {colBag > 0 && (
+                                    <span
+                                      className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
+                                      style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                                    >
+                                      {formatBagCount(colBag)} {t("bao_unit")}
+                                    </span>
+                                  )}
+                                  <span
+                                    className="font-extrabold text-[14px] tabular-nums"
+                                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                                  >
+                                    {colTotal} kg
+                                  </span>
+                                </div>
                               </div>
-                            )}
-                            <div className="flex justify-between items-center bg-amber-100 rounded-lg p-2 border border-amber-200">
-                              <span className="font-bold text-sm text-amber-800">{t("day_income_label")} (+ {t("secondary_job_label")})</span>
-                              <span className="font-bold text-amber-700">{totalDayIncome.toLocaleString("vi-VN")} đ</span>
+                            );
+                          })}
+                          {price > 0 && (
+                            <div
+                              className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5"
+                              style={{ backgroundColor: CN.canvas }}
+                            >
+                              <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>
+                                {t("don_gia_label")}
+                              </span>
+                              <span
+                                className="font-extrabold text-[14px] tabular-nums"
+                                style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                              >
+                                {record.totalKg} kg × {price}k/kg
+                              </span>
                             </div>
-                          </>
-                        )}
-                      </div>
-                    )}
+                          )}
+                          <div
+                            className="flex justify-between items-center rounded-[18px] px-4 py-3 mt-1"
+                            style={{ backgroundColor: hasSecSummary ? CN.well : CN.cardInkBg }}
+                          >
+                            <span
+                              className="font-semibold text-[13px]"
+                              style={{ color: hasSecSummary ? CN.secondary : CN.cardInkMuted, fontFamily: CN.fontRounded }}
+                            >
+                              {t("day_income_label")}
+                            </span>
+                            <span
+                              className="font-extrabold text-[15.5px] tabular-nums"
+                              style={{ color: hasSecSummary ? CN.ink : CN.cardInkFg, fontFamily: CN.fontRounded }}
+                            >
+                              {dayIncome.toLocaleString("vi-VN")} đ
+                            </span>
+                          </div>
+                          {secJob && secKg > 0 && (
+                            <>
+                              <div
+                                className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5"
+                                style={{ backgroundColor: CN.canvas }}
+                              >
+                                <span className="font-medium text-[13.5px] flex items-center gap-1.5" style={{ color: CN.secondary }}>
+                                  <Layers className="w-3.5 h-3.5 shrink-0" />
+                                  {secJob.name || t("secondary_job_label")}
+                                </span>
+                                <span
+                                  className="text-[13.5px] font-extrabold tabular-nums"
+                                  style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                                >
+                                  {secKg} kg{secJob.price !== null ? ` × ${secJob.price}k` : ""}
+                                </span>
+                              </div>
+                              {secDayIncome > 0 && (
+                                <div
+                                  className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5"
+                                  style={{ backgroundColor: CN.canvas }}
+                                >
+                                  <span className="font-medium text-[13.5px]" style={{ color: CN.secondary }}>
+                                    {t("secondary_job_income_label")}
+                                  </span>
+                                  <span
+                                    className="font-extrabold text-[14px] tabular-nums"
+                                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                                  >
+                                    +{secDayIncome.toLocaleString("vi-VN")} đ
+                                  </span>
+                                </div>
+                              )}
+                              <div
+                                className="flex justify-between items-center rounded-[18px] px-4 py-3 mt-1"
+                                style={{ backgroundColor: CN.cardInkBg }}
+                              >
+                                <span className="font-semibold text-[13px]" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                                  {t("day_income_label")} (+ {t("secondary_job_label")})
+                                </span>
+                                <span className="font-extrabold text-[15.5px] tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                                  {totalDayIncome.toLocaleString("vi-VN")} đ
+                                </span>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -4947,52 +5919,93 @@ function HaiKhoanTotals() {
             : calcDayIncome(daySalary, dayOtRate, entry.overtimeHours, entry.customHours) * wc;
 
           return (
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
-              key={`ngay_${date}`} className="bg-white border border-sky-100 rounded-2xl overflow-hidden shadow-sm"
+            <motion.div
+              initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+              key={`ngay_${date}`}
+              className="rounded-[26px] overflow-hidden"
+              style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
             >
-              <button onClick={() => setExpandedId(isExpanded ? null : `ngay_${date}`)}
-                className="w-full p-4 flex justify-between items-center hover:bg-sky-50 transition-colors"
+              <button
+                type="button"
+                onClick={() => setExpandedId(isExpanded ? null : `ngay_${date}`)}
+                className="w-full px-4 py-3.5 flex justify-between items-center gap-3 text-left transition-transform active:scale-[0.99] cursor-pointer"
               >
-                <div className="flex items-center gap-2">
-                  <div>
-                    <p className="font-bold text-gray-800 text-lg">{format(dateObj, "dd/MM/yyyy")}</p>
-                    <p className="text-sm text-gray-500 capitalize">{getDayName(dateObj, t)}</p>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <p
+                      className="font-extrabold text-[17.5px] leading-tight tabular-nums"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
+                      {format(dateObj, "dd/MM/yyyy")}
+                    </p>
+                    <span
+                      className="inline-flex items-center gap-1 text-[10.5px] font-bold px-2.5 py-0.5 rounded-full shrink-0"
+                      style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
+                      <IconLich className="w-2.5 h-2.5 shrink-0" />
+                      {isCustomJob ? t("badge_lam_ngay") : t("badge_hai_ngay")}
+                    </span>
                   </div>
-                  <span className="flex items-center gap-0.5 text-[10px] font-bold bg-sky-100 text-sky-700 px-2 py-0.5 rounded-full self-start mt-1">
-                    <IconLich className="w-2.5 h-2.5 shrink-0" />
-                    {isCustomJob ? t("badge_lam_ngay") : t("badge_hai_ngay")}
-                  </span>
+                  <p className="text-[12.5px] font-medium capitalize mt-0.5" style={{ color: CN.secondary }}>
+                    {getDayName(dateObj, t)}
+                  </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <p className="font-bold text-amber-600 text-sm">{dayIncome.toLocaleString("vi-VN")} đ</p>
-                  <ChevronDown className={cn("w-5 h-5 text-gray-400 transition-transform", isExpanded && "rotate-180")} />
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <p
+                    className="font-extrabold text-[14.5px] tabular-nums whitespace-nowrap"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {dayIncome.toLocaleString("vi-VN")} đ
+                  </p>
+                  <ChevronDown
+                    className={cn("w-4 h-4 transition-transform shrink-0", isExpanded && "rotate-180")}
+                    style={{ color: CN.tertiary }}
+                  />
                 </div>
               </button>
 
               <AnimatePresence>
                 {isExpanded && (
-                  <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
-                    className="border-t border-sky-100 bg-sky-50 px-4 py-3 space-y-2"
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }}
+                    className="overflow-hidden"
                   >
-                    {wc > 1 && (
-                      <div className="flex items-center gap-1 text-xs text-pink-600 font-semibold">
-                        <IconNguoi className="w-3.5 h-3.5" />
-                        {wc} {t("n_workers_unit")}
+                    <div className="px-3.5 pb-3.5 pt-1 space-y-1.5">
+                      {wc > 1 && (
+                        <div
+                          className="flex items-center gap-1.5 text-[12px] font-bold px-3 py-1.5 rounded-[14px] w-fit"
+                          style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                        >
+                          <IconNguoi className="w-3.5 h-3.5" />
+                          {wc} {t("n_workers_unit")}
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                        <span className="text-[13.5px] font-medium" style={{ color: CN.secondary }}>
+                          {t("admin_salary_row")} <span className="font-bold" style={{ color: CN.ink }}>{daySalary}k</span>{wc > 1 ? ` × ${wc}` : ""}
+                        </span>
+                        <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                          {(daySalary * 1000 * wc).toLocaleString("vi-VN")} đ
+                        </span>
                       </div>
-                    )}
-                    <div className="flex justify-between text-sm">
-                      <span className="text-gray-600">{t("admin_salary_row")} <span className="font-bold text-emerald-600">{daySalary}k</span>{wc > 1 ? ` × ${wc}` : ""}</span>
-                      <span className="font-semibold text-gray-800">{(daySalary * 1000 * wc).toLocaleString("vi-VN")} đ</span>
-                    </div>
-                    {entry.overtimeHours > 0 && (
-                      <div className="flex justify-between text-sm">
-                        <span className="text-purple-600">{t("overtime_btn")} {entry.overtimeHours}h × <span className="font-bold">{dayOtRate}k</span>{wc > 1 ? ` × ${wc}` : ""}</span>
-                        <span className="font-semibold text-purple-600">{(dayOtRate * entry.overtimeHours * 1000 * wc).toLocaleString("vi-VN")} đ</span>
+                      {entry.overtimeHours > 0 && (
+                        <div className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5" style={{ backgroundColor: CN.canvas }}>
+                          <span className="text-[13.5px] font-medium" style={{ color: CN.secondary }}>
+                            {t("overtime_btn")} {entry.overtimeHours}h × <span className="font-bold" style={{ color: CN.ink }}>{dayOtRate}k</span>{wc > 1 ? ` × ${wc}` : ""}
+                          </span>
+                          <span className="font-extrabold text-[14px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                            {(dayOtRate * entry.overtimeHours * 1000 * wc).toLocaleString("vi-VN")} đ
+                          </span>
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center rounded-[18px] px-4 py-3 mt-1" style={{ backgroundColor: CN.cardInkBg }}>
+                        <span className="font-semibold text-[13px]" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                          {t("day_income_label")}
+                        </span>
+                        <span className="font-extrabold text-[15.5px] tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                          {dayIncome.toLocaleString("vi-VN")} đ
+                        </span>
                       </div>
-                    )}
-                    <div className="flex justify-between text-sm pt-2 border-t border-sky-200">
-                      <span className="font-bold text-gray-800">{t("day_income_label")}</span>
-                      <span className="font-bold text-amber-600">{dayIncome.toLocaleString("vi-VN")} đ</span>
                     </div>
                   </motion.div>
                 )}
@@ -5006,180 +6019,328 @@ function HaiKhoanTotals() {
       <AnimatePresence>
         {showPrintDialog && (
           <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               onClick={() => { setShowPrintDialog(false); setShowWorkerPicker(false); setShowOwnerPicker(false); }}
-              className="fixed inset-0 bg-black/40 z-40" />
+              className="fixed inset-0 z-40"
+              style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
+            />
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-[var(--cn-surface)] rounded-t-[30px] z-50 p-6 pb-8 max-h-[90vh] overflow-y-auto"
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-9 max-h-[90vh] flex flex-col"
+              style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
             >
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                  <IcoPrint className="w-5 h-5 text-blue-500" />
-                  {t("summary_title")}
-                </h3>
-                <button onClick={() => { setShowPrintDialog(false); setShowWorkerPicker(false); setShowOwnerPicker(false); }}
-                  className="p-2 rounded-full hover:bg-gray-100"><X className="w-5 h-5" /></button>
+              <div className="flex justify-center pb-3 shrink-0">
+                <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+              </div>
+              <div className="flex justify-between items-center gap-3 mb-3.5 shrink-0">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                    style={{ backgroundColor: CN.well, color: CN.ink }}
+                  >
+                    <IcoPrint className="w-4 h-4" />
+                  </span>
+                  <h3
+                    className="font-extrabold text-[18.5px] tracking-[-0.015em] leading-tight truncate"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {t("summary_title")}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => { setShowPrintDialog(false); setShowWorkerPicker(false); setShowOwnerPicker(false); }}
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
+                  style={{ backgroundColor: CN.well, color: CN.ink }}
+                >
+                  <X className="w-4 h-4" strokeWidth={2.4} />
+                </button>
               </div>
 
-              <div className="space-y-2 mb-4">
-                <button
-                  onClick={() => { setShowWorkerPicker(p => !p); setShowOwnerPicker(false); }}
-                  className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-colors",
-                    showWorkerPicker ? "bg-emerald-50 border-emerald-300" : "bg-gray-50 border-gray-200 hover:bg-gray-100"
-                  )}
-                >
-                  <IconNguoi className="w-5 h-5 text-emerald-500 shrink-0" />
-                  <div className="flex-1 text-left">
-                    <p className="text-xs text-gray-500 font-medium">{_isHoLike(calcType) ? t("doi_label") : calcType === "sao_hecta" ? t("doi_lam_label") : t(isCustomJob ? "worker_label_khoan" : "worker_label")}</p>
-                    <p className="font-bold text-gray-800 text-sm">{getWorkerName(printWorkerId)}</p>
+              <div className="overflow-y-auto flex-1 space-y-3 pr-0.5">
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => { setShowWorkerPicker(p => !p); setShowOwnerPicker(false); }}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
+                    style={{ backgroundColor: showWorkerPicker ? CN.well : CN.canvas }}
+                  >
+                    <WorkerAvatarIcon size={34} />
+                    <div className="flex-1 text-left min-w-0">
+                      <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>
+                        {_isHoLike(calcType) ? t("doi_label") : calcType === "sao_hecta" ? t("doi_lam_label") : t(isCustomJob ? "worker_label_khoan" : "worker_label")}
+                      </p>
+                      <p className="font-extrabold text-[14.5px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                        {getWorkerName(printWorkerId)}
+                      </p>
+                    </div>
+                    <ChevronRight
+                      className={cn("w-4 h-4 transition-transform shrink-0", showWorkerPicker && "rotate-90")}
+                      style={{ color: CN.tertiary }}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {showWorkerPicker && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                        <div className="space-y-1.5 py-1 max-h-40 overflow-y-auto">
+                          {(workers as any[] | undefined)?.map((w: any) => {
+                            const active = printWorkerId === w.id;
+                            return (
+                              <button
+                                type="button"
+                                key={w.id}
+                                onClick={() => { setPrintWorkerId(w.id); setShowWorkerPicker(false); }}
+                                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-[16px] text-[13.5px] font-bold transition-colors cursor-pointer"
+                                style={{
+                                  backgroundColor: active ? CN.ink : CN.canvas,
+                                  color: active ? CN.inkInverse : CN.ink,
+                                  fontFamily: CN.fontRounded,
+                                }}
+                              >
+                                <WorkerAvatarIcon size={26} inverted={active} />
+                                <span className="flex-1 truncate">{w.name}</span>
+                                {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  <button
+                    type="button"
+                    onClick={() => { setShowOwnerPicker(p => !p); setShowWorkerPicker(false); }}
+                    className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
+                    style={{ backgroundColor: showOwnerPicker ? CN.well : CN.canvas }}
+                  >
+                    <OwnerAvatarIcon size={34} onWell={showOwnerPicker} />
+                    <div className="flex-1 text-left min-w-0">
+                      <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>
+                        {_isHoLike(calcType) ? t("garden_label_lc") : calcType === "sao_hecta" ? t("lc_owner_fallback") : t("garden_label")}
+                      </p>
+                      <p className="font-extrabold text-[14.5px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                        {getOwnerName(printOwnerId)}
+                      </p>
+                    </div>
+                    <ChevronRight
+                      className={cn("w-4 h-4 transition-transform shrink-0", showOwnerPicker && "rotate-90")}
+                      style={{ color: CN.tertiary }}
+                    />
+                  </button>
+
+                  <AnimatePresence>
+                    {showOwnerPicker && (
+                      <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+                        <div className="space-y-1.5 py-1 max-h-40 overflow-y-auto">
+                          {(gardenOwners as any[] | undefined)?.map((g: any) => {
+                            const active = printOwnerId === g.id;
+                            return (
+                              <button
+                                type="button"
+                                key={g.id}
+                                onClick={() => { setPrintOwnerId(g.id); setShowOwnerPicker(false); }}
+                                className="w-full flex items-center gap-2.5 text-left px-3 py-2 rounded-[16px] text-[13.5px] font-bold transition-colors cursor-pointer"
+                                style={{
+                                  backgroundColor: active ? CN.ink : CN.canvas,
+                                  color: active ? CN.inkInverse : CN.ink,
+                                  fontFamily: CN.fontRounded,
+                                }}
+                              >
+                                <OwnerAvatarIcon size={26} onWell={active} />
+                                <span className="flex-1 truncate">{g.name}</span>
+                                {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+
+                {/* Preview summary */}
+                <div className="rounded-[24px] p-4 space-y-2.5 text-[13.5px]" style={{ backgroundColor: CN.canvas }}>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-medium" style={{ color: CN.secondary }}>{isCustomJob ? t("print_days_label") : t("badge_hai_khoan")}</span>
+                    <span className="font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      {sortedRecords.length} {t("days_unit")}
+                    </span>
                   </div>
-                  <ChevronRight className={cn("w-4 h-4 text-gray-400 transition-transform", showWorkerPicker && "rotate-90")} />
-                </button>
-
-                <AnimatePresence>
-                  {showWorkerPicker && (
-                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                      <div className="space-y-1 pl-2 max-h-40 overflow-y-auto">
-                        {(workers as any[] | undefined)?.map((w: any) => (
-                          <button key={w.id} onClick={() => { setPrintWorkerId(w.id); setShowWorkerPicker(false); }}
-                            className={cn("w-full text-left px-3 py-2 rounded-xl text-sm font-medium transition-colors",
-                              printWorkerId === w.id ? "bg-emerald-100 text-emerald-700" : "hover:bg-gray-100 text-gray-700"
-                            )}>{w.name}</button>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
-                <button
-                  onClick={() => { setShowOwnerPicker(p => !p); setShowWorkerPicker(false); }}
-                  className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-colors",
-                    showOwnerPicker ? "bg-amber-50 border-amber-300" : "bg-gray-50 border-gray-200 hover:bg-gray-100"
-                  )}
-                >
-                  <IconThemChu size={20} />
-                  <div className="flex-1 text-left">
-                    <p className="text-xs text-gray-500 font-medium">{_isHoLike(calcType) ? t("garden_label_lc") : calcType === "sao_hecta" ? t("lc_owner_fallback") : t("garden_label")}</p>
-                    <p className="font-bold text-gray-800 text-sm">{getOwnerName(printOwnerId)}</p>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-medium" style={{ color: CN.secondary }}>{_isHoLike(calcType) ? t("total_ho_short") : calcType === "sao_hecta" ? t("total_sao_short") : t("total_kg_label")}</span>
+                    <span className="font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      {grandTotal.toLocaleString("vi-VN")} {_isHoLike(calcType) ? _getHoLikeUnit(calcType, t) : calcType === "sao_hecta" ? t("sao_unit") : "kg"}
+                    </span>
                   </div>
-                  <ChevronRight className={cn("w-4 h-4 text-gray-400 transition-transform", showOwnerPicker && "rotate-90")} />
-                </button>
-
-                <AnimatePresence>
-                  {showOwnerPicker && (
-                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                      <div className="space-y-1 pl-2 max-h-40 overflow-y-auto">
-                        {(gardenOwners as any[] | undefined)?.map((g: any) => (
-                          <button key={g.id} onClick={() => { setPrintOwnerId(g.id); setShowOwnerPicker(false); }}
-                            className={cn("w-full text-left px-3 py-2 rounded-xl text-sm font-medium transition-colors",
-                              printOwnerId === g.id ? "bg-amber-100 text-amber-700" : "hover:bg-gray-100 text-gray-700"
-                            )}>{g.name}</button>
-                        ))}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Preview summary */}
-              <div className="bg-[var(--cn-well)] rounded-[22px] p-4 space-y-2 mb-4 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-500">{isCustomJob ? t("print_days_label") : t("badge_hai_khoan")}</span>
-                  <span className="font-bold text-emerald-600">{sortedRecords.length} {t("days_unit")}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-500">{_isHoLike(calcType) ? t("total_ho_short") : calcType === "sao_hecta" ? t("total_sao_short") : t("total_kg_label")}</span>
-                  <span className="font-bold text-emerald-600">{grandTotal.toLocaleString("vi-VN")} {_isHoLike(calcType) ? _getHoLikeUnit(calcType, t) : calcType === "sao_hecta" ? t("sao_unit") : "kg"}</span>
-                </div>
-                {grandTotalBags > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-gray-500 capitalize">{t("bao_unit")}</span>
-                  <span className="font-bold tabular-nums" style={{ color: CN.accent }}>{grandTotalBags.toLocaleString("vi-VN")} {t("bao_unit")}</span>
-                </div>
-                )}
-                {!_isHoLike(calcType) && calcType !== "sao_hecta" && (
-                <div className="flex justify-between">
-                  <span className="text-gray-500">{t("price_unit")}</span>
-                  <span className="font-semibold text-gray-800">{price} {t("price_unit")}</span>
-                </div>
-                )}
-                <div className="flex justify-between">
-                  <span className="text-gray-500">{isCustomJob ? t("badge_lam_khoan") : t("total_hai_khoan")}</span>
-                  <span className="font-semibold text-gray-800">{grossKhoanIncome.toLocaleString("vi-VN")} đ</span>
-                </div>
-                {ngayWorkedEntries.length > 0 && (
-                  <>
-                    <div className="flex justify-between items-center">
-                      <span className="text-gray-500 flex items-center gap-1">
-                        <span className="text-[10px] font-bold bg-sky-100 text-sky-700 px-1.5 py-0.5 rounded-full">{isCustomJob ? t("badge_lam_ngay") : t("badge_hai_ngay")}</span>
-                        ({ngayWorkedEntries.length} {t("days_unit")})
+                  {grandTotalBags > 0 && (
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="font-medium capitalize" style={{ color: CN.secondary }}>{t("bao_unit")}</span>
+                      <span
+                        className="text-[11.5px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
+                        style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                      >
+                        {grandTotalBags.toLocaleString("vi-VN")} {t("bao_unit")}
                       </span>
-                      <span className="font-semibold text-sky-600">{ngayTotalIncome.toLocaleString("vi-VN")} đ</span>
                     </div>
-                    <div className="bg-sky-50 rounded-xl px-3 py-2 space-y-2 -mt-0.5">
-                      {ngayWorkedEntries.map(([date, entry]) => {
-                        const wc = entry.workerCount ?? 1;
-                        const daySalary = (entry as any).adminSalarySnapshot ?? adminSalary;
-                        const dayOtRate = (entry as any).overtimeRateSnapshot ?? overtimeRate;
-                        const customH = (entry as any).customHours as number | undefined;
-                        const otHours = entry.overtimeHours ?? 0;
-                        const hasCustomSalary = (entry as any).adminSalarySnapshot !== undefined && (entry as any).adminSalarySnapshot !== adminSalary;
-                        const hasCustomOtRate = (entry as any).overtimeRateSnapshot !== undefined && (entry as any).overtimeRateSnapshot !== overtimeRate;
-                        const slotsTotal = calcSlotsTotalIncome(date, wc, daySalary, dayOtRate);
-                        const dayInc = slotsTotal > 0
-                          ? slotsTotal
-                          : calcDayIncome(daySalary, dayOtRate, otHours, customH) * wc;
-
-                        // Build detail chips
-                        const chips: React.ReactNode[] = [];
-                        if (slotsTotal > 0) {
-                          const groups = getSlotBreakdown(date, wc, daySalary, dayOtRate);
-                          groups.forEach((g, i) => {
-                            const lbl = g.hours < 8 ? (g.hours === 4 ? "½ngày" : `${g.hours}h`) : (g.overtimeHours > 0 ? `+${t("ot_abbr")} ${g.overtimeHours}h` : "ngày");
-                            chips.push(<span key={i} className="bg-sky-200 text-sky-800 px-1.5 py-0.5 rounded text-[10px] font-semibold">{g.count}{t("stat_worker_unit")}·{lbl}</span>);
-                          });
-                        } else {
-                          if (customH !== undefined) {
-                            const lbl = customH === 4 ? "½ ngày" : `${customH}h tùy chỉnh`;
-                            chips.push(<span key="ch" className="bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded text-[10px] font-semibold">{lbl}</span>);
-                          }
-                          if (otHours > 0) chips.push(<span key="ot" className="bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded text-[10px] font-semibold">{t("ot_abbr")} {otHours}h×{dayOtRate}k</span>);
-                        }
-                        if (hasCustomSalary) chips.push(<span key="cs" className="bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded text-[10px] font-semibold">★{daySalary}k</span>);
-                        if (hasCustomOtRate) chips.push(<span key="cr" className="bg-purple-100 text-purple-700 px-1.5 py-0.5 rounded text-[10px]">{t("ot_abbr")} {dayOtRate}k/h</span>);
-
-                        return (
-                          <div key={date} className="space-y-0.5">
-                            <div className="flex justify-between items-center text-xs">
-                              <span className="font-semibold text-sky-800">{format(parseISO(date), "dd/MM")} · {wc} {t("worker_unit_person")} · {daySalary}k</span>
-                              <span className="font-bold text-sky-700">{dayInc.toLocaleString("vi-VN")} đ</span>
-                            </div>
-                            {chips.length > 0 && <div className="flex flex-wrap gap-1">{chips}</div>}
-                          </div>
-                        );
-                      })}
+                  )}
+                  {!_isHoLike(calcType) && calcType !== "sao_hecta" && (
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="font-medium" style={{ color: CN.secondary }}>{t("price_unit")}</span>
+                      <span className="font-bold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                        {price} {t("price_unit")}
+                      </span>
                     </div>
-                  </>
-                )}
-                {advancesTotal > 0 && (
-                  <div className="flex justify-between text-rose-500">
-                    <span>{t("deduct_row_label")}</span>
-                    <span className="font-semibold">-{advancesTotal.toLocaleString("vi-VN")} đ</span>
+                  )}
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="font-medium" style={{ color: CN.secondary }}>{isCustomJob ? t("badge_lam_khoan") : t("total_hai_khoan")}</span>
+                    <span className="font-bold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      {grossKhoanIncome.toLocaleString("vi-VN")} đ
+                    </span>
                   </div>
-                )}
-                <div className="h-px bg-gray-200" />
-                <div className="flex justify-between text-base">
-                  <span className="font-bold text-gray-800">{t("print_total_label")}</span>
-                  <span className="font-bold text-amber-600">{netIncome.toLocaleString("vi-VN")} đ</span>
+                  {ngayWorkedEntries.length > 0 && (
+                    <>
+                      <div className="flex justify-between items-center gap-2 pt-1">
+                        <span className="font-medium flex items-center gap-1.5" style={{ color: CN.secondary }}>
+                          <span
+                            className="text-[10.5px] font-bold px-2 py-0.5 rounded-full"
+                            style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                          >
+                            {isCustomJob ? t("badge_lam_ngay") : t("badge_hai_ngay")}
+                          </span>
+                          <span className="tabular-nums">({ngayWorkedEntries.length} {t("days_unit")})</span>
+                        </span>
+                        <span className="font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                          {ngayTotalIncome.toLocaleString("vi-VN")} đ
+                        </span>
+                      </div>
+                      <div className="rounded-[16px] px-3 py-2.5 space-y-2" style={{ backgroundColor: CN.surface }}>
+                        {ngayWorkedEntries.map(([date, entry]) => {
+                          const wc = entry.workerCount ?? 1;
+                          const daySalary = (entry as any).adminSalarySnapshot ?? adminSalary;
+                          const dayOtRate = (entry as any).overtimeRateSnapshot ?? overtimeRate;
+                          const customH = (entry as any).customHours as number | undefined;
+                          const otHours = entry.overtimeHours ?? 0;
+                          const hasCustomSalary = (entry as any).adminSalarySnapshot !== undefined && (entry as any).adminSalarySnapshot !== adminSalary;
+                          const hasCustomOtRate = (entry as any).overtimeRateSnapshot !== undefined && (entry as any).overtimeRateSnapshot !== overtimeRate;
+                          const slotsTotal = calcSlotsTotalIncome(date, wc, daySalary, dayOtRate);
+                          const dayInc = slotsTotal > 0
+                            ? slotsTotal
+                            : calcDayIncome(daySalary, dayOtRate, otHours, customH) * wc;
+
+                          const chips: React.ReactNode[] = [];
+                          if (slotsTotal > 0) {
+                            const groups = getSlotBreakdown(date, wc, daySalary, dayOtRate);
+                            groups.forEach((g, i) => {
+                              const lbl = g.hours < 8 ? (g.hours === 4 ? "½ngày" : `${g.hours}h`) : (g.overtimeHours > 0 ? `+${t("ot_abbr")} ${g.overtimeHours}h` : "ngày");
+                              chips.push(
+                                <span
+                                  key={i}
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                                  style={{ backgroundColor: CN.well, color: CN.secondary, fontFamily: CN.fontRounded }}
+                                >
+                                  {g.count}{t("stat_worker_unit")}·{lbl}
+                                </span>
+                              );
+                            });
+                          } else {
+                            if (customH !== undefined) {
+                              const lbl = customH === 4 ? "½ ngày" : `${customH}h tùy chỉnh`;
+                              chips.push(
+                                <span
+                                  key="ch"
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                                  style={{ backgroundColor: CN.well, color: CN.secondary, fontFamily: CN.fontRounded }}
+                                >
+                                  {lbl}
+                                </span>
+                              );
+                            }
+                            if (otHours > 0) {
+                              chips.push(
+                                <span
+                                  key="ot"
+                                  className="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                                  style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                                >
+                                  {t("ot_abbr")} {otHours}h×{dayOtRate}k
+                                </span>
+                              );
+                            }
+                          }
+                          if (hasCustomSalary) {
+                            chips.push(
+                              <span
+                                key="cs"
+                                className="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                                style={{ backgroundColor: CN.well, color: CN.secondary, fontFamily: CN.fontRounded }}
+                              >
+                                ★{daySalary}k
+                              </span>
+                            );
+                          }
+                          if (hasCustomOtRate) {
+                            chips.push(
+                              <span
+                                key="cr"
+                                className="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums"
+                                style={{ backgroundColor: CN.well, color: CN.secondary, fontFamily: CN.fontRounded }}
+                              >
+                                {t("ot_abbr")} {dayOtRate}k/h
+                              </span>
+                            );
+                          }
+
+                          return (
+                            <div key={date} className="space-y-1">
+                              <div className="flex justify-between items-center text-[12px] gap-2">
+                                <span className="font-bold tabular-nums" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                                  {format(parseISO(date), "dd/MM")} · {wc} {t("worker_unit_person")} · {daySalary}k
+                                </span>
+                                <span className="font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                                  {dayInc.toLocaleString("vi-VN")} đ
+                                </span>
+                              </div>
+                              {chips.length > 0 && <div className="flex flex-wrap gap-1">{chips}</div>}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </>
+                  )}
+                  {advancesTotal > 0 && (
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="font-semibold" style={{ color: CN.accent }}>{t("deduct_row_label")}</span>
+                      <span className="font-extrabold tabular-nums" style={{ color: CN.accent, fontFamily: CN.fontRounded }}>
+                        -{advancesTotal.toLocaleString("vi-VN")} đ
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                <div
+                  className="rounded-[22px] px-4 py-3.5 flex justify-between items-center gap-2"
+                  style={{ backgroundColor: CN.cardInkBg }}
+                >
+                  <span className="text-[13.5px] font-semibold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+                    {t("print_total_label")}
+                  </span>
+                  <span className="text-[18.5px] font-extrabold tabular-nums whitespace-nowrap" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
+                    {netIncome.toLocaleString("vi-VN")} đ
+                  </span>
                 </div>
               </div>
 
-              <button onClick={handlePrint}
-                className="w-full h-12 bg-[var(--cn-ink)] hover:opacity-90 text-[var(--cn-surface)] rounded-full font-bold flex items-center justify-center gap-2 transition-all"
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="w-full mt-3.5 h-12 rounded-full font-extrabold text-[15px] flex items-center justify-center gap-2 transition-transform active:scale-[0.97] shrink-0 cursor-pointer"
+                style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
               >
-                <IcoPrint className="w-5 h-5" />
+                <IcoPrint className="w-4 h-4" />
                 {t("print_slip_btn")}
               </button>
             </motion.div>

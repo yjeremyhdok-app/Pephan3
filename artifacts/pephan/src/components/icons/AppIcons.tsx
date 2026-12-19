@@ -1,4 +1,4 @@
-import type { SVGProps } from "react";
+import { useId, type SVGProps } from "react";
 
 type SvgProps = { className?: string; style?: React.CSSProperties; size?: number } & Omit<SVGProps<SVGSVGElement>, "style" | "className">;
 
@@ -66,16 +66,24 @@ export function IcoThemChu(props: SvgProps) {
   );
 }
 
-export function IcoCaiDat(props: SvgProps) {
+export function IcoCaiDat({ className = "w-6 h-6", style, size }: SvgProps) {
+  const maskId = useId();
   return (
-    <CnIcon {...props}>
-      <circle cx="12" cy="12" r="3.2" fill="currentColor" fillOpacity={0.18} />
-      <path
-        d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
-        fill="currentColor"
-        fillOpacity={0.08}
-      />
-    </CnIcon>
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <circle cx="12" cy="12" r="3.4" fill="black" />
+        </mask>
+      </defs>
+      <g mask={`url(#${maskId})`} fill="currentColor">
+        <circle cx="12" cy="12" r="7.5" />
+        <rect x="9.6" y="2.2" width="4.8" height="19.6" rx="1.9" />
+        <rect x="9.6" y="2.2" width="4.8" height="19.6" rx="1.9" transform="rotate(45 12 12)" />
+        <rect x="9.6" y="2.2" width="4.8" height="19.6" rx="1.9" transform="rotate(90 12 12)" />
+        <rect x="9.6" y="2.2" width="4.8" height="19.6" rx="1.9" transform="rotate(135 12 12)" />
+      </g>
+    </svg>
   );
 }
 
@@ -168,19 +176,26 @@ export function IcoHomNay(props: SvgProps) {
   );
 }
 
-export function IcoLich(props: SvgProps) {
+export function IcoLich({ className = "w-6 h-6", style, size }: SvgProps) {
+  const maskId = useId();
   return (
-    <CnIcon {...props}>
-      <rect x="3.5" y="5" width="17" height="15.5" rx="3.2" fill="currentColor" fillOpacity={0.12} />
-      <path d="M3.5 9.8h17" />
-      <path d="M8.5 3.2v3.3M15.5 3.2v3.3" />
-      <circle cx="8.5" cy="13.8" r="1" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="13.8" r="1" fill="currentColor" stroke="none" />
-      <circle cx="15.5" cy="13.8" r="1" fill="currentColor" stroke="none" />
-      <circle cx="8.5" cy="17.2" r="1" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none" />
-      <circle cx="15.5" cy="17.2" r="1" fill="currentColor" stroke="none" />
-    </CnIcon>
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <rect x="2.5" y="9.2" width="19" height="1.5" fill="black" />
+          <circle cx="8.2" cy="14" r="1.25" fill="black" />
+          <circle cx="12" cy="14" r="1.25" fill="black" />
+          <circle cx="15.8" cy="14" r="1.25" fill="black" />
+          <circle cx="8.2" cy="17.6" r="1.25" fill="black" />
+          <circle cx="12" cy="17.6" r="1.25" fill="black" />
+          <circle cx="15.8" cy="17.6" r="1.25" fill="black" />
+        </mask>
+      </defs>
+      <rect x="7.2" y="2.8" width="2.5" height="4.2" rx="1.25" fill="currentColor" />
+      <rect x="14.3" y="2.8" width="2.5" height="4.2" rx="1.25" fill="currentColor" />
+      <rect x="3.2" y="5" width="17.6" height="16" rx="4" fill="currentColor" mask={`url(#${maskId})`} />
+    </svg>
   );
 }
 
@@ -298,12 +313,82 @@ export function IcoViTri(props: SvgProps) {
   );
 }
 
-export function IcoDollar(props: SvgProps) {
+export function IcoDollar({ className = "w-6 h-6", style, size }: SvgProps) {
+  const maskId = useId();
   return (
-    <CnIcon {...props}>
-      <circle cx="12" cy="12" r="8.8" fill="currentColor" fillOpacity={0.12} />
-      <path d="M12 6.8v10.4M14.8 9.2c0-1.2-1.2-2-2.8-2s-2.8.8-2.8 2 1 1.7 2.8 2.1c1.8.4 2.8 1 2.8 2.3s-1.2 2.1-2.8 2.1-2.8-.9-2.8-2.1" />
-    </CnIcon>
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <path
+            d="M12 6.3v11.4M14.7 9.3c0-1.15-1.15-1.95-2.7-1.95s-2.7.75-2.7 1.9c0 1.25 1.05 1.72 2.7 2.15 1.65.43 2.7.95 2.7 2.25 0 1.2-1.15 2-2.7 2s-2.7-.8-2.7-1.95"
+            stroke="black"
+            strokeWidth="2.05"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </mask>
+      </defs>
+      <circle cx="12" cy="12" r="9.5" fill="currentColor" mask={`url(#${maskId})`} />
+    </svg>
+  );
+}
+
+export function IcoDockSun({ className = "w-5 h-5", style, size }: SvgProps) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="12" cy="12" r="4.6" fill="currentColor" />
+      <rect x="10.8" y="2.2" width="2.4" height="3.2" rx="1.2" fill="currentColor" />
+      <rect x="10.8" y="18.6" width="2.4" height="3.2" rx="1.2" fill="currentColor" />
+      <rect x="2.2" y="10.8" width="3.2" height="2.4" rx="1.2" fill="currentColor" />
+      <rect x="18.6" y="10.8" width="3.2" height="2.4" rx="1.2" fill="currentColor" />
+      <rect x="4.6" y="4.9" width="2.4" height="3.2" rx="1.2" transform="rotate(-45 5.8 6.5)" fill="currentColor" />
+      <rect x="17" y="15.9" width="2.4" height="3.2" rx="1.2" transform="rotate(-45 18.2 17.5)" fill="currentColor" />
+      <rect x="15.9" y="4.6" width="3.2" height="2.4" rx="1.2" transform="rotate(-45 17.5 5.8)" fill="currentColor" />
+      <rect x="4.9" y="17" width="3.2" height="2.4" rx="1.2" transform="rotate(-45 6.5 18.2)" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function IcoDockClock({ className = "w-5 h-5", style, size }: SvgProps) {
+  const maskId = useId();
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <path d="M12 7.2v5l3.2 2" stroke="black" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+        </mask>
+      </defs>
+      <circle cx="12" cy="12" r="9.3" fill="currentColor" mask={`url(#${maskId})`} />
+    </svg>
+  );
+}
+
+export function IcoDockBars({ className = "w-5 h-5", style, size }: SvgProps) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="3.2" y="12.6" width="4.4" height="8" rx="2" fill="currentColor" />
+      <rect x="9.8" y="3.4" width="4.4" height="17.2" rx="2" fill="currentColor" />
+      <rect x="16.4" y="8.4" width="4.4" height="12.2" rx="2" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function IcoDockWallet({ className = "w-5 h-5", style, size }: SvgProps) {
+  const maskId = useId();
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <rect x="14.6" y="11.2" width="6.8" height="4.2" rx="2.1" fill="black" />
+        </mask>
+      </defs>
+      <path d="M5.6 6.8L16.3 4.2C17.5 3.9 18.6 4.7 18.9 5.9L19.1 6.8H5.6Z" fill="currentColor" fillOpacity={0.5} />
+      <rect x="2.8" y="6.8" width="18.4" height="13.2" rx="3.8" fill="currentColor" mask={`url(#${maskId})`} />
+      <circle cx="16.8" cy="13.3" r="1.15" fill="currentColor" />
+    </svg>
   );
 }
 
@@ -372,16 +457,22 @@ export function IcoGear(props: SvgProps) {
   return <IcoCaiDat {...props} />;
 }
 
-export function IcoBox(props: SvgProps) {
+export function IcoBox({ className = "w-6 h-6", style, size }: SvgProps) {
+  const maskId = useId();
   return (
-    <CnIcon {...props}>
-      <path
-        d="M12 3.2l8 4.4v8.8L12 20.8l-8-4.4V7.6l8-4.4Z"
-        fill="currentColor"
-        fillOpacity={0.14}
-      />
-      <path d="M4 7.6l8 4.4 8-4.4M12 12v8.8" />
-    </CnIcon>
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <path d="M3.2 7.2L12 12L20.8 7.2M12 12V21.6" stroke="black" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+        </mask>
+      </defs>
+      <g mask={`url(#${maskId})`}>
+        <path d="M12 2.8L20.3 7.4L12 12L3.7 7.4L12 2.8Z" fill="currentColor" />
+        <path d="M3.7 7.4L12 12V21.2L3.7 16.6V7.4Z" fill="currentColor" fillOpacity={0.76} />
+        <path d="M20.3 7.4L12 12V21.2L20.3 16.6V7.4Z" fill="currentColor" fillOpacity={0.5} />
+      </g>
+    </svg>
   );
 }
 
@@ -459,16 +550,23 @@ export function IcoGlobe(props: SvgProps) {
   );
 }
 
-export function IcoEraser(props: SvgProps) {
+export function IcoEraser({ className = "w-6 h-6", style, size }: SvgProps) {
+  const maskId = useId();
   return (
-    <CnIcon {...props}>
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <path d="M7.6 10.6L14.2 17.2" stroke="black" strokeWidth="1.75" strokeLinecap="round" />
+        </mask>
+      </defs>
       <path
-        d="M14.2 4.8l5 5a2 2 0 0 1 0 2.8L12 19.8H7.5L4.8 17.1a2 2 0 0 1 0-2.8l6.6-9.5a2 2 0 0 1 2.8 0Z"
+        d="M14.3 3.7L20.3 9.7C21.2 10.6 21.2 12.1 20.3 13L12.6 20.7H7.4L3.7 17C2.8 16.1 2.8 14.6 3.7 13.7L11 3.7C11.9 2.8 13.4 2.8 14.3 3.7Z"
         fill="currentColor"
-        fillOpacity={0.14}
+        mask={`url(#${maskId})`}
       />
-      <path d="M8.5 11l5.5 5.5M12 19.8h8" />
-    </CnIcon>
+      <rect x="11.2" y="18.6" width="9.4" height="2.2" rx="1.1" fill="currentColor" />
+    </svg>
   );
 }
 
@@ -523,14 +621,31 @@ export function IcoSearch(props: SvgProps) {
   );
 }
 
-export function IcoNhom(props: SvgProps) {
+export function IcoNhom({ className = "w-5 h-5", style, size }: SvgProps) {
   return (
-    <CnIcon {...props}>
-      <circle cx="9.2" cy="8.5" r="3.2" fill="currentColor" fillOpacity={0.18} />
-      <path d="M3.2 19.5a6 6 0 0 1 12 0" fill="currentColor" fillOpacity={0.14} />
-      <circle cx="16.4" cy="9.4" r="2.6" fill="currentColor" fillOpacity={0.12} />
-      <path d="M16.4 14.2a4.6 4.6 0 0 1 4.4 4.8" />
-    </CnIcon>
+    <svg
+      viewBox="0 0 24 24"
+      className={className}
+      style={style}
+      width={size}
+      height={size}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      {/* Back / secondary person */}
+      <circle cx="16.4" cy="9.2" r="2.9" fill="currentColor" fillOpacity={0.55} />
+      <path
+        d="M15.1 13.75C15.55 13.6 16.05 13.5 16.55 13.5C19.65 13.5 22 15.85 22 19.2C22 19.65 21.65 20 21.2 20H16.95C16.75 17.55 16.05 15.35 15.1 13.75Z"
+        fill="currentColor"
+        fillOpacity={0.55}
+      />
+      {/* Front / primary person */}
+      <circle cx="9" cy="8.2" r="3.9" fill="currentColor" />
+      <path
+        d="M2.2 20C2.2 16.15 5.25 13.25 9 13.25C12.75 13.25 15.8 16.15 15.8 20H2.2Z"
+        fill="currentColor"
+      />
+    </svg>
   );
 }
 

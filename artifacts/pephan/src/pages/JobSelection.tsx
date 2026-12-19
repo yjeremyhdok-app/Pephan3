@@ -455,10 +455,10 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                   className="text-[24px] font-extrabold tracking-[-0.025em] mb-1"
                   style={{ color: CN.ink, fontFamily: CN.fontRounded }}
                 >
-                  Thêm người làm &amp; chủ làm
+                  {t("people_title")}
                 </h1>
                 <p className="text-[13.5px] font-medium" style={{ color: CN.secondary }}>
-                  Thêm trước để bắt đầu ghi chép ngay
+                  {t("people_sub")}
                 </p>
               </div>
 
@@ -476,7 +476,7 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                       </svg>
                     </div>
                     <span className="text-[15px] font-extrabold" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
-                      Người làm
+                      {t("people_worker_label")}
                     </span>
                   </div>
                   <span
@@ -493,14 +493,14 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                     value={workerInput}
                     onChange={e => setWorkerInput(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddWorker(); } }}
-                    placeholder="Nhập tên người làm…"
+                    placeholder={t("people_worker_placeholder")}
                     className="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none text-[14px] font-semibold"
                     style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   />
                   <button
                     type="button"
                     onClick={handleAddWorker}
-                    aria-label="Thêm người làm"
+                    aria-label={t("people_add_worker_aria")}
                     className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
                     style={{ backgroundColor: CN.ink, color: CN.inkInverse }}
                   >
@@ -524,7 +524,7 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                             deleteWorker(w.id);
                             if (workerId === w.id) setWorkerId(remaining[0]?.id ?? null);
                           }}
-                          aria-label={`Xóa ${w.name}`}
+                          aria-label={`${t("delete_btn")} ${w.name}`}
                           className="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer"
                           style={{ backgroundColor: CN.surface, color: CN.secondary }}
                         >
@@ -551,7 +551,7 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                       </svg>
                     </div>
                     <span className="text-[15px] font-extrabold" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
-                      Chủ làm
+                      {t("people_owner_label")}
                     </span>
                   </div>
                   <span
@@ -568,14 +568,14 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                     value={ownerInput}
                     onChange={e => setOwnerInput(e.target.value)}
                     onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleAddOwner(); } }}
-                    placeholder="Nhập tên chủ làm…"
+                    placeholder={t("people_owner_placeholder")}
                     className="flex-1 min-w-0 rounded-full px-4 py-2.5 outline-none text-[14px] font-semibold"
                     style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   />
                   <button
                     type="button"
                     onClick={handleAddOwner}
-                    aria-label="Thêm chủ làm"
+                    aria-label={t("people_add_owner_aria")}
                     className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition-transform"
                     style={{ backgroundColor: CN.accent, color: "#FFFFFF" }}
                   >
@@ -599,7 +599,7 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                             deleteGardenOwner(g.id);
                             if (gardenOwnerId === g.id) setGardenOwnerId(remaining[0]?.id ?? null);
                           }}
-                          aria-label={`Xóa ${g.name}`}
+                          aria-label={`${t("delete_btn")} ${g.name}`}
                           className="w-5 h-5 rounded-full flex items-center justify-center cursor-pointer"
                           style={{ backgroundColor: CN.surface, color: CN.secondary }}
                         >
@@ -617,7 +617,7 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                 className="w-full rounded-full py-3.5 font-extrabold text-[15px] active:scale-[0.97] transition-transform cursor-pointer"
                 style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
               >
-                Tiếp tục
+                {t("people_continue")}
               </button>
 
               <button
@@ -626,7 +626,7 @@ export default function JobSelection({ onBackToLang }: { onBackToLang?: () => vo
                 className="w-full text-center text-[13.5px] font-bold py-1.5 cursor-pointer"
                 style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
               >
-                Bỏ qua, thêm sau
+                {t("people_skip")}
               </button>
             </motion.div>
           )}

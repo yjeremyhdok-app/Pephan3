@@ -1,4 +1,4 @@
-import type { SVGProps } from "react";
+import { useId, type SVGProps } from "react";
 
 type IconProps = SVGProps<SVGSVGElement> & { size?: number };
 
@@ -124,19 +124,26 @@ export function IconHomNay(props: IconProps) {
 }
 
 // ─── Lịch (Calendar with grid dots) ──────────────────────────────────────────
-export function IconLich(props: IconProps) {
+export function IconLich({ size = 24, className, style }: IconProps) {
+  const maskId = useId();
   return (
-    <Svg {...props}>
-      <rect x="3.5" y="5" width="17" height="15.5" rx="3.2" fill="currentColor" fillOpacity={0.12} />
-      <path d="M3.5 9.8h17" />
-      <path d="M8.5 3.2v3.3M15.5 3.2v3.3" />
-      <circle cx="8.5" cy="13.8" r="1" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="13.8" r="1" fill="currentColor" stroke="none" />
-      <circle cx="15.5" cy="13.8" r="1" fill="currentColor" stroke="none" />
-      <circle cx="8.5" cy="17.2" r="1" fill="currentColor" stroke="none" />
-      <circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none" />
-      <circle cx="15.5" cy="17.2" r="1" fill="currentColor" stroke="none" />
-    </Svg>
+    <svg width={size} height={size} viewBox="0 0 24 24" className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskId}>
+          <rect width="24" height="24" fill="white" />
+          <rect x="2.5" y="9.2" width="19" height="1.5" fill="black" />
+          <circle cx="8.2" cy="14" r="1.25" fill="black" />
+          <circle cx="12" cy="14" r="1.25" fill="black" />
+          <circle cx="15.8" cy="14" r="1.25" fill="black" />
+          <circle cx="8.2" cy="17.6" r="1.25" fill="black" />
+          <circle cx="12" cy="17.6" r="1.25" fill="black" />
+          <circle cx="15.8" cy="17.6" r="1.25" fill="black" />
+        </mask>
+      </defs>
+      <rect x="7.2" y="2.8" width="2.5" height="4.2" rx="1.25" fill="currentColor" />
+      <rect x="14.3" y="2.8" width="2.5" height="4.2" rx="1.25" fill="currentColor" />
+      <rect x="3.2" y="5" width="17.6" height="16" rx="4" fill="currentColor" mask={`url(#${maskId})`} />
+    </svg>
   );
 }
 

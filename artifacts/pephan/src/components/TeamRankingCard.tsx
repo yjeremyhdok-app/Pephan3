@@ -4,8 +4,9 @@ import { Trophy } from "lucide-react";
 import { useLocalData } from "@/hooks/use-local-data";
 import { useAppState } from "@/hooks/use-app-state";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
+import { WorkerAvatarIcon } from "@/components/SwitchFAB";
 import { KEYS, userKeys } from "@/lib/storage-keys";
+import { useT } from "@/hooks/use-language";
 
 type RankedTeam = {
   workerId: number;
@@ -68,6 +69,7 @@ function RankColumnPanel({
   activeWorkerId: number | null;
   accentLabel?: boolean;
 }) {
+  const t = useT();
   const maxKg = items.length > 0 ? Math.max(...items.map((i) => i.kg), 1) : 1;
 
   return (
@@ -94,7 +96,7 @@ function RankColumnPanel({
               fontFamily: CN.fontRounded,
             }}
           >
-            {items.length} đội
+            {items.length} {t("doi_label").toLowerCase()}
           </span>
         )}
       </div>
@@ -105,7 +107,7 @@ function RankColumnPanel({
             className="text-[11px] font-semibold"
             style={{ color: CN.tertiary, fontFamily: CN.fontRounded }}
           >
-            Chưa có số liệu
+            {t("team_ranking_empty")}
           </span>
         </div>
       ) : (
@@ -140,14 +142,12 @@ function RankColumnPanel({
                     <div
                       className="rounded-full"
                       style={{
-                        boxShadow: isActive ? `0 0 0 1.5px ${CN.ink}` : "none",
+                        boxShadow: isActive
+                          ? `0 0 0 1.5px ${CN.canvas}, 0 0 0 3px ${isTop ? CN.accent : CN.ink}`
+                          : "none",
                       }}
                     >
-                      <PastelAvatar
-                        name={item.name}
-                        seed={item.workerId}
-                        size={22}
-                      />
+                      <WorkerAvatarIcon size={24} />
                     </div>
                   </div>
 
@@ -217,6 +217,7 @@ export function TeamRankingCard({
 }: Props) {
   const { allRecords, workers } = useLocalData();
   const { jobType: stateJobType } = useAppState();
+  const t = useT();
   const targetJobType = jobType ?? stateJobType ?? "hai_ca_phe";
   const targetCalcType = calcType ?? null;
 
@@ -311,7 +312,7 @@ export function TeamRankingCard({
             className="text-[15px] font-extrabold tracking-[-0.015em]"
             style={{ color: CN.ink, fontFamily: CN.fontRounded }}
           >
-            Xếp hạng đội hái
+            {t("team_ranking_title")}
           </h3>
         </div>
         {todayRanks.length > 0 && (
@@ -323,20 +324,20 @@ export function TeamRankingCard({
               fontFamily: CN.fontRounded,
             }}
           >
-            Dẫn đầu: {todayRanks[0].name}
+            {t("ranking_leader_label")}: {todayRanks[0].name}
           </span>
         )}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
         <RankColumnPanel
-          title="Hôm nay"
+          title={t("legend_today")}
           items={todayRanks}
           activeWorkerId={activeWorkerId}
           accentLabel
         />
         <RankColumnPanel
-          title="Tổng"
+          title={t("tong_label")}
           items={totalRanks}
           activeWorkerId={activeWorkerId}
         />

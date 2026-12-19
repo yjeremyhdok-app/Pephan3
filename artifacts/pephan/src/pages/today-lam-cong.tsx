@@ -20,6 +20,7 @@ import { useT } from "@/hooks/use-language";
 import { useUITheme } from "@/hooks/use-ui-theme";
 import { useTheme } from "@/hooks/use-theme";
 import { CN } from "@/theme/cornerNook";
+import { WorkerAvatarIcon } from "@/components/SwitchFAB";
 
 type WorkerSlot = { name: string; hours: number; overtimeHours: number };
 const DEFAULT_SLOT: WorkerSlot = { name: "", hours: 8, overtimeHours: 0 };
@@ -102,112 +103,184 @@ function WorkerSlotDialog({ slotIdx, slot, onSave, onClose, t }: {
 
   const handleSaveAndClose = () => { onSave({ name, hours, overtimeHours }); onClose(); };
 
-  const { preset } = useUITheme();
-
   return (
     <>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={handleSaveAndClose} className="fixed inset-0 bg-black/50 z-50" />
+      <motion.div
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        onClick={handleSaveAndClose}
+        className="fixed inset-0 z-50"
+        style={{ backgroundColor: "rgba(21,23,28,0.42)", backdropFilter: "blur(4px)" }}
+      />
       <motion.div
         initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 28, stiffness: 280 }}
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white dark:bg-gray-900 rounded-t-3xl z-50 p-5 pb-8 shadow-2xl"
+        transition={{ type: "spring", damping: 30, stiffness: 320 }}
+        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
+        style={{ backgroundColor: CN.surface, fontFamily: CN.fontBody }}
       >
-        <div className="w-10 h-1 bg-gray-200 dark:bg-gray-700 rounded-full mx-auto mb-4" />
+        <div className="w-10 h-1.5 rounded-full mx-auto mb-4" style={{ backgroundColor: CN.well }} />
         <div className="flex justify-between items-center mb-4">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl flex items-center justify-center" style={{ background: `${preset.accentColor}20` }}>
-              <IcoNguoi className="w-5 h-5" style={{ color: preset.accentColor }} />
-            </div>
-            <span className="font-bold text-gray-800 dark:text-gray-100 text-base">{slotIdx + 1}</span>
+            <WorkerAvatarIcon size={36} />
+            <span className="font-extrabold text-[18px] tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+              {slotIdx + 1}
+            </span>
           </div>
-          <button onClick={handleSaveAndClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
-            <X className="w-5 h-5 text-gray-400 dark:text-gray-500" />
+          <button
+            type="button"
+            onClick={handleSaveAndClose}
+            aria-label={t("cancel_btn")}
+            className="w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+            style={{ backgroundColor: CN.well, color: CN.secondary }}
+          >
+            <X className="w-4 h-4" strokeWidth={2.4} />
           </button>
         </div>
+
         <input
           type="text"
           value={name}
           onChange={e => setName(e.target.value)}
           placeholder={t("worker_name_ph")}
-          className="w-full h-11 px-4 mb-4 rounded-2xl border border-gray-200 dark:border-gray-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-gray-50 dark:bg-gray-800 text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+          className="w-full h-11 px-4 mb-5 rounded-[20px] text-[14px] font-semibold outline-none placeholder:font-medium"
+          style={{ backgroundColor: CN.canvas, color: CN.ink, fontFamily: CN.fontRounded }}
         />
 
         {/* Chọn giờ */}
-        <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2">{t("select_hours_label")}</p>
+        <p className="text-[11px] font-extrabold uppercase tracking-wider mb-2.5 px-0.5" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+          {t("select_hours_label")}
+        </p>
         <div className="flex flex-wrap gap-2 mb-1">
-          {allHourOptions.map(h => (
-            <button key={h} onClick={() => setHours(h)}
-              className="px-3 py-2 rounded-xl text-sm font-bold transition-all"
-              style={hours === h
-                ? { background: preset.accentColor, color: "white" }
-                : undefined}
-            >
-              {hours !== h && <span className="text-gray-600 dark:text-gray-300">{h}h</span>}
-              {hours === h && `${h}h`}
-            </button>
-          ))}
+          {allHourOptions.map(h => {
+            const active = hours === h;
+            return (
+              <button
+                key={h}
+                type="button"
+                onClick={() => setHours(h)}
+                className="px-3.5 py-2 rounded-full text-[13px] font-extrabold tabular-nums transition-transform active:scale-95"
+                style={{
+                  backgroundColor: active ? CN.ink : CN.canvas,
+                  color: active ? CN.inkInverse : CN.text,
+                  fontFamily: CN.fontRounded,
+                }}
+              >
+                {h}h
+              </button>
+            );
+          })}
           <button
+            type="button"
             onClick={() => setShowHourInput(p => !p)}
-            className={cn("px-3 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1",
-              showHourInput ? "bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300" : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
-            )}
+            className="w-9 h-9 rounded-full text-sm font-bold transition-transform active:scale-95 flex items-center justify-center"
+            style={{
+              backgroundColor: showHourInput ? CN.ink : CN.well,
+              color: showHourInput ? CN.inkInverse : CN.secondary,
+            }}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" strokeWidth={2.4} />
           </button>
         </div>
         <AnimatePresence>
           {showHourInput && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-2">
-              <div className="flex gap-2 pt-2">
-                <input ref={hourInputRef} type="number" value={hourInputVal} onChange={e => setHourInputVal(e.target.value)}
-                  placeholder="Nhập giờ..." step="0.5" min="0.5"
+              <div className="flex gap-2 pt-2.5">
+                <input
+                  ref={hourInputRef}
+                  type="number"
+                  value={hourInputVal}
+                  onChange={e => setHourInputVal(e.target.value)}
+                  placeholder="Nhập giờ..."
+                  step="0.5"
+                  min="0.5"
                   onKeyDown={e => { if (e.key === "Enter") confirmHour(); }}
-                  className="flex-1 h-9 px-3 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-emerald-400 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100"
+                  className="flex-1 h-10 px-4 rounded-full text-[14px] font-bold text-center outline-none tabular-nums"
+                  style={{ backgroundColor: CN.canvas, color: CN.ink, fontFamily: CN.fontRounded }}
                 />
-                <button onClick={confirmHour} className="h-9 px-4 bg-emerald-500 text-white rounded-xl font-bold text-sm hover:bg-emerald-600">OK</button>
+                <button
+                  type="button"
+                  onClick={confirmHour}
+                  className="h-10 px-5 rounded-full font-extrabold text-[13px] active:scale-95 transition-transform"
+                  style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
+                >
+                  OK
+                </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* Tăng ca */}
-        <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-2 mt-4">{t("overtime_btn")}</p>
+        <p className="text-[11px] font-extrabold uppercase tracking-wider mb-2.5 mt-5 px-0.5" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+          {t("overtime_btn")}
+        </p>
         <div className="flex flex-wrap gap-2 mb-1">
-          {allOtOptions.map(h => (
-            <button key={h} onClick={() => setOvertimeHours(h)}
-              className={cn("px-3 py-2 rounded-xl text-sm font-bold transition-all",
-                overtimeHours === h ? "bg-purple-500 text-white shadow-sm" : "bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
-              )}>{h === 0 ? "—" : `${h}h`}</button>
-          ))}
+          {allOtOptions.map(h => {
+            const active = overtimeHours === h;
+            return (
+              <button
+                key={h}
+                type="button"
+                onClick={() => setOvertimeHours(h)}
+                className="px-3.5 py-2 rounded-full text-[13px] font-extrabold tabular-nums transition-transform active:scale-95"
+                style={{
+                  backgroundColor: active ? CN.accent : CN.canvas,
+                  color: active ? "#FFFFFF" : CN.text,
+                  fontFamily: CN.fontRounded,
+                }}
+              >
+                {h === 0 ? "—" : `${h}h`}
+              </button>
+            );
+          })}
           <button
+            type="button"
             onClick={() => setShowOtInput(p => !p)}
-            className={cn("px-3 py-2 rounded-xl text-sm font-bold transition-all flex items-center gap-1",
-              showOtInput ? "bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300" : "bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
-            )}
+            className="w-9 h-9 rounded-full text-sm font-bold transition-transform active:scale-95 flex items-center justify-center"
+            style={{
+              backgroundColor: showOtInput ? CN.accentSoft : CN.well,
+              color: showOtInput ? CN.accent : CN.secondary,
+            }}
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-4 h-4" strokeWidth={2.4} />
           </button>
         </div>
         <AnimatePresence>
           {showOtInput && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden mb-2">
-              <div className="flex gap-2 pt-2">
-                <input ref={otInputRef} type="number" value={otInputVal} onChange={e => setOtInputVal(e.target.value)}
-                  placeholder="Nhập giờ tăng ca..." step="0.5" min="0"
+              <div className="flex gap-2 pt-2.5">
+                <input
+                  ref={otInputRef}
+                  type="number"
+                  value={otInputVal}
+                  onChange={e => setOtInputVal(e.target.value)}
+                  placeholder="Nhập giờ tăng ca..."
+                  step="0.5"
+                  min="0"
                   onKeyDown={e => { if (e.key === "Enter") confirmOt(); }}
-                  className="flex-1 h-9 px-3 rounded-xl border border-gray-200 dark:border-gray-700 text-sm font-bold text-center focus:outline-none focus:ring-2 focus:ring-purple-400 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100"
+                  className="flex-1 h-10 px-4 rounded-full text-[14px] font-bold text-center outline-none tabular-nums"
+                  style={{ backgroundColor: CN.canvas, color: CN.ink, fontFamily: CN.fontRounded }}
                 />
-                <button onClick={confirmOt} className="h-9 px-4 bg-purple-500 text-white rounded-xl font-bold text-sm hover:bg-purple-600">OK</button>
+                <button
+                  type="button"
+                  onClick={confirmOt}
+                  className="h-10 px-5 rounded-full font-extrabold text-[13px] active:scale-95 transition-transform"
+                  style={{ backgroundColor: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }}
+                >
+                  OK
+                </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
 
-        <button onClick={handleSaveAndClose}
-          className="w-full h-12 rounded-full font-extrabold text-sm transition-transform mt-5 active:scale-[0.98]"
-          style={{ background: "var(--cn-ink)", color: "var(--cn-ink-inverse)", fontFamily: "var(--font-display)" }}
-        >{t("save_data")}</button>
+        <button
+          type="button"
+          onClick={handleSaveAndClose}
+          className="w-full h-12 rounded-full font-extrabold text-[14.5px] transition-transform mt-6 active:scale-[0.98]"
+          style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
+        >
+          {t("save_data")}
+        </button>
       </motion.div>
     </>
   );
@@ -232,55 +305,73 @@ function WorkerSlotsPopup({ count, slots, onClose, onEditSlot, t, adminSalary, o
   const total = Array.from({ length: count }, (_, i) => slots[i] || DEFAULT_SLOT)
     .reduce((s, slot) => s + calcSlotIncome(slot), 0);
 
-  const { preset } = useUITheme();
-
   return (
     <>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose} className="fixed inset-0 bg-black/50 z-50" />
+      <motion.div
+        initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+        onClick={onClose}
+        className="fixed inset-0 z-50"
+        style={{ backgroundColor: "rgba(21,23,28,0.42)", backdropFilter: "blur(4px)" }}
+      />
       <motion.div
         initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 28, stiffness: 280 }}
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white dark:bg-gray-900 rounded-t-3xl z-50 p-5 pb-8 shadow-2xl"
-        style={{ maxHeight: "80vh", display: "flex", flexDirection: "column" }}
+        transition={{ type: "spring", damping: 30, stiffness: 320 }}
+        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
+        style={{ backgroundColor: CN.surface, maxHeight: "80vh", display: "flex", flexDirection: "column", fontFamily: CN.fontBody }}
       >
-        <div className="w-10 h-1 bg-gray-200 dark:bg-gray-700 rounded-full mx-auto mb-4 shrink-0" />
+        <div className="w-10 h-1.5 rounded-full mx-auto mb-4 shrink-0" style={{ backgroundColor: CN.well }} />
         <div className="flex justify-between items-center mb-4 shrink-0">
-          <h3 className="font-bold text-gray-800 dark:text-gray-100 text-base flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl flex items-center justify-center shrink-0" style={{ background: `${preset.accentColor}20` }}>
-              <IcoNguoi className="w-5 h-5" style={{ color: preset.accentColor }} />
-            </div>
+          <h3 className="font-extrabold text-[17px] flex items-center gap-2.5" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+            <WorkerAvatarIcon size={34} />
             {t("worker_slots_popup_title")}
           </h3>
-          <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
-            <X className="w-5 h-5 text-gray-400 dark:text-gray-500" />
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("cancel_btn")}
+            className="w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+            style={{ backgroundColor: CN.well, color: CN.secondary }}
+          >
+            <X className="w-4 h-4" strokeWidth={2.4} />
           </button>
         </div>
-        <div className="space-y-2 overflow-y-auto flex-1 pr-1">
+        <div className="space-y-2 overflow-y-auto flex-1 pr-0.5">
           {Array.from({ length: count }, (_, i) => {
             const slot = slots[i] || DEFAULT_SLOT;
             const income = calcSlotIncome(slot);
             const h = slot.hours || 8;
             const ot = slot.overtimeHours || 0;
             return (
-              <div key={i} className="flex items-center gap-3 bg-gray-50 dark:bg-gray-800 rounded-2xl px-4 py-3 border border-gray-100 dark:border-gray-700">
-                <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0" style={{ background: `${preset.accentColor}20` }}>
-                  <span className="text-xs font-bold" style={{ color: preset.accentColor }}>{i + 1}</span>
+              <div
+                key={i}
+                className="flex items-center gap-3 rounded-[22px] px-3.5 py-3"
+                style={{ backgroundColor: CN.canvas }}
+              >
+                <div
+                  className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 tabular-nums"
+                  style={{ backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }}
+                >
+                  <span className="text-[12px] font-extrabold">{i + 1}</span>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <p className="font-semibold text-gray-800 dark:text-gray-100 text-sm truncate">{slot.name || `${t("worker_name_ph")} ${i + 1}`}</p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500">
+                  <p className="font-extrabold text-[14px] truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                    {slot.name || `${t("worker_name_ph")} ${i + 1}`}
+                  </p>
+                  <p className="text-[12px] font-medium tabular-nums" style={{ color: CN.secondary }}>
                     {h}h{ot > 0 ? ` · ${t("overtime_btn")} ${ot}h` : ""}
                   </p>
                 </div>
                 <div className="shrink-0 flex items-center gap-2">
-                  <p className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{(income / 1000).toLocaleString("vi-VN")}k</p>
+                  <p className="text-[14px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                    {(income / 1000).toLocaleString("vi-VN")}k
+                  </p>
                   <button
                     type="button"
                     onClick={() => onEditSlot(i)}
-                    className="p-1.5 rounded-xl bg-white dark:bg-gray-700 border border-gray-200 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-600 active:scale-95 transition-all"
+                    className="w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+                    style={{ backgroundColor: CN.surface, color: CN.ink }}
                   >
-                    <Edit2 className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
+                    <Edit2 className="w-3.5 h-3.5" strokeWidth={2.2} />
                   </button>
                 </div>
               </div>
@@ -288,9 +379,16 @@ function WorkerSlotsPopup({ count, slots, onClose, onEditSlot, t, adminSalary, o
           })}
         </div>
         {count > 1 && (
-          <div className="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800 flex justify-between items-center shrink-0">
-            <span className="text-sm font-bold text-gray-600 dark:text-gray-300">{t("slots_total")}</span>
-            <span className="text-base font-bold text-emerald-700 dark:text-emerald-400">{(total / 1000).toLocaleString("vi-VN")}k</span>
+          <div
+            className="mt-4 px-4 py-3.5 rounded-[22px] flex justify-between items-center shrink-0"
+            style={{ backgroundColor: CN.cardInkBg, color: CN.cardInkFg }}
+          >
+            <span className="text-[13px] font-bold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
+              {t("slots_total")}
+            </span>
+            <span className="text-[17px] font-extrabold tabular-nums" style={{ fontFamily: CN.fontRounded }}>
+              {(total / 1000).toLocaleString("vi-VN")}k
+            </span>
           </div>
         )}
       </motion.div>
@@ -375,15 +473,16 @@ function WorkerCountIcons({ count, onChange, slots, onLongPress, onOpenSlots, t 
         : null;
 
   return (
-    <div className="pt-1 pb-1 space-y-1">
-      <div className="flex flex-wrap items-center justify-center gap-1">
+    <div className="pt-1 pb-1 space-y-2.5">
+      <div className="flex flex-wrap items-center justify-center gap-2">
         {Array.from({ length: displayCount }, (_, i) => {
           const isActive = i < count;
           const slot = slots[i];
           const showDelete = deleteRevealIdx === i;
           return (
-            <div key={i} className="relative">
+            <div key={i} className="relative flex flex-col items-center gap-1">
               <button
+                type="button"
                 onMouseDown={() => startPress(i)}
                 onMouseUp={() => endPress(i)}
                 onMouseLeave={() => cancelPress(i)}
@@ -400,35 +499,61 @@ function WorkerCountIcons({ count, onChange, slots, onLongPress, onOpenSlots, t 
                   if (touchHandled.current[i]) { touchHandled.current[i] = false; return; }
                   handleTap(i);
                 }}
-                className={cn(
-                  "flex flex-col items-center gap-0.5 px-2 py-2 rounded-xl transition-all select-none touch-manipulation",
-                  showDelete ? "bg-red-100 scale-105" : isActive ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-400"
-                )}
+                className="flex items-center justify-center rounded-full transition-transform select-none touch-manipulation active:scale-90"
+                style={{
+                  width: 34,
+                  height: 34,
+                  backgroundColor: showDelete
+                    ? CN.accentSoft
+                    : isActive
+                    ? CN.ink
+                    : CN.well,
+                  color: showDelete
+                    ? CN.accent
+                    : isActive
+                    ? CN.inkInverse
+                    : CN.tertiary,
+                  transform: showDelete ? "scale(1.06)" : undefined,
+                }}
               >
-                <IcoNguoi className="w-5 h-5" />
-                {isActive && slot?.name && !showDelete ? (
-                  <button
-                    type="button"
-                    onClick={(e) => { e.stopPropagation(); onOpenSlots?.(); }}
-                    onTouchEnd={(e) => { e.stopPropagation(); e.preventDefault(); onOpenSlots?.(); }}
-                    className="text-[8px] leading-none text-emerald-700 font-semibold max-w-[36px] truncate"
-                  >
-                    {slot.name}
-                  </button>
-                ) : null}
-                {showDelete && <X className="w-3 h-3 text-red-500" />}
+                {showDelete ? (
+                  <X className="w-4 h-4" strokeWidth={2.5} />
+                ) : (
+                  <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="8" r="4.5" fill="currentColor" />
+                    <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
+                  </svg>
+                )}
               </button>
+              {isActive && slot?.name && !showDelete ? (
+                <button
+                  type="button"
+                  onClick={(e) => { e.stopPropagation(); onOpenSlots?.(); }}
+                  onTouchEnd={(e) => { e.stopPropagation(); e.preventDefault(); onOpenSlots?.(); }}
+                  className="text-[9.5px] leading-none font-bold max-w-[40px] truncate"
+                  style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                >
+                  {slot.name}
+                </button>
+              ) : null}
             </div>
           );
         })}
         {/* + always visible — adds a new gray icon slot */}
         {displayCount < MAX && (
           <button
+            type="button"
             onClick={() => setDisplayCount(d => d + 1)}
             onTouchEnd={(e) => { e.preventDefault(); setDisplayCount(d => d + 1); }}
-            className="flex flex-col items-center justify-center px-2 py-2 rounded-xl bg-gray-100 text-gray-500 hover:bg-emerald-50 hover:text-emerald-600 transition-all select-none touch-manipulation"
+            className="flex items-center justify-center rounded-full transition-transform select-none touch-manipulation active:scale-90"
+            style={{
+              width: 34,
+              height: 34,
+              backgroundColor: CN.canvas,
+              color: CN.secondary,
+            }}
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-4 h-4" strokeWidth={2.4} />
           </button>
         )}
       </div>
@@ -437,7 +562,12 @@ function WorkerCountIcons({ count, onChange, slots, onLongPress, onOpenSlots, t 
           <button
             type="button"
             onClick={() => onOpenSlots?.()}
-            className="text-xs font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-full whitespace-nowrap active:scale-95 transition-all"
+            className="text-[12px] font-extrabold px-3.5 py-1 rounded-full whitespace-nowrap active:scale-95 transition-transform"
+            style={{
+              backgroundColor: CN.accentSoft,
+              color: CN.accent,
+              fontFamily: CN.fontRounded,
+            }}
           >
             {label}
           </button>
@@ -1031,20 +1161,30 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
                   >
                     <button
                       onClick={() => { setShowOtMenu(false); setShowEndPeriodConfirm(true); }}
-                      className="w-full text-left px-4 py-3 text-[13px] font-bold transition-colors flex items-center gap-2.5"
+                      className="w-full text-left px-3.5 py-2.5 text-[13px] font-bold transition-colors flex items-center gap-2.5"
                       style={{ color: CN.ink, fontFamily: CN.fontRounded }}
                     >
-                      <IcoLich className="w-4 h-4" />
-                      {t("end_period_menu")}
+                      <span
+                        className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: CN.well, color: CN.ink }}
+                      >
+                        <IcoLich className="w-4 h-4" />
+                      </span>
+                      <span className="leading-snug">{t("end_period_menu")}</span>
                     </button>
                     <div className="h-px mx-3 my-1" style={{ background: CN.hairline }} />
                     <button
                       onClick={() => { setShowOtMenu(false); setShowResetConfirm(true); }}
-                      className="w-full text-left px-4 py-3 text-[13px] font-bold transition-colors flex items-center gap-2.5"
+                      className="w-full text-left px-3.5 py-2.5 text-[13px] font-bold transition-colors flex items-center gap-2.5"
                       style={{ color: CN.accent, fontFamily: CN.fontRounded }}
                     >
-                      <IcoEraser className="w-4 h-4" />
-                      {t("reset_month")}
+                      <span
+                        className="w-7 h-7 rounded-full flex items-center justify-center shrink-0"
+                        style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                      >
+                        <IcoEraser className="w-4 h-4" />
+                      </span>
+                      <span className="leading-snug">{t("reset_month")}</span>
                     </button>
                   </motion.div>
                 </>
@@ -1463,7 +1603,12 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
       <div className="rounded-[26px] overflow-hidden" style={{ background: CN.surface }}>
         <div className="flex items-center justify-between px-4 py-3.5 gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <IcoNhom className="w-5 h-5 shrink-0" />
+            <span
+              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+              style={{ backgroundColor: CN.ink, color: CN.inkInverse }}
+            >
+              <IcoNhom className="w-[18px] h-[18px]" />
+            </span>
             <span className="text-[14px] font-bold leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
               {t("group_work_toggle")}
             </span>

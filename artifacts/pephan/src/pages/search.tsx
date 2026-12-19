@@ -11,7 +11,7 @@ import { useLocation } from "wouter";
 import { useT } from "@/hooks/use-language";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
+import { WorkerAvatarIcon } from "@/components/SwitchFAB";
 
 const CUSTOM_JOBS_KEY = "pephan_custom_hai_khoans";
 function getCustomJobLabel(key: string): string {
@@ -339,7 +339,7 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
                     className="w-full text-left rounded-[26px] p-4 flex items-center gap-3 active:scale-[0.97] transition-transform cursor-pointer"
                     style={{ backgroundColor: CN.surface }}
                   >
-                    <PastelAvatar name={displayWorker} seed={item.workerId || displayWorker} size={42} />
+                    <WorkerAvatarIcon size={42} />
                     <div className="flex-1 min-w-0">
                       <p className="font-extrabold text-[15px] capitalize leading-tight tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                         {dayName}, {dateStr}
@@ -363,34 +363,34 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
   }
 
   return (
-    <div className="p-4 space-y-4 pb-32 md:max-w-2xl md:mx-auto" style={{ fontFamily: CN.fontBody }}>
+    <div className="px-4 pt-2 space-y-4 pb-32 md:max-w-2xl md:mx-auto" style={{ fontFamily: CN.fontBody }}>
       {/* Search bar */}
       <div className="relative">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5" style={{ color: CN.tertiary }} />
+        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-[18px] h-[18px]" style={{ color: CN.secondary }} strokeWidth={2.4} />
         <input
           ref={inputRef}
           type="text"
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder={isLamCong ? t("search_ph_lc") : t("search_ph_hai")}
-          className="w-full pl-12 pr-11 py-3.5 rounded-full text-[15px] font-medium outline-none"
-          style={{ backgroundColor: CN.well, color: CN.ink }}
+          className="w-full pl-11 pr-12 py-3.5 rounded-full text-[15px] font-semibold outline-none placeholder:font-medium"
+          style={{ backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
         />
         {query && (
           <button
             type="button"
             onClick={() => setQuery("")}
-            className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full cursor-pointer"
-            style={{ backgroundColor: CN.surface, color: CN.secondary }}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-full cursor-pointer active:scale-95 transition-transform"
+            style={{ backgroundColor: CN.well, color: CN.secondary }}
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={2.4} />
           </button>
         )}
       </div>
 
       {/* Hints */}
       {!q && (
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <p className="font-extrabold uppercase tracking-wider text-[11px] px-2" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
             {t("search_hint_title")}
           </p>
@@ -399,17 +399,17 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
               <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: CN.well, color: CN.ink }}>
                 <IcoLich className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="font-extrabold text-[15px]" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("search_hint_date")}</p>
                 <p className="text-[12.5px] font-medium mt-0.5" style={{ color: CN.secondary }}>{t("search_hint_date_ex")}</p>
               </div>
             </div>
-            <div className="h-px" style={{ backgroundColor: CN.canvas }} />
+            <div className="h-px" style={{ backgroundColor: CN.hairline }} />
             <div className="flex items-center gap-3.5">
               <div className="w-11 h-11 rounded-full flex items-center justify-center shrink-0" style={{ backgroundColor: CN.well, color: CN.ink }}>
                 <IcoNguoi className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <p className="font-extrabold text-[15px]" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("search_hint_worker")}</p>
                 <p className="text-[12.5px] font-medium mt-0.5" style={{ color: CN.secondary }}>{t("search_hint_worker_ex")}</p>
               </div>
@@ -454,7 +454,7 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
                       className="w-full px-3 py-3 rounded-[20px] flex items-center gap-3 text-left cursor-pointer"
                       style={{ backgroundColor: CN.canvas }}
                     >
-                      <PastelAvatar name={displayWorker} seed={item.workerId || displayWorker} size={36} />
+                      <WorkerAvatarIcon size={36} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-[14px] font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>

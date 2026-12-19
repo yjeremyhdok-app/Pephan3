@@ -9,6 +9,8 @@ import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
 import { CN } from "@/theme/cornerNook";
+import { CornerNookDatePicker, formatDisplayDate } from "@/components/ui/CornerNookDatePicker";
+import { Calendar, ChevronRight } from "lucide-react";
 
 const DEFAULT_COLS = 2;
 
@@ -406,6 +408,7 @@ export default function ScanPage() {
     numCols: DEFAULT_COLS,
   });
   const [saving, setSaving] = useState(false);
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const [showNewWorkerDialog, setShowNewWorkerDialog] = useState(false);
   const [showMethodDialog, setShowMethodDialog] = useState(false);
   const [pendingCaptureMode, setPendingCaptureMode] = useState<"camera" | "gallery" | null>(null);
@@ -974,15 +977,25 @@ export default function ScanPage() {
             )}
 
             {/* Date */}
-            <div style={{ background: card, borderRadius: 22, padding: "12px 16px", marginBottom: 12, display: "flex", alignItems: "center", gap: 12 }}>
+            <button
+              type="button"
+              onClick={() => setShowDatePicker(true)}
+              style={{ width: "100%", background: card, border: "none", borderRadius: 22, padding: "12px 16px", marginBottom: 12, display: "flex", alignItems: "center", gap: 10, cursor: "pointer", textAlign: "left" }}
+            >
+              <Calendar size={16} color={CN.accent} strokeWidth={2.3} />
               <span style={{ fontSize: 12, fontWeight: 800, color: muted, minWidth: 36, fontFamily: CN.fontRounded }}>Ngày</span>
-              <input
-                type="date"
-                value={scan.date}
-                onChange={e => setScan(s => ({ ...s, date: e.target.value }))}
-                style={{ flex: 1, background: "transparent", border: "none", outline: "none", fontSize: 15, fontWeight: 800, fontFamily: CN.fontRounded, fontVariantNumeric: "tabular-nums", color: fg, cursor: "pointer" }}
-              />
-            </div>
+              <span style={{ flex: 1, fontSize: 15, fontWeight: 800, fontFamily: CN.fontRounded, fontVariantNumeric: "tabular-nums", color: fg }}>
+                {formatDisplayDate(scan.date)}
+              </span>
+              <ChevronRight size={16} color={subtle} strokeWidth={2.3} />
+            </button>
+            <CornerNookDatePicker
+              open={showDatePicker}
+              value={scan.date}
+              onChange={(ymd) => setScan(s => ({ ...s, date: ymd }))}
+              onClose={() => setShowDatePicker(false)}
+              title="Chọn ngày"
+            />
 
             {/* Column count controls */}
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, paddingLeft: 4 }}>

@@ -4,7 +4,7 @@ import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
 import { useAppState } from "@/hooks/use-app-state";
 import TodayLamCongPage from "./today-lam-cong";
-import { SwitchFAB, GardenSwitchFAB, CombineModeFAB } from "@/components/SwitchFAB";
+import { SwitchFAB, GardenSwitchFAB, CombineModeFAB, WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
 import { TeamRankingCard } from "@/components/TeamRankingCard";
 import { useGetRecords, useCreateRecord, useUpdateRecord, useDeleteRecord, getGetRecordsQueryKey, useGetWorkers, useGetGardenOwners } from "@/lib/local-api-hooks";
 import { format, parseISO } from "date-fns";
@@ -24,8 +24,8 @@ import { useHarvestNotifications } from "@/hooks/use-harvest-notifications";
 import { workerKeys } from "@/lib/storage-keys";
 import { KhoanPeriodControls } from "@/components/KhoanPeriodControls";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
 import { normalizeColBags, computeTotalBags, normalizeColCellBags, computeColBagsFromCells, normalizeBagValue, formatBagCount } from "@/lib/local-db";
+import { CornerNookDatePicker } from "@/components/ui/CornerNookDatePicker";
 
 const SHOW_TODAY_BAG_BADGE = false;
 
@@ -376,57 +376,84 @@ function SecondaryJobDialog({
         onClick={onClose} className="fixed inset-0 bg-black/35 backdrop-blur-[2px]" style={{ zIndex: 9998 }} />
       <motion.div
         initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-        transition={{ type: "spring", damping: 28, stiffness: 260 }}
+        transition={{ type: "spring", damping: 28, stiffness: 280 }}
         className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] flex flex-col"
-        style={{ maxHeight: "88vh", zIndex: 9999, background: CN.surface, boxShadow: CN.dockShadow }}
+        style={{ maxHeight: "90vh", zIndex: 9999, background: CN.surface, boxShadow: CN.dockShadow, fontFamily: CN.fontBody }}
       >
-        <div className="w-10 h-1 rounded-full mx-auto mt-3 shrink-0" style={{ background: CN.well }} />
-        <div className="flex items-center justify-between px-5 pt-3 pb-3">
-          <h3 className="font-extrabold text-[19px] tracking-[-0.015em] flex items-center gap-2" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
-            <IcoBox className="w-5 h-5" />
-            {t("secondary_job_title")}
+        <div className="w-10 h-1.5 rounded-full mx-auto mt-3 shrink-0" style={{ background: CN.well }} />
+
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3 px-5 pt-3 pb-3 shrink-0">
+          <h3
+            className="font-extrabold text-[19px] tracking-[-0.015em] flex items-center gap-2.5 min-w-0"
+            style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+          >
+            <span
+              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+              style={{ background: CN.well, color: CN.ink }}
+            >
+              <IcoBox className="w-4 h-4" />
+            </span>
+            <span className="truncate">{t("secondary_job_title")}</span>
           </h3>
-          <button onClick={onClose} className="w-9 h-9 rounded-full flex items-center justify-center active:scale-95 transition-transform" style={{ background: CN.well, color: CN.ink }}>
-            <X className="w-4 h-4" strokeWidth={2.2} />
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 active:scale-95 transition-transform cursor-pointer"
+            style={{ background: CN.well, color: CN.ink }}
+          >
+            <X className="w-4 h-4" strokeWidth={2.4} />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-5 py-2 space-y-4">
+        {/* Scrollable content */}
+        <div className="flex-1 overflow-y-auto px-5 pb-3 space-y-3">
           {/* Custom name input + suggestions */}
-          <div>
-            <p className="text-[12px] font-semibold mb-2" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>{t("secondary_job_name_label")}</p>
+          <div className="rounded-[24px] p-3.5" style={{ background: CN.canvas }}>
+            <p className="text-[12px] font-semibold mb-2 px-0.5" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>
+              {t("secondary_job_name_label")}
+            </p>
             <input
               type="text"
               value={jobName}
               onChange={e => setJobName(e.target.value)}
               placeholder={t("secondary_job_name_ph")}
-              className="w-full px-4 py-3 rounded-[18px] text-[14px] font-medium focus:outline-none transition-all"
-              style={{ background: CN.well, color: CN.ink, fontFamily: CN.fontBody }}
+              className="w-full px-4 py-2.5 rounded-full text-[14px] font-semibold focus:outline-none transition-all"
+              style={{ background: CN.surface, color: CN.ink, fontFamily: CN.fontBody }}
             />
             {suggestions.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 mt-2">
+              <div className="flex flex-wrap gap-1.5 mt-2.5">
                 {suggestions.map(s => (
-                  <button key={s} type="button" onClick={() => setJobName(s)}
-                    className="px-3 py-1 rounded-full text-[12px] font-bold transition-colors"
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setJobName(s)}
+                    className="px-3 py-1 rounded-full text-[12px] font-bold transition-colors active:scale-95 cursor-pointer"
                     style={{
-                      background: jobName === s ? CN.ink : CN.well,
-                      color: jobName === s ? CN.surface : CN.secondary,
+                      background: jobName === s ? CN.ink : CN.surface,
+                      color: jobName === s ? CN.inkInverse : CN.secondary,
                       fontFamily: CN.fontRounded,
                     }}
-                  >{s}</button>
+                  >
+                    {s}
+                  </button>
                 ))}
               </div>
             )}
           </div>
 
-          {/* Price selector */}
-          <div className="flex items-center gap-2.5">
-            <span className="text-[12px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>{t("price_placeholder")}:</span>
-            <button onClick={() => setShowPriceDialog(true)}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12px] font-bold tabular-nums active:scale-95 transition-transform"
+          {/* Price selector row */}
+          <div className="flex items-center justify-between gap-2.5 rounded-[20px] px-3.5 py-2.5" style={{ background: CN.canvas }}>
+            <span className="text-[12.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>
+              {t("price_placeholder")}
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowPriceDialog(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[12.5px] font-bold tabular-nums active:scale-95 transition-transform cursor-pointer shrink-0"
               style={{
                 background: price === null ? CN.accentSoft : CN.ink,
-                color: price === null ? CN.accent : CN.surface,
+                color: price === null ? CN.accent : CN.inkInverse,
                 fontFamily: CN.fontRounded,
               }}
             >
@@ -435,57 +462,80 @@ function SecondaryJobDialog({
             </button>
           </div>
 
-          {/* Column grid */}
-          <div className="overflow-x-auto hide-scrollbar pb-2">
-            <div className="flex gap-2.5 min-w-max">
+          {/* Column grid — matched to main Sô̆ mrô Kg pĕ table */}
+          <div className="overflow-x-auto hide-scrollbar">
+            <div className="flex gap-2 min-w-max items-stretch">
               {columns.map((col, cIdx) => (
-                <div key={cIdx} className="w-24 shrink-0 rounded-[22px] p-2.5" style={{ background: CN.canvas }}>
-                  <div className="text-center font-bold text-[12px] mb-2 py-1.5 rounded-[12px]" style={{ background: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}>
+                <div key={cIdx} className="w-[92px] shrink-0 rounded-[20px] p-2 flex flex-col" style={{ background: CN.canvas }}>
+                  <div
+                    className="text-center font-extrabold text-[11px] leading-tight mb-1.5 px-1.5 py-1.5 rounded-[12px] whitespace-nowrap"
+                    style={{ background: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
                     {t("col_label")} {cIdx + 1}
                   </div>
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     {col.map((val, rIdx) => (
-                      <input key={`s-${cIdx}-${rIdx}`} type="number" inputMode="numeric"
-                        value={val || ''} onChange={(e) => updateCell(cIdx, rIdx, +e.target.value)}
-                        className="w-full h-11 text-center text-[17px] font-bold tabular-nums rounded-[14px] outline-none"
+                      <input
+                        key={`s-${cIdx}-${rIdx}`}
+                        type="number"
+                        inputMode="numeric"
+                        value={val || ''}
+                        onChange={(e) => updateCell(cIdx, rIdx, +e.target.value)}
+                        className="w-full h-9 text-center text-[15px] font-bold tabular-nums rounded-[11px] outline-none transition-all"
                         style={{ background: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
+                        onFocus={e => { e.target.style.boxShadow = `0 0 0 2px ${CN.ink}`; }}
+                        onBlur={e => { e.target.style.boxShadow = "none"; }}
                         placeholder="—"
                       />
                     ))}
                   </div>
-                  <div className="mt-2 pt-2 text-center text-[13px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
-                    {col.reduce((s, v) => s + (v || 0), 0)} kg
+                  <div className="mt-1.5 pt-1.5 text-center text-[12px] font-extrabold tabular-nums" style={{ borderTop: `1px solid ${CN.hairline}`, color: CN.ink, fontFamily: CN.fontRounded }}>
+                    {col.reduce((s, v) => s + (v || 0), 0)}{" "}
+                    <span className="text-[10px] font-semibold" style={{ color: CN.secondary }}>kg</span>
                   </div>
                 </div>
               ))}
-              <button onClick={addColumn}
-                className="w-24 shrink-0 flex flex-col items-center justify-center gap-2 rounded-[22px] active:scale-95 transition-transform"
-                style={{ border: `2px dashed ${CN.hairline}`, color: CN.secondary }}
+              <button
+                type="button"
+                onClick={addColumn}
+                className="w-[84px] shrink-0 flex flex-col items-center justify-center gap-1.5 rounded-[20px] px-2 active:scale-95 transition-transform cursor-pointer"
+                style={{ border: `2px dashed ${CN.hairline}`, color: CN.secondary, minHeight: "140px" }}
               >
-                <div className="w-9 h-9 rounded-full flex items-center justify-center" style={{ background: CN.well, color: CN.ink }}>
-                  <Plus className="w-5 h-5" />
+                <div className="w-8 h-8 rounded-full flex items-center justify-center" style={{ background: CN.well, color: CN.ink }}>
+                  <Plus className="w-4 h-4" strokeWidth={2.5} />
                 </div>
-                <span className="text-[12px] font-bold" style={{ fontFamily: CN.fontRounded }}>{t("add_col")}</span>
+                <span className="text-[11px] font-bold leading-tight text-center" style={{ fontFamily: CN.fontRounded }}>
+                  {t("add_col")}
+                </span>
               </button>
             </div>
           </div>
 
           {/* Total + income Ink card */}
-          <div className="p-5 rounded-[26px] text-center" style={{ background: CN.cardInkBg, color: CN.cardInkFg }}>
-            <p className="text-[12px] font-semibold mb-1" style={{ color: CN.cardInkMuted, fontFamily: CN.fontBody }}>{t("secondary_job_total")}</p>
-            <p className="text-[30px] font-extrabold tabular-nums leading-none" style={{ fontFamily: CN.fontRounded }}>{totalKg} kg</p>
-            {price !== null && totalKg > 0 && (
-              <p className="text-[14px] font-bold tabular-nums mt-1.5" style={{ color: CN.accent, fontFamily: CN.fontRounded }}>
-                = {income.toLocaleString("vi-VN")} đ
+          <div className="px-4 py-3.5 rounded-[24px] flex items-center justify-between gap-3" style={{ background: CN.cardInkBg, color: CN.cardInkFg }}>
+            <div className="min-w-0">
+              <p className="text-[12px] font-semibold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontBody }}>
+                {t("secondary_job_total")}
               </p>
-            )}
+              {price !== null && totalKg > 0 && (
+                <p className="text-[13px] font-bold tabular-nums mt-0.5" style={{ color: CN.accent, fontFamily: CN.fontRounded }}>
+                  = {income.toLocaleString("vi-VN")} đ
+                </p>
+              )}
+            </div>
+            <p className="text-[26px] font-extrabold tabular-nums leading-none shrink-0" style={{ fontFamily: CN.fontRounded }}>
+              {totalKg} <span className="text-[14px] font-bold" style={{ color: CN.cardInkMuted }}>kg</span>
+            </p>
           </div>
         </div>
 
-        {/* Action buttons */}
-        <div className="px-5 pt-3 pb-8 flex gap-2">
-          <button onClick={handleSave} disabled={!selJobType}
-            className="flex-1 py-3.5 rounded-full disabled:opacity-40 font-bold text-[15px] active:scale-[0.98] transition-all"
+        {/* Action footer */}
+        <div className="px-5 pt-2.5 pb-8 shrink-0 flex gap-2" style={{ background: CN.surface }}>
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={!selJobType}
+            className="flex-1 h-12 rounded-full disabled:opacity-40 font-extrabold text-[15px] active:scale-[0.97] transition-transform cursor-pointer"
             style={{ background: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }}
           >
             {t("secondary_job_save")}
@@ -530,6 +580,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   const queryClient = useQueryClient();
   const t = useT();
   const { preset } = useUITheme();
+  const [showDatePicker, setShowDatePicker] = useState(false);
   const isCustomJob = jobType !== null && jobType !== "hai_ca_phe" && jobType !== "hai_tieu" && jobType !== "lam_cong";
 
   // Custom job calc type — derived directly from jobType each render so switching
@@ -1259,15 +1310,18 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
           </button>
         )}
         {isCustomJob && (calcType === "ho" || calcType === "bao" || calcType === "san_luong_kg" || calcType === "sao_hecta") && (
-          <div className="relative ml-auto">
-            <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)}
-              className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10" />
-            <div className="flex items-center gap-1.5 px-4 py-2.5 rounded-full pointer-events-none"
-              style={{ background: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}>
-              <IconHomNay className="w-3.5 h-3.5" style={{ color: CN.ink }} />
-              <span className="text-[12px] font-bold capitalize">{formattedDate()}</span>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              haptics.select();
+              setShowDatePicker(true);
+            }}
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-full ml-auto active:scale-95 transition-transform"
+            style={{ background: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
+          >
+            <IconHomNay className="w-3.5 h-3.5" style={{ color: CN.ink }} />
+            <span className="text-[12px] font-bold capitalize">{formattedDate()}</span>
+          </button>
         )}
       </div>
 
@@ -1333,21 +1387,31 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
 
       {/* Date Selector */}
       {!(isCustomJob && (calcType === "ho" || calcType === "sao_hecta" || calcType === "bao" || calcType === "san_luong_kg")) && (
-        <div
-          className="relative flex items-center px-4 py-3.5 rounded-[24px] cursor-pointer"
+        <button
+          type="button"
+          onClick={() => {
+            haptics.select();
+            setShowDatePicker(true);
+          }}
+          className="w-full flex items-center px-4 py-3.5 rounded-[24px] cursor-pointer text-left active:scale-[0.985] transition-transform"
           style={{ background: CN.surface }}
         >
-          <input type="date" value={selectedDate} onChange={(e) => setSelectedDate(e.target.value)}
-            className="absolute inset-0 opacity-0 w-full h-full cursor-pointer z-10" />
-          <div className="w-9 h-9 rounded-full flex items-center justify-center mr-3 pointer-events-none shrink-0"
+          <div className="w-9 h-9 rounded-full flex items-center justify-center mr-3 shrink-0"
             style={{ background: CN.well, color: CN.ink }}>
             <IconHomNay className="w-4 h-4" />
           </div>
-          <span className="font-bold text-[15px] capitalize flex-1 pointer-events-none"
+          <span className="font-bold text-[15px] capitalize flex-1"
             style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{formattedDate()}</span>
-          <ChevronRight className="w-4 h-4 pointer-events-none" style={{ color: CN.tertiary }} />
-        </div>
+          <ChevronRight className="w-4 h-4" style={{ color: CN.tertiary }} />
+        </button>
       )}
+
+      <CornerNookDatePicker
+        open={showDatePicker}
+        value={selectedDate}
+        onChange={(ymd) => setSelectedDate(ymd)}
+        onClose={() => setShowDatePicker(false)}
+      />
 
       {/* Price Dialog */}
       <AnimatePresence>
@@ -1679,7 +1743,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                           fontFamily: CN.fontRounded,
                         }}
                       >
-                        <PastelAvatar name={g.name} id={g.id} size={22} />
+                        <OwnerAvatarIcon size={22} onWell={gardenOwnerId === g.id} />
                         {g.name}
                       </button>
                     ))}
@@ -1749,7 +1813,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                             fontFamily: CN.fontRounded,
                           }}
                         >
-                          <PastelAvatar name={w.name} id={w.id} size={22} />
+                          <WorkerAvatarIcon size={22} inverted={sel} />
                           <span>{w.name}</span>
                           {sel && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />}
                         </button>

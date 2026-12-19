@@ -1,9 +1,42 @@
 import { useT } from "@/hooks/use-language";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
 import { PephanLogoMark } from "@/components/corner-nook/PephanLogoMark";
 
 const DEVELOPER_NAME = "Jeremy S.M Hendrawan";
+
+function DeveloperAvatarIcon({ size = 46 }: { size?: number }) {
+  const iconSize = Math.round(size * 0.54);
+  const badgeSize = Math.round(size * 0.42);
+  const badgeIconSize = Math.round(badgeSize * 0.58);
+  return (
+    <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+      <span
+        className="w-full h-full rounded-full flex items-center justify-center"
+        style={{ backgroundColor: CN.ink, color: CN.inkInverse }}
+      >
+        <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+          <circle cx="12" cy="8" r="4.5" fill="currentColor" />
+          <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
+        </svg>
+      </span>
+      <span
+        className="absolute -bottom-0.5 -right-0.5 rounded-full flex items-center justify-center"
+        style={{
+          width: badgeSize,
+          height: badgeSize,
+          backgroundColor: CN.accent,
+          color: "#FFFFFF",
+          boxShadow: `0 0 0 2.5px ${CN.surface}`,
+        }}
+      >
+        <svg width={badgeIconSize} height={badgeIconSize} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M8.5 7.5L4 12l4.5 4.5" />
+          <path d="M15.5 7.5L20 12l-4.5 4.5" />
+        </svg>
+      </span>
+    </span>
+  );
+}
 
 export default function AboutPage() {
   const t = useT();
@@ -45,7 +78,7 @@ export default function AboutPage() {
         className="rounded-[26px] p-4 flex items-center gap-3.5"
         style={{ background: CN.surface }}
       >
-        <PastelAvatar name={DEVELOPER_NAME} id={1} size={46} />
+        <DeveloperAvatarIcon size={46} />
         <div className="min-w-0">
           <p
             className="text-[12px] font-medium"

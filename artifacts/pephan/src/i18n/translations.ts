@@ -623,6 +623,9 @@ const vi = {
   ranking_filter_all:       "Tổng tất cả",
   ranking_filter_pick_date: "Chọn ngày",
   ranking_filter_view_date: "Xem ngày",
+  team_ranking_title:       "Xếp hạng đội hái",
+  team_ranking_empty:       "Chưa có số liệu",
+  ranking_leader_label:     "Dẫn đầu",
 
   // ── Reconciliation (Đối chiếu) ──────────────────────────
   reconcile_btn:          "Đối chiếu",
@@ -689,6 +692,18 @@ const vi = {
   dup_warn_body_mid:    "đã được chấm ở",
   dup_warn_body_q:      "Bạn có muốn chấm thêm không?",
   dup_warn_confirm:     "Vẫn chấm",
+
+  // ── People step (JobSelection) ────────────────────────────
+  people_title:             "Thêm người làm & chủ làm",
+  people_sub:               "Thêm trước để bắt đầu ghi chép ngay",
+  people_worker_label:      "Người làm",
+  people_worker_placeholder:"Nhập tên người làm…",
+  people_add_worker_aria:   "Thêm người làm",
+  people_owner_label:       "Chủ làm",
+  people_owner_placeholder: "Nhập tên chủ làm…",
+  people_add_owner_aria:    "Thêm chủ làm",
+  people_continue:          "Tiếp tục",
+  people_skip:              "Bỏ qua, thêm sau",
 
   // ── Nickname step (JobSelection) ──────────────────────────
   nickname_title:       "Tên bạn là gì?",
@@ -1392,6 +1407,9 @@ const ede: typeof vi = {
   ranking_filter_all:       "Jih jang",
   ranking_filter_pick_date: "Ruah hruê",
   ranking_filter_view_date: "Dlăng hruê",
+  team_ranking_title:       "Dăp rêñ phung pĕ",
+  team_ranking_empty:       "Ka mâo kbrang ôh",
+  ranking_leader_label:     "Kơ êlâo",
 
   // ── Reconciliation (Đối chiếu) ──────────────────────────
   reconcile_btn:          "Bi mso",
@@ -1458,6 +1476,18 @@ const ede: typeof vi = {
   dup_warn_body_mid:    "leh čih yap ti",
   dup_warn_body_q:      "Ih ăt čiăng čih yap leh thiăm hlao mơh hĕ?",
   dup_warn_confirm:     "Ăt čih yap",
+
+  // ── People step (JobSelection) ────────────────────────────
+  people_title:             "Thiăm pô mă bruă & pô bruă",
+  people_sub:               "Thiăm êlâo čiăng kơ kčưm čih yap ară anei",
+  people_worker_label:      "Pô mă bruă",
+  people_worker_placeholder:"Čih anăn pô mă bruă…",
+  people_add_worker_aria:   "Thiăm pô mă bruă",
+  people_owner_label:       "Pô bruă",
+  people_owner_placeholder: "Čih anăn pô bruă…",
+  people_add_owner_aria:    "Thiăm pô bruă",
+  people_continue:          "Lŏ anăp",
+  people_skip:              "Bhŭi, thiăm êdei gơ̆",
 
   // ── Nickname step (JobSelection) ──────────────────────────
   nickname_title:       "Si anăn ih?",

@@ -457,7 +457,6 @@ export default function AdvancesPage() {
   const sharedTotal = sharedEntries.reduce((sum, e) => sum + e.item.price, 0);
   const grandTotalAll = allEntries.reduce((sum, e) => sum + e.item.price, 0);
   const totalItemCount = allEntries.length;
-  const noConfig = workersFetched && gardensFetched && (!(workers as any[])?.length || !(gardenOwners as any[])?.length);
 
   const getSharedMeta = (item: AdvanceItem, participantIds: number[]) => {
     const firstShare = computeAdvanceShare(item, participantIds[0] ?? null);
@@ -651,15 +650,6 @@ export default function AdvancesPage() {
           </button>
         )}
       </div>
-
-      {noConfig && (
-        <div
-          className="rounded-[22px] px-4 py-3 text-[13.5px] font-semibold"
-          style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
-        >
-          {t("adv_selection_hint")}
-        </div>
-      )}
 
       {/* Summary Cards: per worker + shared advances */}
       {(workerSummaries.length > 0 || sharedCount > 0) && (

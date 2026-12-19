@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef, Component, type ReactNode, type ErrorInfo } from "react";
+import { useState, useCallback, Component, type ReactNode, type ErrorInfo } from "react";
 import { Switch, Route, Router as WouterRouter, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "sonner";
@@ -13,7 +13,6 @@ import SplashScreen from "@/components/SplashScreen";
 import IntroScreen from "@/components/IntroScreen";
 import { hasSeenIntro } from "@/lib/intro";
 import { KEYS, userKeys } from "@/lib/storage-keys";
-import { JOB_TYPES, CALC_TYPES } from "@/lib/job-types";
 import JobSelection from "@/pages/JobSelection";
 import LanguageSelection from "@/pages/LanguageSelection";
 
@@ -31,7 +30,7 @@ import MenuPage from "@/pages/menu";
 import { AuroraBackground } from "@/components/ui/AuroraBackground";
 import { DynamicIslandProvider, useDynamicIsland } from "@/components/ui/DynamicIsland";
 import { NotificationProvider } from "@/components/ui/NotificationCenter";
-import { TourProvider, useTour } from "@/components/ui/TourProvider";
+import { TourProvider } from "@/components/ui/TourProvider";
 import { lazy, Suspense } from "react";
 const AIAssistantFAB = lazy(() => import("@/components/ui/AIAssistantFAB").then(m => ({ default: m.AIAssistantFAB })));
 const SHOW_AI_ASSISTANT_FAB = false;
@@ -74,40 +73,6 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 }
 
-const TOUR_ALLOWED_CALC_TYPES = [CALC_TYPES.KG, CALC_TYPES.SAO_HECTA];
-
-function shouldShowTour(jobType: string | null): boolean {
-  if (!jobType) return false;
-  // Non-custom jobs (hái khoán, làm công): always show tour
-  if (jobType === JOB_TYPES.LAM_CONG || jobType === JOB_TYPES.HAI_CA_PHE || jobType === JOB_TYPES.HAI_TIEU) return true;
-  // Custom làm khoán jobs: only show if calcType is kg or sao_hecta
-  try {
-    const jobs: { key: string; label: string; calcType?: string }[] =
-      JSON.parse(localStorage.getItem(KEYS.customJobs) || "[]");
-    const job = jobs.find(j => j.key === jobType);
-    if (job) {
-      return TOUR_ALLOWED_CALC_TYPES.includes(job.calcType ?? "");
-    }
-  } catch {}
-  return false;
-}
-
-function TourAutoStart() {
-  const { startTour } = useTour();
-  const { jobType } = useAppState();
-  const startTourRef = useRef(startTour);
-  startTourRef.current = startTour;
-
-  useEffect(() => {
-    const tourDone = localStorage.getItem(KEYS.tourDone) === "true";
-    if (tourDone) return;
-    if (!shouldShowTour(jobType)) return;
-    const timer = setTimeout(() => startTourRef.current(), 1200);
-    return () => clearTimeout(timer);
-  }, [jobType]);
-  return null;
-}
-
 function Router() {
   const { jobType } = useAppState();
   const [location] = useLocation();
@@ -138,7 +103,6 @@ function Router() {
 
   return (
     <>
-      <TourAutoStart />
       <MobileLayout>
         <Switch>
           <Route path="/" component={TodayPage} />
