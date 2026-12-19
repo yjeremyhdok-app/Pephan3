@@ -24,6 +24,47 @@ import { hasPin } from "@/lib/pin";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CN } from "@/theme/cornerNook";
 import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
+
+function WorkerFabIcon({ size = 20 }: { size?: number }) {
+  const iconSize = Math.max(11, Math.round(size * 0.56));
+  return (
+    <span
+      className="rounded-full inline-flex items-center justify-center shrink-0"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: CN.ink,
+        color: CN.inkInverse,
+      }}
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="8" r="4.5" fill="currentColor" />
+        <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
+function OwnerFabIcon({ size = 20, onWell = false }: { size?: number; onWell?: boolean }) {
+  const iconSize = Math.max(11, Math.round(size * 0.56));
+  return (
+    <span
+      className="rounded-full inline-flex items-center justify-center shrink-0"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: onWell ? CN.surface : CN.well,
+        color: CN.ink,
+      }}
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+        <circle cx="11" cy="9.5" r="4" fill="currentColor" />
+        <path d="M4 20.5C4 17 7.13 14 11 14C14.87 14 18 17 18 20.5" fill="currentColor" />
+        <path d="M15 7.5L16 5L17.8 6.8L19.6 4.5L21 7V10H15V7.5Z" fill={CN.accent} />
+      </svg>
+    </span>
+  );
+}
 import { getRecordTotalBags, normalizeColBags, computeTotalBags, normalizeBagValue, normalizeColBagValue, formatBagCount, MAX_COL_BAGS } from "@/lib/local-db";
 
 // ─── Custom job label helper ─────────────────────────────────────────────────
@@ -788,12 +829,12 @@ function HarvestPeriodEntryPreview({
           <p className="text-xs tabular-nums" style={{ color: CN.secondary }}>{format(dateObj, "dd/MM/yyyy")}</p>
           {workerName && (
             <p className="text-xs mt-1 truncate flex items-center gap-1.5" style={{ color: CN.secondary }}>
-              <PastelAvatar name={workerName} size={18} />
+              <WorkerFabIcon size={18} />
               <strong style={{ color: CN.ink }}>{workerName}</strong>
             </p>
           )}
           <p className="text-xs mt-1 truncate flex items-center gap-1.5" style={{ color: CN.secondary }}>
-            <PastelAvatar name={gardenName} size={18} />
+            <OwnerFabIcon size={18} onWell />
             <strong style={{ color: CN.ink }}>{gardenName}</strong>
           </p>
         </div>
@@ -1019,11 +1060,11 @@ function LamCongHistory() {
               >
                 <div className="flex flex-col gap-1.5 min-w-0">
                   <p className="text-xs flex items-center gap-2 truncate" style={{ color: CN.secondary }}>
-                    <PastelAvatar name={workerName} size={20} />
+                    <WorkerFabIcon size={20} />
                     <strong style={{ color: CN.ink }} className="truncate">{workerName}</strong>
                   </p>
                   <p className="text-xs flex items-center gap-2 truncate" style={{ color: CN.secondary }}>
-                    <PastelAvatar name={employerName} size={20} />
+                    <OwnerFabIcon size={20} onWell />
                     <strong style={{ color: CN.ink }} className="truncate">{employerName}</strong>
                   </p>
                 </div>
@@ -1174,9 +1215,10 @@ function CombineHistory() {
   if (entries.length === 0) {
     return (
       <div className="space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold px-1" style={{ color: CN.secondary }}>
-          <PastelAvatar name={workerName} size={22} />
-          <span>{workerName} · {gardenName}</span>
+        <div className="flex items-center gap-2 text-xs font-semibold px-1 flex-wrap" style={{ color: CN.secondary }}>
+          <span className="inline-flex items-center gap-1.5"><WorkerFabIcon size={20} />{workerName}</span>
+          <span>·</span>
+          <span className="inline-flex items-center gap-1.5"><OwnerFabIcon size={20} />{gardenName}</span>
         </div>
         <div className="rounded-[30px] p-8 text-center" style={{ backgroundColor: CN.surface }}>
           <div className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center" style={{ backgroundColor: CN.well }}>
@@ -1190,9 +1232,10 @@ function CombineHistory() {
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center gap-2 text-xs font-semibold px-1" style={{ color: CN.secondary }}>
-        <PastelAvatar name={workerName} size={22} />
-        <span>{workerName} · {gardenName}</span>
+      <div className="flex items-center gap-2 text-xs font-semibold px-1 flex-wrap" style={{ color: CN.secondary }}>
+        <span className="inline-flex items-center gap-1.5"><WorkerFabIcon size={20} />{workerName}</span>
+        <span>·</span>
+        <span className="inline-flex items-center gap-1.5"><OwnerFabIcon size={20} />{gardenName}</span>
       </div>
       {entries.map((entry, idx) => {
         const dateObj = parseISO(entry.date);
@@ -1933,13 +1976,13 @@ export default function HistoryPage() {
                       <div className="flex flex-col gap-1.5 min-w-0">
                         {entry.workerName && (
                           <p className="text-xs flex items-center gap-2 truncate" style={{ color: CN.secondary }}>
-                            <PastelAvatar name={entry.workerName} size={20} />
+                            <WorkerFabIcon size={20} />
                             <strong style={{ color: CN.ink }} className="truncate">{entry.workerName}</strong>
                           </p>
                         )}
                         {entry.gardenOwnerName && (
                           <p className="text-xs flex items-center gap-2 truncate" style={{ color: CN.secondary }}>
-                            <PastelAvatar name={entry.gardenOwnerName} size={20} />
+                            <OwnerFabIcon size={20} onWell />
                             <strong style={{ color: CN.ink }} className="truncate">{entry.gardenOwnerName}</strong>
                           </p>
                         )}
@@ -2135,7 +2178,7 @@ export default function HistoryPage() {
                     })();
                     return workerName ? (
                       <div className="text-sm mb-2 flex items-center gap-2 flex-wrap" style={{ color: CN.secondary }}>
-                        <PastelAvatar name={workerName} size={24} />
+                        <WorkerFabIcon size={24} />
                         <span>{ct === "sao_hecta" ? t("doi_lam_label") : t("worker_label_lc")} <strong style={{ color: CN.ink }}>{workerName}</strong></span>
                         {lamChung && (
                           <span
@@ -2158,7 +2201,7 @@ export default function HistoryPage() {
                     ) : null;
                   })()}
                   <div className="text-sm mb-3 flex items-center gap-2" style={{ color: CN.secondary }}>
-                    <PastelAvatar name={gardenName} size={24} />
+                    <OwnerFabIcon size={24} />
                     <span>
                       {isCustomJob && record.jobType && getCalcTypeForJob(record.jobType) !== "kg" ? `${t("lc_owner_fallback")}:` : t("garden_owner_label")}{" "}
                       <strong style={{ color: CN.ink }}>{gardenName}</strong>

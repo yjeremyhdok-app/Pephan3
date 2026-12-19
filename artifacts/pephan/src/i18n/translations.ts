@@ -460,6 +460,7 @@ const vi = {
   adv_shared_who:          "Ai cùng ứng khoản này?",
   adv_people:              "người",
   adv_shared_badge:        "Chung",
+  adv_shared_title:        "Ứng chung",
   adv_per_person:          "mỗi người",
   adv_shared_hint:         "Chọn thêm người để chia đều khoản ứng",
 
@@ -766,7 +767,7 @@ const vi = {
 const ede: typeof vi = {
   // ── Navigation ─────────────────────────────────────────────
   nav_today:    "Hruê anei",
-  nav_history:  "Akeh",
+  nav_history:  "Agru",
   nav_totals:   "Yap Jih",
   nav_advances: "Ư̆ng Prăk",
   nav_settings: "Dăp dưm",
@@ -994,7 +995,7 @@ const ede: typeof vi = {
   period_label:            "Gưl",
   current_period_label:    "Gưl anei",
   this_period_label:       "Gưl anei",
-  period_history_section:  "Akeh tui si gưl",
+  period_history_section:  "Agru tui si gưl",
   period_days_count:       "hruê",
 
   // ── Hai mode toggle ─────────────────────────────────────────
@@ -1008,9 +1009,9 @@ const ede: typeof vi = {
   badge_lam_ngay:      "Hruê mă",
 
   // ── History ────────────────────────────────────────────────
-  history_title_hai:   "Akeh klei pĕ",
-  history_title_khoan: "Akeh klei",
-  history_title_lc:  "Akeh klei mă bruă",
+  history_title_hai:   "Agru klei pĕ",
+  history_title_khoan: "Agru klei",
+  history_title_lc:  "Agru klei mă bruă",
   no_data:           "Ka mâo kbrang",
   no_worker_title:       "Ka ruah phung pĕ",
   no_worker_title_khoan: "Ka ruah pô mă bruă",
@@ -1247,6 +1248,7 @@ const ede: typeof vi = {
   adv_shared_who:          "Hlei mlăo mbĭt hlăm dŏ ư̆ng anei?",
   adv_people:              "čô",
   adv_shared_badge:        "Mbĭt",
+  adv_shared_title:        "Ư̆ng mbĭt",
   adv_per_person:          "grăp ačô",
   adv_shared_hint:         "Ruah thiăm mnuih čiăng kơ mbha mđơr dŏ ư̆ng",
 

@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, useId } from "react";
 import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
-import { Plus, Trash2, X, Pencil, Users } from "lucide-react";
+import { Plus, Trash2, X, Pencil } from "lucide-react";
 import { IcoNguoi, IcoPrint, IcoWallet, IcoCart, IcoAlertCircle } from "@/components/icons/AppIcons";
 import { IconKhoan, IconThemChu } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
@@ -10,7 +10,83 @@ import { useAppState } from "@/hooks/use-app-state";
 import { useT } from "@/hooks/use-language";
 import { useUITheme } from "@/hooks/use-ui-theme";
 import { CN } from "@/theme/cornerNook";
-import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
+
+function WorkerFabIcon({ size = 20, onDark = false }: { size?: number; onDark?: boolean }) {
+  const iconSize = Math.max(10, Math.round(size * 0.58));
+  return (
+    <span
+      className="rounded-full inline-flex items-center justify-center shrink-0"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: onDark ? CN.surface : CN.ink,
+        color: onDark ? CN.ink : CN.inkInverse,
+      }}
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="8" r="4.5" fill="currentColor" />
+        <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
+      </svg>
+    </span>
+  );
+}
+
+function OwnerFabIcon({ size = 20, onDark = false }: { size?: number; onDark?: boolean }) {
+  const iconSize = Math.max(10, Math.round(size * 0.58));
+  return (
+    <span
+      className="rounded-full inline-flex items-center justify-center shrink-0"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: onDark ? CN.surface : CN.well,
+        color: CN.ink,
+      }}
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+        <circle cx="11" cy="9.5" r="4" fill="currentColor" />
+        <path d="M4 20.5C4 17 7.13 14 11 14C14.87 14 18 17 18 20.5" fill="currentColor" />
+        <path d="M15 7.5L16 5L17.8 6.8L19.6 4.5L21 7V10H15V7.5Z" fill={CN.accent} />
+      </svg>
+    </span>
+  );
+}
+
+function SharedFabIcon({ size = 40, variant = "solid" }: { size?: number; variant?: "solid" | "soft" }) {
+  const uid = useId().replace(/:/g, "");
+  const maskId = `shared-fab-mask-${uid}`;
+  const iconSize = Math.max(15, Math.round(size * 0.58));
+  const isSolid = variant === "solid";
+  return (
+    <span
+      className="rounded-full inline-flex items-center justify-center shrink-0"
+      style={{
+        width: size,
+        height: size,
+        backgroundColor: isSolid ? CN.accent : CN.accentSoft,
+        color: isSolid ? "#FFFFFF" : CN.accent,
+      }}
+    >
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none">
+        <defs>
+          <mask id={maskId}>
+            <rect x="0" y="0" width="24" height="24" fill="white" />
+            <circle cx="9.2" cy="8.6" r="4.5" fill="black" />
+            <path d="M1.4 20.8C1.4 16.05 4.89 12.2 9.2 12.2C13.51 12.2 17 16.05 17 20.8Z" fill="black" />
+          </mask>
+        </defs>
+        <g mask={`url(#${maskId})`} fill="currentColor" fillOpacity={isSolid ? 0.65 : 0.52}>
+          <circle cx="16" cy="9.4" r="3.4" />
+          <path d="M10.8 19.8C10.8 16.76 13.13 14.3 16 14.3C18.87 14.3 21.2 16.76 21.2 19.8Z" />
+        </g>
+        <g fill="currentColor">
+          <circle cx="9.2" cy="8.6" r="3.6" />
+          <path d="M2.6 19.8C2.6 16.15 5.56 13.2 9.2 13.2C12.84 13.2 15.8 16.15 15.8 19.8Z" />
+        </g>
+      </svg>
+    </span>
+  );
+}
 // @ts-ignore
 import { useGetWorkers, useGetGardenOwners } from "@/lib/local-api-hooks";
 import {
@@ -360,6 +436,7 @@ export default function AdvancesPage() {
   const workerSummaries = allWorkerIds.map(wid => {
     const entries = individualEntries.filter(e => e.workerId === wid);
     const individualTotal = entries.reduce((sum, e) => sum + e.item.price, 0);
+    const sharedCount = sharedEntries.filter(e => e.participantIds.includes(wid)).length;
     const sharedShareTotal = sharedEntries.reduce((sum, e) => {
       if (!e.participantIds.includes(wid)) return sum;
       return sum + computeAdvanceShare(e.item, wid).shareAmt;
@@ -370,6 +447,7 @@ export default function AdvancesPage() {
       entries,
       individualCount: entries.length,
       individualTotal,
+      sharedCount,
       sharedShareTotal,
     };
   });
@@ -593,7 +671,7 @@ export default function AdvancesPage() {
               style={{ backgroundColor: CN.surface }}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <PastelAvatar name={g.name} seed={g.id} size={28} />
+                <WorkerFabIcon size={28} />
                 <span
                   className="text-[14px] font-extrabold truncate"
                   style={{ color: CN.ink, fontFamily: CN.fontRounded }}
@@ -611,9 +689,9 @@ export default function AdvancesPage() {
                 <p className="text-[12px] font-semibold mt-1" style={{ color: CN.secondary }}>
                   {g.individualCount} {t("adv_items_count")}
                 </p>
-                {g.sharedShareTotal > 0 && (
+                {g.sharedCount > 0 && (
                   <p className="text-[11px] font-bold mt-0.5 tabular-nums" style={{ color: CN.accent }}>
-                    Chung: +{shortMoney(g.sharedShareTotal)}
+                    {t("adv_shared_badge")}: {g.sharedCount} {t("advances_count")}
                   </p>
                 )}
               </div>
@@ -625,22 +703,17 @@ export default function AdvancesPage() {
             style={{ backgroundColor: CN.cardInkBg, color: CN.cardInkFg }}
           >
             <div className="flex items-center gap-3 min-w-0">
-              <div
-                className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
-                style={{ backgroundColor: CN.accent, color: "#FFFFFF" }}
-              >
-                <Users className="w-5 h-5" strokeWidth={2.4} />
-              </div>
+              <SharedFabIcon size={44} variant="solid" />
               <div className="min-w-0">
                 <p
                   className="text-[15px] font-extrabold leading-tight truncate"
                   style={{ fontFamily: CN.fontRounded }}
                 >
-                  Ứng chung
+                  {t("adv_shared_title")}
                 </p>
                 <p className="text-[12.5px] font-medium mt-0.5" style={{ color: CN.cardInkMuted }}>
                   {sharedCount} {t("adv_items_count")}
-                  {totalItemCount > 0 ? ` · Tổng: ${shortMoney(grandTotalAll)}` : ""}
+                  {totalItemCount > 0 ? ` · ${t("tong_label")}: ${shortMoney(grandTotalAll)}` : ""}
                 </p>
               </div>
             </div>
@@ -695,7 +768,7 @@ export default function AdvancesPage() {
         <div key={group.id} className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 min-w-0">
-              <PastelAvatar name={group.name} seed={group.id} size={26} />
+              <WorkerFabIcon size={26} />
               <p
                 className="text-[17px] font-extrabold truncate"
                 style={{ color: CN.ink, fontFamily: CN.fontRounded }}
@@ -704,7 +777,7 @@ export default function AdvancesPage() {
               </p>
             </div>
             <p className="text-[12.5px] font-bold shrink-0 tabular-nums" style={{ color: CN.secondary }}>
-              {group.individualCount} khoản · <span style={{ color: CN.ink }}>{shortMoney(group.individualTotal)}</span>
+              {group.individualCount} {t("advances_count")} · <span style={{ color: CN.ink }}>{shortMoney(group.individualTotal)}</span>
             </p>
           </div>
           <AnimatePresence>
@@ -718,7 +791,7 @@ export default function AdvancesPage() {
                 className="rounded-[26px] p-4 flex items-center justify-between gap-3"
                 style={{ backgroundColor: CN.surface }}
               >
-                <PastelAvatar name={entry.item.name} seed={entry.item.id} size={40} />
+                <WorkerFabIcon size={40} />
                 <div className="flex-1 min-w-0">
                   <p
                     className="font-bold truncate text-[15px] leading-snug"
@@ -769,21 +842,16 @@ export default function AdvancesPage() {
         <div className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 min-w-0">
-              <div
-                className="w-[26px] h-[26px] rounded-full flex items-center justify-center shrink-0"
-                style={{ backgroundColor: CN.accent, color: "#FFFFFF" }}
-              >
-                <Users className="w-3.5 h-3.5" strokeWidth={2.5} />
-              </div>
+              <SharedFabIcon size={26} variant="solid" />
               <p
                 className="text-[17px] font-extrabold truncate"
                 style={{ color: CN.ink, fontFamily: CN.fontRounded }}
               >
-                Ứng chung
+                {t("adv_shared_title")}
               </p>
             </div>
             <p className="text-[12.5px] font-bold shrink-0 tabular-nums" style={{ color: CN.secondary }}>
-              {sharedCount} khoản · <span style={{ color: CN.accent }}>{shortMoney(sharedTotal)}</span>
+              {sharedCount} {t("advances_count")} · <span style={{ color: CN.accent }}>{shortMoney(sharedTotal)}</span>
             </p>
           </div>
           <AnimatePresence>
@@ -800,12 +868,7 @@ export default function AdvancesPage() {
                   style={{ backgroundColor: CN.surface }}
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <div
-                      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
-                      style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
-                    >
-                      <Users className="w-5 h-5" strokeWidth={2.2} />
-                    </div>
+                    <SharedFabIcon size={40} variant="soft" />
                     <div className="flex-1 min-w-0">
                       <p
                         className="font-bold truncate text-[15px] leading-snug"
@@ -856,16 +919,16 @@ export default function AdvancesPage() {
                       className="text-[11.5px] font-extrabold tabular-nums"
                       style={{ color: CN.accent, fontFamily: CN.fontRounded }}
                     >
-                      Ứng chung · {meta.totalPeople} {t("worker_unit_person")}
+                      {t("adv_shared_title")} · {meta.totalPeople} {t("worker_unit_person")}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {meta.parts.map(p => (
                         <span
                           key={p.id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-bold tabular-nums"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-bold tabular-nums"
                           style={{ backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
                         >
-                          <PastelAvatar name={p.name} seed={p.id} size={16} />
+                          <WorkerFabIcon size={18} />
                           <span>{p.name}{meta.hasWeights ? ` (${p.count})` : ""}:</span>
                           <span style={{ color: CN.accent }}>{shortMoney(p.shareAmt)}</span>
                         </span>
@@ -978,7 +1041,7 @@ export default function AdvancesPage() {
                               fontFamily: CN.fontRounded,
                             }}
                           >
-                            <PastelAvatar name={g.name} seed={`g-${g.id}`} size={20} />
+                            <OwnerFabIcon size={20} onDark={selected} />
                             <span>{g.name}</span>
                           </button>
                         );
@@ -1026,7 +1089,7 @@ export default function AdvancesPage() {
                               fontFamily: CN.fontRounded,
                             }}
                           >
-                            <PastelAvatar name={w.name} seed={w.id} size={20} />
+                            <WorkerFabIcon size={20} onDark={selected} />
                             <span>{w.name}</span>
                             <span
                               className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums"
@@ -1162,7 +1225,7 @@ export default function AdvancesPage() {
                               fontFamily: CN.fontRounded,
                             }}
                           >
-                            <PastelAvatar name={g.name} seed={`g-${g.id}`} size={20} />
+                            <OwnerFabIcon size={20} onDark={selected} />
                             <span>{g.name}</span>
                           </button>
                         );
@@ -1210,7 +1273,7 @@ export default function AdvancesPage() {
                               fontFamily: CN.fontRounded,
                             }}
                           >
-                            <PastelAvatar name={w.name} seed={w.id} size={20} />
+                            <WorkerFabIcon size={20} onDark={selected} />
                             <span>{w.name}</span>
                             <span
                               className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums"
@@ -1302,7 +1365,7 @@ export default function AdvancesPage() {
                             fontFamily: CN.fontRounded,
                           }}
                         >
-                          <PastelAvatar name={w.name} seed={w.id} size={38} />
+                          <WorkerFabIcon size={38} onDark={workerId === w.id} />
                           <span className="truncate">{w.name}</span>
                         </button>
                       ))
@@ -1321,7 +1384,7 @@ export default function AdvancesPage() {
                             fontFamily: CN.fontRounded,
                           }}
                         >
-                          <PastelAvatar name={g.name} seed={`g-${g.id}`} size={38} />
+                          <OwnerFabIcon size={38} onDark={gardenOwnerId === g.id} />
                           <span className="truncate">{g.name}</span>
                         </button>
                       ))
@@ -1355,7 +1418,7 @@ export default function AdvancesPage() {
               </div>
               <div className="flex items-center justify-between gap-3 mb-4">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <PastelAvatar name={headcountSheet.workerName} seed={headcountSheet.workerId} size={36} />
+                  <WorkerFabIcon size={36} />
                   <div className="min-w-0">
                     <h3 className="font-extrabold text-[17px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                       Số người · {headcountSheet.workerName}
