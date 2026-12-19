@@ -60,7 +60,7 @@ export const MAX_COL_BAGS = 5;
 export function normalizeBagValue(v: unknown): number {
   const n = Number(v);
   if (!Number.isFinite(n) || n <= 0) return 0;
-  return Math.round(n * 2) / 2;
+  return Math.round(n * 100) / 100;
 }
 
 export function normalizeColBagValue(v: unknown): number {
@@ -69,7 +69,7 @@ export function normalizeColBagValue(v: unknown): number {
 
 export function formatBagCount(v: number): string {
   const n = normalizeBagValue(v);
-  return n.toLocaleString("vi-VN", { maximumFractionDigits: 1 });
+  return n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
 }
 
 export function normalizeColBags(colCount: number, colBags?: number[]): number[] {
@@ -94,14 +94,14 @@ export function computeColBagsFromCells(columns: number[][], colCellBags?: numbe
         sum += w > 0 ? w : 1;
       }
     });
-    return Math.round(sum * 2) / 2;
+    return Math.round(sum * 100) / 100;
   });
 }
 
 export function computeTotalBags(colBags?: number[]): number {
   if (!Array.isArray(colBags)) return 0;
   const total = colBags.reduce((sum, v) => sum + normalizeBagValue(v), 0);
-  return Math.round(total * 2) / 2;
+  return Math.round(total * 100) / 100;
 }
 
 export function getRecordTotalBags(record?: { colBags?: number[]; totalBags?: number } | null): number {

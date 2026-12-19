@@ -5,10 +5,10 @@ import { CN } from "@/theme/cornerNook";
 export function AuroraBackground({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="relative flex flex-col h-full w-full overflow-hidden"
+      className="relative flex flex-col flex-1 min-h-0 w-full overflow-hidden"
       style={{ backgroundColor: CN.canvas }}
     >
-      <div className="relative z-10 w-full h-full flex-1 min-h-0 overflow-hidden">
+      <div className="relative z-10 w-full flex-1 min-h-0 overflow-hidden">
         {children}
       </div>
     </div>

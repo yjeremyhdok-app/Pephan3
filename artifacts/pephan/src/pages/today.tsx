@@ -10,7 +10,7 @@ import { useGetRecords, useCreateRecord, useUpdateRecord, useDeleteRecord, getGe
 import { format, parseISO } from "date-fns";
 import { getDayName } from "@/lib/day-utils";
 import { Plus, Minus, CheckCircle, ChevronDown, ChevronRight, X, Divide, Trash2, Hash, Check } from "lucide-react";
-import { IcoDollar, IcoAlertCircle, IcoLeaf, IcoBox, IcoEraser, IcoGear, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoXoa, IcoCaPheLogo, IcoTieuLogo, IcoKetHop } from "@/components/icons/AppIcons";
+import { IcoDollar, IcoAlertCircle, IcoLeaf, IcoBox, IcoEraser, IcoGear, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoXoa, IcoPlus, IcoClose, IcoCaPheLogo, IcoTieuLogo, IcoKetHop } from "@/components/icons/AppIcons";
 import { IconLich, IconHomNay, IconNguoi } from "@/components/icons";
 import { getSecondaryJob, setSecondaryJob, clearSecondaryJob, calcSecondaryTotal, getLatestSecondaryJob, type SecondaryJobData } from "@/lib/secondary-job";
 import { useQueryClient } from "@tanstack/react-query";
@@ -28,6 +28,34 @@ import { normalizeColBags, computeTotalBags, normalizeColCellBags, computeColBag
 import { CornerNookDatePicker } from "@/components/ui/CornerNookDatePicker";
 
 const SHOW_TODAY_BAG_BADGE = false;
+
+const DEFAULT_BAG_PRESETS = [2, 0.5, 2.5];
+const CUSTOM_BAG_PRESETS_KEY = "pephan_custom_bag_presets";
+
+function loadCustomBagPresets(): number[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(CUSTOM_BAG_PRESETS_KEY) || "[]");
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set<number>(DEFAULT_BAG_PRESETS);
+    const out: number[] = [];
+    for (const item of raw) {
+      const n = Math.round(Number(item) * 100) / 100;
+      if (Number.isFinite(n) && n > 0 && n <= 50 && !seen.has(n)) {
+        seen.add(n);
+        out.push(n);
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function saveCustomBagPresets(list: number[]) {
+  try {
+    localStorage.setItem(CUSTOM_BAG_PRESETS_KEY, JSON.stringify(list));
+  } catch {}
+}
 
 const PRICES_CA_PHE = Array.from({ length: 31 }, (_, i) => parseFloat((1 + i * 0.1).toFixed(1)));
 const PRICES_TIEU   = Array.from({ length: 101 }, (_, i) => parseFloat((2 + i * 0.1).toFixed(1)));
@@ -183,8 +211,9 @@ function PriceDialog({ prices, selected, onSelect, onClose, t, jobType }: {
   }, [showCustom]);
 
   const confirmCustom = () => {
-    const val = parseFloat(customVal);
-    if (!isNaN(val) && val > 0) {
+    const cleaned = customVal.trim().replace(/,/g, ".");
+    const val = Math.round(Number(cleaned) * 100) / 100;
+    if (cleaned && Number.isFinite(val) && val > 0) {
       if (!prices.includes(val) && !extraPrices.includes(val)) {
         const updated = [...extraPrices, val].sort((a, b) => a - b);
         setExtraPrices(updated);
@@ -196,49 +225,56 @@ function PriceDialog({ prices, selected, onSelect, onClose, t, jobType }: {
     }
   };
 
-  return (
-    <>
-      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-        onClick={onClose} className="fixed inset-0 bg-black/35 backdrop-blur-[2px] z-40" />
-      <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
+  const customOnlyPrices = extraPrices.filter(p => !prices.includes(p));
+
+  const content = (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+      className="fixed inset-0 z-[120] flex items-end justify-center"
+      style={{
+        background: "rgba(21, 23, 28, 0.38)",
+        backdropFilter: "blur(4px)",
+        WebkitBackdropFilter: "blur(4px)",
+      }}
+    >
+      <motion.div
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
         transition={{ type: "spring", damping: 28, stiffness: 260 }}
-        className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
-        style={{ maxHeight: "75vh", display: "flex", flexDirection: "column", background: CN.surface, boxShadow: CN.dockShadow }}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full max-w-md rounded-t-[30px] p-5 flex flex-col"
+        style={{
+          maxHeight: "78dvh",
+          paddingBottom: "max(1.5rem, env(safe-area-inset-bottom, 0px))",
+          background: CN.surface,
+          boxShadow: CN.dockShadow,
+        }}
       >
         <div className="w-10 h-1 rounded-full mx-auto mb-3 shrink-0" style={{ background: CN.well }} />
-        <div className="flex justify-between items-center mb-3 shrink-0">
+        <div className="flex justify-between items-center mb-2 shrink-0">
           <h3 className="font-extrabold text-[19px] tracking-[-0.015em]" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("price_dialog_title")}</h3>
-          <button onClick={onClose} className="w-9 h-9 rounded-full flex items-center justify-center active:scale-95 transition-transform" style={{ background: CN.well, color: CN.ink }}>
-            <X className="w-4 h-4" strokeWidth={2.2} />
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-9 h-9 rounded-full flex items-center justify-center active:scale-95 transition-transform"
+            style={{ background: CN.well, color: CN.ink }}
+            aria-label={t("cancel_btn")}
+          >
+            <IcoClose className="w-3.5 h-3.5" />
           </button>
         </div>
 
         <p className="text-[12px] mb-3 shrink-0" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>{t("price_hint")}</p>
-        <div className="overflow-y-auto flex-1 pr-1">
-          {extraPrices.length > 0 && (
-            <div className="grid grid-cols-4 gap-2 mb-2.5">
-              {extraPrices.map(price => {
-                const isSel = selected === price;
-                return (
-                  <button key={`extra-${price}`} onClick={() => handleSelect(price)}
-                    className="py-3 rounded-[16px] text-[14px] font-bold tabular-nums transition-all active:scale-95"
-                    style={{
-                      background: isSel ? CN.accent : CN.accentSoft,
-                      color: isSel ? "#FFFFFF" : CN.accent,
-                      fontFamily: CN.fontRounded,
-                    }}
-                  >
-                    {price}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          <div className="grid grid-cols-4 gap-2">
+        <div className="overflow-y-auto flex-1 min-h-0 hide-scrollbar">
+          <div className="grid grid-cols-4 gap-2 pb-1">
             {prices.map(price => {
-              const isSel = selected === price && !extraPrices.includes(price);
+              const isSel = selected === price;
               return (
-                <button key={price} onClick={() => handleSelect(price)}
+                <button key={price} type="button" onClick={() => handleSelect(price)}
                   className="py-3 rounded-[16px] text-[14px] font-bold tabular-nums transition-all active:scale-95"
                   style={{
                     background: isSel ? CN.ink : CN.well,
@@ -250,56 +286,86 @@ function PriceDialog({ prices, selected, onSelect, onClose, t, jobType }: {
                 </button>
               );
             })}
+            {customOnlyPrices.map(price => {
+              const isSel = selected === price;
+              return (
+                <button key={`extra-${price}`} type="button" onClick={() => handleSelect(price)}
+                  className="py-3 rounded-[16px] text-[14px] font-bold tabular-nums transition-all active:scale-95"
+                  style={{
+                    background: isSel ? CN.accent : CN.accentSoft,
+                    color: isSel ? "#FFFFFF" : CN.accent,
+                    fontFamily: CN.fontRounded,
+                  }}
+                >
+                  {price}
+                </button>
+              );
+            })}
           </div>
-          <div className="mt-3.5">
+        </div>
+
+        <div className="pt-3 mt-3 shrink-0" style={{ borderTop: `1px solid ${CN.hairline}` }}>
+          {!showCustom ? (
             <button
-              onClick={() => setShowCustom(p => !p)}
-              className="w-full flex items-center justify-center gap-2 py-3 rounded-full text-[13px] font-bold transition-all active:scale-98"
+              type="button"
+              onClick={() => setShowCustom(true)}
+              className="w-full h-11 flex items-center justify-center gap-2 rounded-full text-[13px] font-extrabold transition-all active:scale-[0.98]"
               style={{
-                background: showCustom ? CN.ink : CN.well,
-                color: showCustom ? CN.surface : CN.ink,
+                background: CN.canvas,
+                border: `1px solid ${CN.hairline}`,
+                color: CN.ink,
                 fontFamily: CN.fontRounded,
               }}
             >
-              <Plus className="w-4 h-4" />
+              <IcoPlus className="w-3.5 h-3.5" />
               {t("add_custom_price")}
             </button>
-            <AnimatePresence>
-              {showCustom && (
-                <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: "auto" }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="overflow-hidden"
-                >
-                  <div className="flex items-center gap-2 mt-2.5">
-                    <input
-                      ref={customRef}
-                      type="number"
-                      value={customVal}
-                      onChange={e => setCustomVal(e.target.value)}
-                      placeholder={t("custom_price_placeholder")}
-                      className="flex-1 h-11 px-4 rounded-full text-[14px] font-bold tabular-nums text-center focus:outline-none"
-                      style={{ background: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
-                      onKeyDown={e => { if (e.key === "Enter") confirmCustom(); }}
-                      step="0.1"
-                    />
-                    <button
-                      onClick={confirmCustom}
-                      className="h-11 px-5 rounded-full font-bold text-[13px] active:scale-95 transition-transform shrink-0"
-                      style={{ background: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }}
-                    >
-                      {t("action_add")}
-                    </button>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                confirmCustom();
+              }}
+              className="flex items-center gap-1.5 rounded-full p-1.5 pl-4"
+              style={{
+                background: CN.canvas,
+                border: `1px solid ${CN.hairline}`,
+              }}
+            >
+              <input
+                ref={customRef}
+                type="text"
+                inputMode="decimal"
+                value={customVal}
+                onChange={e => setCustomVal(e.target.value)}
+                placeholder={t("custom_price_placeholder")}
+                className="flex-1 min-w-0 h-8 bg-transparent text-[16px] font-bold tabular-nums focus:outline-none"
+                style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+              />
+              <button
+                type="button"
+                onClick={() => { setShowCustom(false); setCustomVal(""); }}
+                className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                style={{ background: CN.surface, color: CN.secondary }}
+                aria-label={t("cancel_btn")}
+              >
+                <IcoClose className="w-3 h-3" />
+              </button>
+              <button
+                type="submit"
+                className="h-8 px-4 rounded-full font-extrabold text-[13px] active:scale-95 transition-transform shrink-0"
+                style={{ background: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }}
+              >
+                {t("action_add")}
+              </button>
+            </form>
+          )}
         </div>
       </motion.div>
-    </>
+    </motion.div>
   );
+
+  return typeof document !== "undefined" ? createPortal(content, document.body) : content;
 }
 
 const SEC_NAMES_KEY = "pephan_sec_job_names";
@@ -628,7 +694,15 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   const [columns, setColumns] = useState<number[][]>([[0,0,0,0,0]]);
   const [colBags, setColBags] = useState<number[]>([0]);
   const [colCellBags, setColCellBags] = useState<number[][]>([[1,1,1,1,1]]);
-  const [pendingBagWeight, setPendingBagWeight] = useState<2 | 0.5 | null>(null);
+  const [pendingBagWeight, setPendingBagWeight] = useState<number | null>(null);
+  const [customBagPresets, setCustomBagPresets] = useState<number[]>(loadCustomBagPresets);
+  const [showAddBagDialog, setShowAddBagDialog] = useState(false);
+  const [newBagDraft, setNewBagDraft] = useState("");
+  const [bagPresetError, setBagPresetError] = useState<string | null>(null);
+  const allBagPresets = useMemo(
+    () => [...DEFAULT_BAG_PRESETS, ...customBagPresets],
+    [customBagPresets]
+  );
   const [focusedCell, setFocusedCell] = useState<{ c: number; r: number } | null>(null);
   const [showPriceDialog, setShowPriceDialog] = useState(false);
   const [showJobDialog, setShowJobDialog] = useState(false);
@@ -1058,7 +1132,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     ? getNextEmptyCell(columns, focusedCell?.c ?? null)
     : null;
 
-  const toggleNextBagWeight = (weight: 2 | 0.5) => {
+  const toggleNextBagWeight = (weight: number) => {
     if (!workerId || !gardenOwnerId) { showValidation(t(!workerId ? (isCustomJob ? "val_need_worker_khoan" : "val_need_worker_hai") : "val_need_garden")); return; }
     haptics.light();
     if (pendingBagWeight === weight) {
@@ -1073,6 +1147,59 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
         const el = document.querySelector<HTMLInputElement>(`input[data-col="${target.c}"][data-row="${target.r}"]`);
         el?.focus();
       }, 0);
+    }
+  };
+
+  const handleOpenAddBagDialog = () => {
+    haptics.light();
+    setNewBagDraft("");
+    setBagPresetError(null);
+    setShowAddBagDialog(true);
+  };
+
+  const handleAddCustomBagPreset = () => {
+    const cleaned = newBagDraft.trim().replace(/,/g, ".");
+    const parsed = Number(cleaned);
+    if (!cleaned || !Number.isFinite(parsed) || parsed <= 0) {
+      setBagPresetError("Nhập số bao hợp lệ (lớn hơn 0)");
+      return;
+    }
+    const rounded = Math.round(parsed * 100) / 100;
+    if (rounded > 50) {
+      setBagPresetError("Số bao tối đa là 50");
+      return;
+    }
+    if (allBagPresets.includes(rounded)) {
+      setBagPresetError(`Đã có mức ${formatBagCount(rounded)} bao`);
+      return;
+    }
+    const next = [...customBagPresets, rounded];
+    setCustomBagPresets(next);
+    saveCustomBagPresets(next);
+    setBagPresetError(null);
+    setNewBagDraft("");
+    setShowAddBagDialog(false);
+    haptics.light();
+    if (workerId && gardenOwnerId) {
+      setPendingBagWeight(rounded);
+      const target = getNextEmptyCell(columns, focusedCell?.c ?? null);
+      if (target) {
+        setFocusedCell(target);
+        setTimeout(() => {
+          const el = document.querySelector<HTMLInputElement>(`input[data-col="${target.c}"][data-row="${target.r}"]`);
+          el?.focus();
+        }, 0);
+      }
+    }
+  };
+
+  const handleRemoveCustomBagPreset = (value: number) => {
+    haptics.light();
+    const next = customBagPresets.filter((p) => p !== value);
+    setCustomBagPresets(next);
+    saveCustomBagPresets(next);
+    if (pendingBagWeight === value) {
+      setPendingBagWeight(null);
     }
   };
 
@@ -1232,7 +1359,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   const computedColBags = computeColBagsFromCells(columns, colCellBags);
   const dailyTotalBags = computeTotalBags(computedColBags);
   const displayDailyTotalBags = pendingTarget && pendingBagWeight !== null
-    ? Math.round((dailyTotalBags + pendingBagWeight) * 2) / 2
+    ? Math.round((dailyTotalBags + pendingBagWeight) * 100) / 100
     : dailyTotalBags;
   const priceOptions = jobType === "hai_tieu"   ? PRICES_TIEU
     : jobType === "hai_ca_phe" ? PRICES_CA_PHE
@@ -1564,32 +1691,6 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                 </span>
               )}
             </div>
-            {(!isCustomJob || calcType === "kg") && (
-              <div className="flex items-center gap-1 shrink-0">
-                {([2, 0.5] as const).map((w) => {
-                  const active = pendingBagWeight === w;
-                  return (
-                    <button
-                      key={w}
-                      type="button"
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => toggleNextBagWeight(w)}
-                      className="h-7 min-w-[30px] px-2 rounded-full text-[11px] font-extrabold tabular-nums active:scale-95 transition-all"
-                      style={{
-                        background: active ? CN.accent : CN.well,
-                        color: active ? "#FFFFFF" : CN.ink,
-                        fontFamily: CN.fontRounded,
-                        boxShadow: active ? `0 0 0 2px ${CN.accentSoft}` : "none",
-                      }}
-                      aria-pressed={active}
-                      aria-label={`${formatBagCount(w)} ${t("bao_unit")}`}
-                    >
-                      {formatBagCount(w)}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
             <div className="flex items-center gap-1 shrink-0">
               {isCustomJob && !calcType && (
                 <div className="flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold" style={{ background: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}>
@@ -1679,6 +1780,57 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
               </div>
             </div>
           </div>
+
+          {(!isCustomJob || calcType === "kg") && (
+            <div className="px-3.5 pb-2.5 flex flex-col items-start gap-1">
+              <span
+                className="text-[10.5px] font-bold leading-none pl-1"
+                style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+              >
+                {t("bag_preset_group_label")}
+              </span>
+              <div
+                className="inline-flex items-center gap-1 max-w-full overflow-x-auto hide-scrollbar rounded-full p-1"
+                style={{
+                  background: CN.canvas,
+                  border: `1px solid ${CN.hairline}`,
+                }}
+              >
+                {allBagPresets.map((w) => {
+                  const active = pendingBagWeight === w;
+                  return (
+                    <button
+                      key={w}
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => toggleNextBagWeight(w)}
+                      className="h-[22px] min-w-[26px] px-2 rounded-full text-[11px] font-extrabold tabular-nums whitespace-nowrap shrink-0 active:scale-95 transition-all"
+                      style={{
+                        background: active ? CN.accent : CN.surface,
+                        color: active ? "#FFFFFF" : CN.ink,
+                        fontFamily: CN.fontRounded,
+                        boxShadow: active ? `0 0 0 1.5px ${CN.accentSoft}` : "none",
+                      }}
+                      aria-pressed={active}
+                      aria-label={`${formatBagCount(w)} ${t("bao_unit")}`}
+                    >
+                      {formatBagCount(w)}
+                    </button>
+                  );
+                })}
+                <button
+                  type="button"
+                  onClick={handleOpenAddBagDialog}
+                  className="w-[22px] h-[22px] rounded-full inline-flex items-center justify-center shrink-0 active:scale-95 transition-transform"
+                  style={{ background: CN.surface, color: CN.ink }}
+                  aria-label="Thêm số bao tùy chỉnh"
+                  title="Thêm số bao tùy chỉnh"
+                >
+                  <IcoPlus className="w-2.5 h-2.5" />
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* ── Custom job input modes ── */}
           {isCustomJob && !calcType && (
@@ -2069,7 +2221,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                   const baseColBags = computeColBagsFromCells(columns, colCellBags)[cIdx] ?? 0;
                   const hasPendingInCol = pendingTarget?.c === cIdx && pendingBagWeight !== null;
                   const displayBagCount = hasPendingInCol
-                    ? Math.round((baseColBags + pendingBagWeight) * 2) / 2
+                    ? Math.round((baseColBags + pendingBagWeight) * 100) / 100
                     : baseColBags;
                   const isDel = colToDelete === cIdx;
                   return (
@@ -2640,6 +2792,121 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
           </motion.div>
         )}
       </AnimatePresence>
+      {typeof document !== "undefined" && createPortal(
+        <AnimatePresence>
+          {showAddBagDialog && (
+            <motion.div
+              key="add-bag-preset-modal"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setShowAddBagDialog(false)}
+              className="fixed inset-0 z-[120] flex items-center justify-center px-6"
+              style={{ background: "rgba(21, 23, 28, 0.38)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)" }}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.94, y: 12 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.94, y: 12 }}
+                transition={{ type: "spring", damping: 26, stiffness: 320 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-sm rounded-[30px] p-6"
+                style={{ background: CN.surface, boxShadow: CN.dockShadow }}
+              >
+                <div className="flex items-center justify-between gap-3 mb-4">
+                  <h3 className="font-extrabold text-[18px]" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                    Thêm số bao tùy chỉnh
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddBagDialog(false)}
+                    className="w-8 h-8 rounded-full flex items-center justify-center active:scale-95 transition-transform shrink-0"
+                    style={{ background: CN.well, color: CN.ink }}
+                    aria-label={t("cancel_btn")}
+                  >
+                    <IcoClose className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleAddCustomBagPreset();
+                  }}
+                >
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    autoFocus
+                    value={newBagDraft}
+                    onChange={(e) => {
+                      setNewBagDraft(e.target.value);
+                      if (bagPresetError) setBagPresetError(null);
+                    }}
+                    placeholder="Ví dụ: 1,5 hoặc 3"
+                    className="w-full h-12 px-4 rounded-2xl text-[16px] font-bold outline-none tabular-nums"
+                    style={{
+                      background: CN.well,
+                      color: CN.ink,
+                      fontFamily: CN.fontRounded,
+                      boxShadow: bagPresetError ? `0 0 0 1.5px ${CN.accent}` : "none",
+                    }}
+                  />
+                  {bagPresetError && (
+                    <p className="text-[12px] font-semibold mt-2 px-1" style={{ color: CN.accent, fontFamily: CN.fontBody }}>
+                      {bagPresetError}
+                    </p>
+                  )}
+                  <div className="flex gap-2.5 mt-4">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddBagDialog(false)}
+                      className="flex-1 py-3 rounded-full font-bold text-[14px] active:scale-95 transition-transform"
+                      style={{ background: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
+                      {t("cancel_btn")}
+                    </button>
+                    <button
+                      type="submit"
+                      className="flex-1 py-3 rounded-full font-bold text-[14px] active:scale-95 transition-transform"
+                      style={{ background: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }}
+                    >
+                      Thêm
+                    </button>
+                  </div>
+                </form>
+                {customBagPresets.length > 0 && (
+                  <div className="mt-5 pt-4" style={{ borderTop: `1px solid ${CN.hairline}` }}>
+                    <p className="text-[12px] font-bold mb-2.5" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                      Mức đã thêm
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {customBagPresets.map((val) => (
+                        <div
+                          key={val}
+                          className="h-8 pl-3 pr-1.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-extrabold tabular-nums"
+                          style={{ background: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                        >
+                          <span>{formatBagCount(val)} {t("bao_unit")}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveCustomBagPreset(val)}
+                            className="w-5 h-5 rounded-full flex items-center justify-center active:scale-90 transition-transform"
+                            style={{ background: CN.accentSoft, color: CN.accent }}
+                            aria-label={`Xoá ${formatBagCount(val)} ${t("bao_unit")}`}
+                          >
+                            <IcoXoa className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 }
