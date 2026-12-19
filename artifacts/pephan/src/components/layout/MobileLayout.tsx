@@ -36,6 +36,7 @@ import { PastelAvatar, NookCircleButton } from "@/components/corner-nook/CornerN
 const EDGE_PX = 28;
 const SWIPE_MIN_PX = 72;
 const SWIPE_MIN_VX = 0.25;
+const SHOW_NOTIFICATIONS_BELL = false;
 
 function useSwipeBack() {
   const startX = useRef<number | null>(null);
@@ -483,81 +484,83 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 <Search className="w-[18px] h-[18px]" strokeWidth={2.3} />
               </NookCircleButton>
 
-              <div className="relative shrink-0">
-                <NookCircleButton
-                  size={44}
-                  onClick={() => {
-                    setNotifCenterOpen(true);
-                    if (firstReminder) setDismissedBubbleId(firstReminder.id);
-                  }}
-                  aria-label="Thông báo"
-                >
-                  <Bell className="w-[18px] h-[18px]" strokeWidth={2.3} />
-                  {hasUnread && (
-                    <span
-                      className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full"
-                      style={{ backgroundColor: CN.accent, boxShadow: `0 0 0 2px ${CN.surface}` }}
-                    />
-                  )}
-                </NookCircleButton>
+              {SHOW_NOTIFICATIONS_BELL && (
+                <div className="relative shrink-0">
+                  <NookCircleButton
+                    size={44}
+                    onClick={() => {
+                      setNotifCenterOpen(true);
+                      if (firstReminder) setDismissedBubbleId(firstReminder.id);
+                    }}
+                    aria-label="Thông báo"
+                  >
+                    <Bell className="w-[18px] h-[18px]" strokeWidth={2.3} />
+                    {hasUnread && (
+                      <span
+                        className="absolute top-2.5 right-2.5 w-2.5 h-2.5 rounded-full"
+                        style={{ backgroundColor: CN.accent, boxShadow: `0 0 0 2px ${CN.surface}` }}
+                      />
+                    )}
+                  </NookCircleButton>
 
-                {/* Inline reminder bubble */}
-                <AnimatePresence mode="wait">
-                  {bubbleVisible && isToday && (
-                    <motion.div
-                      key={firstReminder!.id}
-                      initial={{ opacity: 0, scale: 0.9, y: 4 }}
-                      animate={{ opacity: 1, scale: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.9, y: 4 }}
-                      transition={{ type: "spring", damping: 24, stiffness: 320 }}
-                      className="absolute top-12 right-0 z-50 select-none"
-                      style={{ transformOrigin: "top right" }}
-                    >
-                      <div
-                        className="rounded-[24px] p-3.5 min-w-[185px] max-w-[230px]"
-                        style={{
-                          backgroundColor: CN.surface,
-                          boxShadow: CN.dockShadow,
-                        }}
+                  {/* Inline reminder bubble */}
+                  <AnimatePresence mode="wait">
+                    {bubbleVisible && isToday && (
+                      <motion.div
+                        key={firstReminder!.id}
+                        initial={{ opacity: 0, scale: 0.9, y: 4 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.9, y: 4 }}
+                        transition={{ type: "spring", damping: 24, stiffness: 320 }}
+                        className="absolute top-12 right-0 z-50 select-none"
+                        style={{ transformOrigin: "top right" }}
                       >
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: CN.accent }}
-                          />
-                          <span
-                            className="text-[12px] font-bold"
-                            style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-                          >
-                            {t("notif_section_reminders")}
-                          </span>
-                          <button
-                            onClick={() => setDismissedBubbleId(firstReminder!.id)}
-                            className="ml-auto w-6 h-6 rounded-full flex items-center justify-center"
-                            style={{ backgroundColor: CN.well, color: CN.secondary }}
-                            aria-label="Đóng"
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
+                        <div
+                          className="rounded-[24px] p-3.5 min-w-[185px] max-w-[230px]"
+                          style={{
+                            backgroundColor: CN.surface,
+                            boxShadow: CN.dockShadow,
+                          }}
+                        >
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: CN.accent }}
+                            />
+                            <span
+                              className="text-[12px] font-bold"
+                              style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                            >
+                              {t("notif_section_reminders")}
+                            </span>
+                            <button
+                              onClick={() => setDismissedBubbleId(firstReminder!.id)}
+                              className="ml-auto w-6 h-6 rounded-full flex items-center justify-center"
+                              style={{ backgroundColor: CN.well, color: CN.secondary }}
+                              aria-label="Đóng"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </div>
+                          <p className="text-[12.5px] leading-snug font-medium" style={{ color: CN.text }}>
+                            {firstReminder!.message}
+                          </p>
+                          {PERSISTENT_BUBBLE_IDS.has(firstReminder!.id) && firstReminder!.action && firstReminder!.actionLabel && (
+                            <button
+                              onClick={() => firstReminder!.action!()}
+                              className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[12px] font-bold text-white"
+                              style={{ backgroundColor: CN.accent, fontFamily: CN.fontRounded }}
+                            >
+                              {firstReminder!.actionLabel}
+                              <ChevronRight className="w-3 h-3" />
+                            </button>
+                          )}
                         </div>
-                        <p className="text-[12.5px] leading-snug font-medium" style={{ color: CN.text }}>
-                          {firstReminder!.message}
-                        </p>
-                        {PERSISTENT_BUBBLE_IDS.has(firstReminder!.id) && firstReminder!.action && firstReminder!.actionLabel && (
-                          <button
-                            onClick={() => firstReminder!.action!()}
-                            className="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full text-[12px] font-bold text-white"
-                            style={{ backgroundColor: CN.accent, fontFamily: CN.fontRounded }}
-                          >
-                            {firstReminder!.actionLabel}
-                            <ChevronRight className="w-3 h-3" />
-                          </button>
-                        )}
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              )}
 
               <NookCircleButton
                 size={44}
@@ -581,13 +584,19 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 className="flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
                 style={{ backgroundColor: CN.surface }}
               >
-                <PastelAvatar
-                  name={activeWorker?.name || "?"}
-                  seed={activeWorker?.id ?? "worker"}
-                  size={36}
-                  ring={activeWorker ? "seen" : "none"}
-                  dimmed={!activeWorker}
-                />
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-opacity"
+                  style={{
+                    backgroundColor: CN.ink,
+                    color: CN.inkInverse,
+                    opacity: activeWorker ? 1 : 0.45,
+                  }}
+                >
+                  <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="8" r="4.5" fill="currentColor" />
+                    <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
+                  </svg>
+                </div>
                 <div className="flex flex-col items-start min-w-0 flex-1">
                   <span
                     className="text-[11px] font-bold leading-none mb-1 truncate w-full text-left"
@@ -614,13 +623,20 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 className="flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
                 style={{ backgroundColor: CN.surface }}
               >
-                <PastelAvatar
-                  name={activeGarden?.name || "?"}
-                  seed={activeGarden?.id ? `garden-${activeGarden.id}` : "garden"}
-                  size={36}
-                  ring={activeGarden ? "seen" : "none"}
-                  dimmed={!activeGarden}
-                />
+                <div
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-opacity"
+                  style={{
+                    backgroundColor: CN.well,
+                    color: CN.ink,
+                    opacity: activeGarden ? 1 : 0.45,
+                  }}
+                >
+                  <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+                    <circle cx="11" cy="9.5" r="4" fill="currentColor" />
+                    <path d="M4 20.5C4 17 7.13 14 11 14C14.87 14 18 17 18 20.5" fill="currentColor" />
+                    <path d="M15 7.5L16 5L17.8 6.8L19.6 4.5L21 7V10H15V7.5Z" fill={CN.accent} />
+                  </svg>
+                </div>
                 <div className="flex flex-col items-start min-w-0 flex-1">
                   <span
                     className="text-[11px] font-bold leading-none mb-1 truncate w-full text-left"

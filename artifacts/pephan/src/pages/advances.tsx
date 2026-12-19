@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
-import { Plus, Trash2, Divide, X, Pencil, ChevronDown } from "lucide-react";
+import { Plus, Trash2, X, Pencil, Users } from "lucide-react";
 import { IcoNguoi, IcoPrint, IcoWallet, IcoCart, IcoAlertCircle } from "@/components/icons/AppIcons";
 import { IconKhoan, IconThemChu } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
@@ -49,6 +49,14 @@ type AdvanceItem = {
   sharedWorkerCounts?: Record<number, number>;
 };
 
+type AdvanceEntry = {
+  item: AdvanceItem;
+  ownerId: number;
+  workerId: number;
+  isShared: boolean;
+  participantIds: number[];
+};
+
 function buildKey(ownerId: number | null, workerId: number | null) {
   return `pephan_advances_${ownerId ?? 0}_${workerId ?? 0}`;
 }
@@ -64,6 +72,66 @@ function saveItems(key: string, items: AdvanceItem[]) {
   localStorage.setItem(key, JSON.stringify(items));
 }
 
+function loadAllAdvanceEntries(): AdvanceEntry[] {
+  const individualEntries: AdvanceEntry[] = [];
+  const sharedMap = new Map<string, AdvanceEntry>();
+  const prefix = "pephan_advances_";
+  const regex = /^pephan_advances_(\d+)_(\d+)$/;
+
+  for (let idx = 0; idx < localStorage.length; idx++) {
+    const key = localStorage.key(idx);
+    if (!key || !key.startsWith(prefix)) continue;
+    const match = key.match(regex);
+    if (!match) continue;
+    const ownerId = Number(match[1]);
+    const wId = Number(match[2]);
+    if (!Number.isFinite(ownerId) || !Number.isFinite(wId) || ownerId === 0 || wId === 0) continue;
+
+    const list = loadItems(key);
+    for (const item of list) {
+      const sharedIds = Array.isArray(item.sharedWorkerIds)
+        ? Array.from(new Set(item.sharedWorkerIds.map(Number).filter(n => Number.isFinite(n) && n > 0)))
+        : [];
+      if (sharedIds.length > 1) {
+        const dedupeKey = `${ownerId}:${item.id}`;
+        if (!sharedMap.has(dedupeKey)) {
+          sharedMap.set(dedupeKey, {
+            item: { ...item, sharedWorkerIds: sharedIds },
+            ownerId,
+            workerId: sharedIds[0],
+            isShared: true,
+            participantIds: sharedIds,
+          });
+        } else {
+          const existing = sharedMap.get(dedupeKey)!;
+          const merged = Array.from(new Set([...existing.participantIds, ...sharedIds, wId]));
+          existing.participantIds = merged;
+          existing.item.sharedWorkerIds = merged;
+        }
+      } else {
+        individualEntries.push({
+          item,
+          ownerId,
+          workerId: wId,
+          isShared: false,
+          participantIds: [wId],
+        });
+      }
+    }
+  }
+
+  const sortNewest = (a: AdvanceEntry, b: AdvanceEntry) => {
+    const na = Number(a.item.id);
+    const nb = Number(b.item.id);
+    if (Number.isFinite(na) && Number.isFinite(nb) && na !== nb) return nb - na;
+    return String(b.item.id).localeCompare(String(a.item.id));
+  };
+
+  individualEntries.sort(sortNewest);
+  const sharedEntries = Array.from(sharedMap.values()).sort(sortNewest);
+  return [...individualEntries, ...sharedEntries];
+}
+
 export default function AdvancesPage() {
   const { gardenOwnerId, setGardenOwnerId, workerId, setWorkerId, jobType } = useAppState();
   const { data: workers, isFetched: workersFetched } = useGetWorkers();
@@ -71,13 +139,9 @@ export default function AdvancesPage() {
   const t = useT();
   const { preset } = useUITheme();
 
-  const storageKey = buildKey(gardenOwnerId, workerId);
-
-  const [items, setItems] = useState<AdvanceItem[]>(() => loadItems(storageKey));
-  const [divideBy, setDivideBy] = useState<number | null>(null);
-  const [showCustomDivide, setShowCustomDivide] = useState(false);
-  const [customDivideInput, setCustomDivideInput] = useState("");
-  const [editingItem, setEditingItem] = useState<AdvanceItem | null>(null);
+  const [allEntries, setAllEntries] = useState<AdvanceEntry[]>(() => loadAllAdvanceEntries());
+  const [editingEntry, setEditingEntry] = useState<AdvanceEntry | null>(null);
+  const [editOwnerId, setEditOwnerId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
   const [editQuantity, setEditQuantity] = useState("");
   const [editPrice, setEditPrice] = useState("");
@@ -147,19 +211,21 @@ export default function AdvancesPage() {
   const activeWorker = (workers as any[])?.find((w: any) => w.id === workerId);
   const activeGarden = (gardenOwners as any[])?.find((g: any) => g.id === gardenOwnerId);
 
-  const validateSelection = (): boolean => {
-    if (!workersFetched || !gardensFetched) { showValidation(t("val_loading")); return false; }
-    if (!workerId || !activeWorker) { showValidation(t("val_need_worker_lc")); return false; }
-    if (!gardenOwnerId || !activeGarden) { showValidation(t("val_need_garden")); return false; }
-    return true;
-  };
+  const getWorkerName = useCallback((id: number) => {
+    return (workers as any[])?.find((w: any) => w.id === id)?.name || `#${id}`;
+  }, [workers]);
+
+  const getOwnerName = useCallback((id: number) => {
+    return (gardenOwners as any[])?.find((g: any) => g.id === id)?.name || `#${id}`;
+  }, [gardenOwners]);
+
+  const refreshEntries = useCallback(() => {
+    setAllEntries(loadAllAdvanceEntries());
+  }, []);
 
   useEffect(() => {
-    setItems(loadItems(storageKey));
-  }, [storageKey]);
-
-  const workerName = (workers as any[])?.find((w: any) => w.id === workerId)?.name || (workerId ? `#${workerId}` : t("not_selected"));
-  const ownerName = (gardenOwners as any[])?.find((g: any) => g.id === gardenOwnerId)?.name || (gardenOwnerId ? `#${gardenOwnerId}` : t("not_selected"));
+    refreshEntries();
+  }, [refreshEntries, workersFetched, gardensFetched]);
 
   const handleAdd = () => {
     if (!workersFetched || !gardensFetched) { showValidation(t("val_loading")); return; }
@@ -172,7 +238,8 @@ export default function AdvancesPage() {
     if (!addPrice || isNaN(+addPrice) || +addPrice <= 0) { setAddError(t("adv_err_price")); return; }
     setAddError("");
 
-    const shareWorkers = addSharedWorkerIds.length > 1 ? [...addSharedWorkerIds] : undefined;
+    const uniqueTargets = Array.from(new Set(saveTargets));
+    const shareWorkers = uniqueTargets.length > 1 ? uniqueTargets : undefined;
     const shareCounts = shareWorkers
       ? Object.fromEntries(shareWorkers.map(id => [id, getDialogWorkerCount("add", id)]))
       : undefined;
@@ -186,16 +253,15 @@ export default function AdvancesPage() {
       sharedWorkerCounts: shareCounts,
     };
 
-    // Save to all selected workers' storage (shared advance)
-    for (const wid of saveTargets) {
+    for (const wid of uniqueTargets) {
       const key = buildKey(targetOwnerId, wid);
       const existing = loadItems(key);
       saveItems(key, [newItem, ...existing]);
     }
-    const nextViewWorkerId = workerId && saveTargets.includes(workerId) ? workerId : saveTargets[0];
+    const nextViewWorkerId = workerId && uniqueTargets.includes(workerId) ? workerId : uniqueTargets[0];
     if (targetOwnerId !== gardenOwnerId) setGardenOwnerId(targetOwnerId);
     if (nextViewWorkerId !== workerId) setWorkerId(nextViewWorkerId);
-    setItems(loadItems(buildKey(targetOwnerId, nextViewWorkerId)));
+    refreshEntries();
     setAddName("");
     setAddQuantity("");
     setAddPrice("");
@@ -209,95 +275,196 @@ export default function AdvancesPage() {
     else { action(); }
   }, []);
 
-  const doDelete = (id: string) => {
-    const updated = items.filter(i => i.id !== id);
-    setItems(updated);
-    saveItems(storageKey, updated);
+  const doDelete = (entry: AdvanceEntry) => {
+    const targetIds = Array.from(new Set([...entry.participantIds, entry.workerId]));
+    for (const wid of targetIds) {
+      const key = buildKey(entry.ownerId, wid);
+      const existing = loadItems(key);
+      const updated = existing.filter(i => i.id !== entry.item.id);
+      saveItems(key, updated);
+    }
+    refreshEntries();
   };
 
-  const handleDelete = (id: string) => requirePin(() => doDelete(id));
+  const handleDelete = (entry: AdvanceEntry) => requirePin(() => doDelete(entry));
 
-  const openEdit = (item: AdvanceItem) => {
-    setEditingItem(item);
-    setEditName(item.name);
-    setEditQuantity(item.quantity ? String(item.quantity) : "");
-    setEditPrice((item.price / 1000).toString());
+  const openEdit = (entry: AdvanceEntry) => {
+    setEditingEntry(entry);
+    setEditOwnerId(entry.ownerId);
+    setEditName(entry.item.name);
+    setEditQuantity(entry.item.quantity ? String(entry.item.quantity) : "");
+    setEditPrice((entry.item.price / 1000).toString());
     setEditError("");
-    setEditSharedWorkerIds(item.sharedWorkerIds ?? (workerId ? [workerId] : []));
-    setEditSharedCounts(item.sharedWorkerCounts ? { ...item.sharedWorkerCounts } : {});
+    setEditSharedWorkerIds(entry.participantIds.length > 0 ? [...entry.participantIds] : [entry.workerId]);
+    setEditSharedCounts(entry.item.sharedWorkerCounts ? { ...entry.item.sharedWorkerCounts } : {});
   };
 
   const handleEditSave = () => {
     if (!editName.trim()) { setEditError(t("adv_err_edit_name")); return; }
     if (!editPrice || isNaN(+editPrice) || +editPrice <= 0) { setEditError(t("adv_err_edit_price")); return; }
-    if (!editingItem) return;
-    const newShared = editSharedWorkerIds.length > 1 ? editSharedWorkerIds : undefined;
+    if (!editingEntry) return;
+
+    const targetOwnerId = editOwnerId ?? editingEntry.ownerId;
+    const uniqueNewTargets = Array.from(
+      new Set(editSharedWorkerIds.length > 0 ? editSharedWorkerIds : [editingEntry.workerId])
+    );
+    const newShared = uniqueNewTargets.length > 1 ? uniqueNewTargets : undefined;
     const newCounts = newShared
       ? Object.fromEntries(newShared.map(id => [id, getDialogWorkerCount("edit", id)]))
       : undefined;
     const updatedItem: AdvanceItem = {
-      ...editingItem,
+      ...editingEntry.item,
       name: editName.trim(),
       quantity: editQuantity.trim() || "",
       price: Math.round(+editPrice * 1000),
       sharedWorkerIds: newShared,
       sharedWorkerCounts: newCounts,
     };
-    // Update in all relevant workers' storage
-    const allTargets = new Set([
-      ...(editingItem.sharedWorkerIds ?? (workerId ? [workerId] : [])),
-      ...(newShared ?? (workerId ? [workerId] : [])),
-    ]);
-    for (const wid of allTargets) {
-      const key = buildKey(gardenOwnerId, wid);
-      const existing = loadItems(key);
-      const inOld = (editingItem.sharedWorkerIds ?? [workerId]).includes(wid);
-      const inNew = (newShared ?? [workerId]).includes(wid);
-      if (inNew) {
-        // Update or add
-        const has = existing.find(x => x.id === updatedItem.id);
-        const nextList = has
-          ? existing.map(x => x.id === updatedItem.id ? updatedItem : x)
-          : [updatedItem, ...existing];
-        saveItems(key, nextList);
-      } else if (inOld && !inNew) {
-        // Remove from this worker
-        saveItems(key, existing.filter(x => x.id !== updatedItem.id));
+
+    const oldTargets = Array.from(new Set([...editingEntry.participantIds, editingEntry.workerId]));
+    // Remove from old owner/workers that are no longer part of this entry
+    for (const wid of oldTargets) {
+      if (targetOwnerId !== editingEntry.ownerId || !uniqueNewTargets.includes(wid)) {
+        const oldKey = buildKey(editingEntry.ownerId, wid);
+        const existing = loadItems(oldKey);
+        saveItems(oldKey, existing.filter(x => x.id !== updatedItem.id));
       }
     }
-    setItems(loadItems(storageKey));
-    setEditingItem(null);
+    // Upsert into new owner/workers
+    for (const wid of uniqueNewTargets) {
+      const key = buildKey(targetOwnerId, wid);
+      const existing = loadItems(key);
+      const has = existing.find(x => x.id === updatedItem.id);
+      const nextList = has
+        ? existing.map(x => x.id === updatedItem.id ? updatedItem : x)
+        : [updatedItem, ...existing];
+      saveItems(key, nextList);
+    }
+
+    refreshEntries();
+    setEditingEntry(null);
   };
 
-  const perPersonTotal = items.reduce((sum, i) => sum + computeAdvanceShare(i, workerId).shareAmt, 0);
-  const grandTotal = perPersonTotal;
-  const displayGrand = divideBy ? Math.round(grandTotal / divideBy) : grandTotal;
+  const individualEntries = allEntries.filter(e => !e.isShared);
+  const sharedEntries = allEntries.filter(e => e.isShared);
+  const distinctOwnerIds = Array.from(new Set(allEntries.map(e => e.ownerId)));
+  const showOwnerTag = distinctOwnerIds.length > 1;
 
-  const noSelection = !activeWorker || !activeGarden;
+  // Build worker list preserving configured order + any orphaned IDs from storage
+  const allWorkerIds: number[] = Array.from(new Set([
+    ...((workers as any[])?.map((w: any) => Number(w.id)) ?? []),
+    ...individualEntries.map(e => e.workerId),
+    ...sharedEntries.flatMap(e => e.participantIds),
+  ]));
+
+  const workerSummaries = allWorkerIds.map(wid => {
+    const entries = individualEntries.filter(e => e.workerId === wid);
+    const individualTotal = entries.reduce((sum, e) => sum + e.item.price, 0);
+    const sharedShareTotal = sharedEntries.reduce((sum, e) => {
+      if (!e.participantIds.includes(wid)) return sum;
+      return sum + computeAdvanceShare(e.item, wid).shareAmt;
+    }, 0);
+    return {
+      id: wid,
+      name: getWorkerName(wid),
+      entries,
+      individualCount: entries.length,
+      individualTotal,
+      sharedShareTotal,
+    };
+  });
+
+  const workerGroupsWithItems = workerSummaries.filter(g => g.individualCount > 0);
+  const sharedCount = sharedEntries.length;
+  const sharedTotal = sharedEntries.reduce((sum, e) => sum + e.item.price, 0);
+  const grandTotalAll = allEntries.reduce((sum, e) => sum + e.item.price, 0);
+  const totalItemCount = allEntries.length;
+  const noConfig = workersFetched && gardensFetched && (!(workers as any[])?.length || !(gardenOwners as any[])?.length);
+
+  const getSharedMeta = (item: AdvanceItem, participantIds: number[]) => {
+    const firstShare = computeAdvanceShare(item, participantIds[0] ?? null);
+    const totalPeople = firstShare.totalParts;
+    const parts = participantIds.map(id => {
+      const share = computeAdvanceShare(item, id);
+      return {
+        id,
+        name: getWorkerName(id),
+        count: share.workerParts,
+        hasWeights: share.hasWeights,
+        shareAmt: share.shareAmt,
+      };
+    });
+    return { totalPeople, hasWeights: firstShare.hasWeights, parts };
+  };
 
   const handlePrint = () => {
-    if (!validateSelection()) return;
+    if (totalItemCount === 0) return;
     const now = new Date();
     const dateStr = now.toLocaleDateString("vi-VN", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
     const timeStr = now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
-    const rows = items.map((item, idx) => {
-      const share = computeAdvanceShare(item, workerId);
-      const splitBadge = share.isShared
-        ? `<span style="font-size:10px;color:#7c3aed;font-weight:700;margin-left:4px">${share.hasWeights ? `${share.workerParts}/${share.totalParts} người` : `÷${share.totalParts} ${t("worker_unit_person")}`}</span>`
-        : "";
-      const perPersonStr = share.isShared
-        ? `<div style="font-size:10px;color:#6b7280;text-align:right">→ ${fullMoney(share.shareAmt)}</div>`
-        : "";
-      return `
+    const renderSection = (title: string, subtitle: string, entries: AdvanceEntry[], isSharedSection: boolean) => {
+      const sectionTotal = entries.reduce((s, e) => s + e.item.price, 0);
+      const rows = entries.map((entry, idx) => {
+        const metaHtml = isSharedSection
+          ? (() => {
+              const meta = getSharedMeta(entry.item, entry.participantIds);
+              const detail = meta.parts
+                .map(p => `${p.name}${meta.hasWeights ? ` (${p.count})` : ""}: ${shortMoney(p.shareAmt)}`)
+                .join(" · ");
+              return `<div style="font-size:10.5px;color:#7c3aed;font-weight:600;margin-top:2px">Ứng chung · ${meta.totalPeople} người — ${detail}</div>`;
+            })()
+          : "";
+        return `
       <tr>
-        <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;">${idx + 1}</td>
-        <td style="padding:7px 6px;border-bottom:1px solid #f0f0f0;font-weight:600;">${item.name}${splitBadge}</td>
-        <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;">${item.quantity}</td>
-        <td style="text-align:right;padding:7px 6px;border-bottom:1px solid #f0f0f0;color:#e11d48;font-weight:700;">${fullMoney(item.price)}${perPersonStr}</td>
-        <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;color:#9ca3af;font-size:11px;">${item.date}</td>
+        <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;vertical-align:top;">${idx + 1}</td>
+        <td style="padding:7px 6px;border-bottom:1px solid #f0f0f0;font-weight:600;">${entry.item.name}${showOwnerTag ? ` <span style="font-size:10px;color:#6b7280;font-weight:500">(${getOwnerName(entry.ownerId)})</span>` : ""}${metaHtml}</td>
+        <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;vertical-align:top;">${entry.item.quantity}</td>
+        <td style="text-align:right;padding:7px 6px;border-bottom:1px solid #f0f0f0;color:#e11d48;font-weight:700;vertical-align:top;">${fullMoney(entry.item.price)}</td>
+        <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;color:#9ca3af;font-size:11px;vertical-align:top;">${entry.item.date}</td>
       </tr>
-    `}).join("");
+    `;
+      }).join("");
+
+      return `
+        <div style="margin-top:14px;">
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;padding:0 2px;">
+            <strong style="font-size:14px;color:${isSharedSection ? "#c2410c" : "#111"};">${title}</strong>
+            <span style="font-size:12px;color:#6b7280;font-weight:600;">${subtitle} · ${fullMoney(sectionTotal)}</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width:28px">#</th>
+                <th>Tên hàng / Khoản chi</th>
+                <th style="width:36px">SL</th>
+                <th style="width:82px;text-align:right">Tiền</th>
+                <th style="width:72px;text-align:center">Ngày</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </div>
+      `;
+    };
+
+    const sectionsHtml = [
+      ...workerGroupsWithItems.map(g => renderSection(g.name, `${g.individualCount} khoản`, g.entries, false)),
+      ...(sharedCount > 0 ? [renderSection("Ứng chung", `${sharedCount} khoản`, sharedEntries, true)] : []),
+    ].join("");
+
+    const summaryRowsHtml = [
+      ...workerSummaries.map(g => `
+        <div class="info-row">
+          <span class="info-label">${g.name} (${g.individualCount} khoản riêng)</span>
+          <span class="info-val">${fullMoney(g.individualTotal)}${g.sharedShareTotal > 0 ? ` <span style="color:#7c3aed;font-size:11px">(+${shortMoney(g.sharedShareTotal)} chung)</span>` : ""}</span>
+        </div>
+      `),
+      `<div class="info-row">
+        <span class="info-label">Ứng chung (${sharedCount} khoản)</span>
+        <span class="info-val" style="color:#c2410c">${fullMoney(sharedTotal)}</span>
+      </div>`,
+    ].join("");
 
     const html = `<!DOCTYPE html>
 <html lang="vi">
@@ -339,41 +506,13 @@ export default function AdvancesPage() {
     <div class="title">PHIẾU ỨNG TIỀN / MUA SẮM</div>
     <div class="subtitle">In lúc ${timeStr} — ${dateStr}</div>
     <hr class="divider"/>
-    <div class="info-row">
-      <span class="info-label">Người ứng/Cặp ứng</span>
-      <span class="info-val">${workerName}</span>
-    </div>
-    <div class="info-row">
-      <span class="info-label">${t("garden_label")}</span>
-      <span class="info-val">${ownerName}</span>
-    </div>
-    <div class="info-row">
-      <span class="info-label">Số khoản</span>
-      <span class="info-val">${items.length} khoản</span>
+    ${summaryRowsHtml}
+    <div class="info-row" style="margin-top:4px;padding-top:6px;border-top:1px solid #e5e7eb;">
+      <span class="info-label" style="color:#111;font-weight:700;">Tổng cộng (${totalItemCount} khoản)</span>
+      <span class="info-val" style="color:#e11d48;font-size:15px;">${fullMoney(grandTotalAll)}</span>
     </div>
     <hr class="divider"/>
-    <table>
-      <thead>
-        <tr>
-          <th style="width:28px">#</th>
-          <th>Tên hàng / Khoản chi</th>
-          <th style="width:36px">SL</th>
-          <th style="width:80px;text-align:right">Tiền</th>
-          <th style="width:72px;text-align:center">Ngày</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rows}
-        <tr class="total-row">
-          <td colspan="3" class="total-label">TỔNG CỘNG (phần của ${workerName})</td>
-          <td colspan="2" class="total-val">${fullMoney(grandTotal)}</td>
-        </tr>
-        ${divideBy ? `<tr style="background:#ede9fe">
-          <td colspan="3" style="text-align:right;font-weight:700;color:#7c3aed;padding:8px 6px">Chia ${divideBy} ${t("worker_unit_person")} — mỗi ${t("worker_unit_person")} trả:</td>
-          <td colspan="2" style="text-align:right;font-weight:800;color:#7c3aed;font-size:16px;padding:8px 6px">${fullMoney(Math.round(grandTotal / divideBy))}</td>
-        </tr>` : ""}
-      </tbody>
-    </table>
+    ${sectionsHtml}
     <div class="footer">Tạo bởi PEPHAN · pephan.app</div>
   </div>
   <script>window.onload = () => { window.print(); }</script>
@@ -423,7 +562,7 @@ export default function AdvancesPage() {
             {t("adv_page_title")}
           </h2>
         </div>
-        {items.length > 0 && (
+        {totalItemCount > 0 && (
           <button
             onClick={handlePrint}
             className="h-11 px-4 rounded-full flex items-center gap-1.5 font-bold text-[13.5px] transition-transform active:scale-[0.96] shrink-0"
@@ -435,7 +574,7 @@ export default function AdvancesPage() {
         )}
       </div>
 
-      {noSelection && (
+      {noConfig && (
         <div
           className="rounded-[22px] px-4 py-3 text-[13.5px] font-semibold"
           style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
@@ -444,108 +583,76 @@ export default function AdvancesPage() {
         </div>
       )}
 
-      {/* Signature Corner Nook Dark Ink Summary Card with top-trailing Tomato badge */}
-      <motion.div initial={{ scale: 0.97, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 0.18 }}>
-        <div
-          className="relative rounded-[30px] p-5 overflow-hidden"
-          style={{ backgroundColor: CN.cardInkBg, color: CN.cardInkFg }}
-        >
-          {/* Top-trailing Tomato badge disc */}
-          <div
-            className="absolute top-3.5 right-3.5 w-12 h-12 rounded-full flex items-center justify-center"
-            style={{ backgroundColor: CN.accent, color: "#FFFFFF" }}
-          >
-            <IcoWallet className="w-6 h-6" />
-          </div>
+      {/* Summary Cards: per worker + shared advances */}
+      {(workerSummaries.length > 0 || sharedCount > 0) && (
+        <div className="grid grid-cols-2 gap-2.5">
+          {workerSummaries.map(g => (
+            <div
+              key={g.id}
+              className="rounded-[24px] p-3.5 flex flex-col justify-between gap-2 min-w-0"
+              style={{ backgroundColor: CN.surface }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <PastelAvatar name={g.name} seed={g.id} size={28} />
+                <span
+                  className="text-[14px] font-extrabold truncate"
+                  style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                >
+                  {g.name}
+                </span>
+              </div>
+              <div>
+                <p
+                  className="text-[22px] font-extrabold leading-none tabular-nums"
+                  style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                >
+                  {shortMoney(g.individualTotal)}
+                </p>
+                <p className="text-[12px] font-semibold mt-1" style={{ color: CN.secondary }}>
+                  {g.individualCount} {t("adv_items_count")}
+                </p>
+                {g.sharedShareTotal > 0 && (
+                  <p className="text-[11px] font-bold mt-0.5 tabular-nums" style={{ color: CN.accent }}>
+                    Chung: +{shortMoney(g.sharedShareTotal)}
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
 
-          <p
-            className="text-[13.5px] font-bold mb-1"
-            style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}
-          >
-            {t("adv_total_label")}
-          </p>
           <div
-            className="text-[48px] font-extrabold leading-none tracking-[-0.03em] tabular-nums pr-14"
-            style={{ fontFamily: CN.fontRounded }}
+            className="col-span-2 rounded-[26px] p-4 flex items-center justify-between gap-3"
+            style={{ backgroundColor: CN.cardInkBg, color: CN.cardInkFg }}
           >
-            {shortMoney(displayGrand)}
-          </div>
-          <p className="text-[13px] font-medium mt-2" style={{ color: CN.cardInkMuted }}>
-            {items.length} {t("adv_items_count")}
-            {divideBy ? ` · ÷ ${divideBy} ${t("worker_unit_person")}` : ""}
-          </p>
-
-          <div
-            className="flex items-center gap-2 mt-4 pt-4 flex-wrap"
-            style={{ borderTop: "1px solid rgba(255,255,255,0.12)" }}
-          >
-            <Divide className="w-4 h-4 shrink-0" style={{ color: CN.cardInkMuted }} />
-            <span className="text-[13px] font-bold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
-              {t("divide_label")}
-            </span>
-            {[2, 3, 4].map(n => (
-              <button
-                key={n}
-                onClick={() => { setDivideBy(divideBy === n ? null : n); setShowCustomDivide(false); setCustomDivideInput(""); }}
-                className="px-4 py-1.5 rounded-full text-[13.5px] font-bold transition-transform active:scale-[0.95]"
-                style={{
-                  backgroundColor: divideBy === n ? "#FFFFFF" : "rgba(255,255,255,0.14)",
-                  color: divideBy === n ? "#15171C" : "#FFFFFF",
-                  fontFamily: CN.fontRounded,
-                }}
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
+                style={{ backgroundColor: CN.accent, color: "#FFFFFF" }}
               >
-                {n}
-              </button>
-            ))}
-            {showCustomDivide ? (
-              <input
-                autoFocus
-                type="number"
-                inputMode="numeric"
-                min={2}
-                value={customDivideInput}
-                onChange={e => setCustomDivideInput(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === "Enter") {
-                    const v = parseInt(customDivideInput);
-                    if (v >= 2) { setDivideBy(v); setShowCustomDivide(false); setCustomDivideInput(""); }
-                  }
-                  if (e.key === "Escape") { setShowCustomDivide(false); setCustomDivideInput(""); }
-                }}
-                onBlur={() => {
-                  const v = parseInt(customDivideInput);
-                  if (v >= 2) setDivideBy(v);
-                  setShowCustomDivide(false); setCustomDivideInput("");
-                }}
-                placeholder="?"
-                className="w-14 px-2 py-1.5 rounded-full text-[13.5px] font-bold text-center outline-none"
-                style={{ backgroundColor: "rgba(255,255,255,0.18)", color: "#FFFFFF" }}
-              />
-            ) : (
-              <button
-                onClick={() => { setShowCustomDivide(true); setCustomDivideInput(""); }}
-                className="px-3.5 py-1.5 rounded-full text-[13.5px] font-bold transition-transform active:scale-[0.95]"
-                style={{
-                  backgroundColor: divideBy && ![2, 3, 4].includes(divideBy) ? "#FFFFFF" : "rgba(255,255,255,0.14)",
-                  color: divideBy && ![2, 3, 4].includes(divideBy) ? "#15171C" : "#FFFFFF",
-                  fontFamily: CN.fontRounded,
-                }}
-              >
-                {divideBy && ![2, 3, 4].includes(divideBy) ? `${divideBy}` : "+"}
-              </button>
-            )}
-            {divideBy && (
-              <button
-                onClick={() => { setDivideBy(null); setShowCustomDivide(false); setCustomDivideInput(""); }}
-                className="ml-auto w-8 h-8 rounded-full flex items-center justify-center"
-                style={{ backgroundColor: "rgba(255,255,255,0.14)", color: "#FFFFFF" }}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            )}
+                <Users className="w-5 h-5" strokeWidth={2.4} />
+              </div>
+              <div className="min-w-0">
+                <p
+                  className="text-[15px] font-extrabold leading-tight truncate"
+                  style={{ fontFamily: CN.fontRounded }}
+                >
+                  Ứng chung
+                </p>
+                <p className="text-[12.5px] font-medium mt-0.5" style={{ color: CN.cardInkMuted }}>
+                  {sharedCount} {t("adv_items_count")}
+                  {totalItemCount > 0 ? ` · Tổng: ${shortMoney(grandTotalAll)}` : ""}
+                </p>
+              </div>
+            </div>
+            <p
+              className="text-[26px] font-extrabold leading-none tabular-nums shrink-0"
+              style={{ fontFamily: CN.fontRounded }}
+            >
+              {shortMoney(sharedTotal)}
+            </p>
           </div>
         </div>
-      </motion.div>
+      )}
 
       {/* Add prompt row (Corner Nook Prompt Card style) */}
       <div
@@ -563,7 +670,7 @@ export default function AdvancesPage() {
             {t("adv_add_title")}
           </p>
           <p className="text-[12.5px] truncate" style={{ color: CN.secondary }}>
-            {items.length} {t("adv_items_count")}
+            {totalItemCount} {t("adv_items_count")}
           </p>
         </div>
         <button
@@ -583,67 +690,58 @@ export default function AdvancesPage() {
         </button>
       </div>
 
-      {/* Items List — Borderless White Cards */}
-      {items.length > 0 && (
-        <div className="space-y-2.5">
-          <p
-            className="text-[17px] font-bold px-1"
-            style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-          >
-            {t("adv_list_title")} · {items.length}
-          </p>
+      {/* Individual Worker Advance Lists */}
+      {workerGroupsWithItems.map(group => (
+        <div key={group.id} className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <PastelAvatar name={group.name} seed={group.id} size={26} />
+              <p
+                className="text-[17px] font-extrabold truncate"
+                style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+              >
+                {group.name}
+              </p>
+            </div>
+            <p className="text-[12.5px] font-bold shrink-0 tabular-nums" style={{ color: CN.secondary }}>
+              {group.individualCount} khoản · <span style={{ color: CN.ink }}>{shortMoney(group.individualTotal)}</span>
+            </p>
+          </div>
           <AnimatePresence>
-            {items.map((item, i) => (
+            {group.entries.map((entry, i) => (
               <motion.div
-                key={item.id}
+                key={`${entry.ownerId}-${entry.workerId}-${entry.item.id}`}
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, x: -16 }}
-                transition={{ delay: i * 0.025 }}
+                transition={{ delay: i * 0.02 }}
                 className="rounded-[26px] p-4 flex items-center justify-between gap-3"
                 style={{ backgroundColor: CN.surface }}
               >
-                <PastelAvatar name={item.name} seed={item.id} size={40} />
+                <PastelAvatar name={entry.item.name} seed={entry.item.id} size={40} />
                 <div className="flex-1 min-w-0">
                   <p
                     className="font-bold truncate text-[15px] leading-snug"
                     style={{ color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    {item.name}
+                    {entry.item.name}
                   </p>
                   <p className="text-[12.5px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
-                    {item.date}
-                    {item.quantity !== "" && item.quantity !== 0 && item.quantity !== "0" ? ` · ${item.quantity}` : ""}
-                    {(() => {
-                      const share = computeAdvanceShare(item, workerId);
-                      if (!share.isShared) return "";
-                      return share.hasWeights
-                        ? ` · ${t("adv_shared_badge")} ${share.workerParts}/${share.totalParts}`
-                        : ` · ${t("adv_shared_badge")} ÷${share.totalParts}`;
-                    })()}
+                    {entry.item.date}
+                    {entry.item.quantity !== "" && entry.item.quantity !== 0 && entry.item.quantity !== "0" ? ` · ${entry.item.quantity}` : ""}
+                    {showOwnerTag ? ` · ${getOwnerName(entry.ownerId)}` : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  <div className="text-right">
-                    <p
-                      className="font-extrabold text-[16px] whitespace-nowrap tabular-nums"
-                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-                    >
-                      {shortMoney(item.price)}
-                    </p>
-                    {(() => {
-                      const share = computeAdvanceShare(item, workerId);
-                      if (!share.isShared) return null;
-                      return (
-                        <p className="text-[11px] font-bold tabular-nums whitespace-nowrap" style={{ color: CN.accent }}>
-                          {shortMoney(share.shareAmt)}/{share.hasWeights ? `${share.workerParts} người` : t("worker_unit_person")}
-                        </p>
-                      );
-                    })()}
-                  </div>
+                  <p
+                    className="font-extrabold text-[16px] whitespace-nowrap tabular-nums"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {shortMoney(entry.item.price)}
+                  </p>
                   <div className="flex flex-col gap-1">
                     <button
-                      onClick={() => openEdit(item)}
+                      onClick={() => openEdit(entry)}
                       className="w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-95"
                       style={{ backgroundColor: CN.canvas, color: CN.ink }}
                       aria-label={t("adv_edit_title")}
@@ -651,7 +749,7 @@ export default function AdvancesPage() {
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
-                      onClick={() => handleDelete(item.id)}
+                      onClick={() => handleDelete(entry)}
                       className="w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-95"
                       style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
                       aria-label="Xóa"
@@ -664,9 +762,124 @@ export default function AdvancesPage() {
             ))}
           </AnimatePresence>
         </div>
+      ))}
+
+      {/* Shared Advances List */}
+      {sharedCount > 0 && (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <div className="flex items-center gap-2 min-w-0">
+              <div
+                className="w-[26px] h-[26px] rounded-full flex items-center justify-center shrink-0"
+                style={{ backgroundColor: CN.accent, color: "#FFFFFF" }}
+              >
+                <Users className="w-3.5 h-3.5" strokeWidth={2.5} />
+              </div>
+              <p
+                className="text-[17px] font-extrabold truncate"
+                style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+              >
+                Ứng chung
+              </p>
+            </div>
+            <p className="text-[12.5px] font-bold shrink-0 tabular-nums" style={{ color: CN.secondary }}>
+              {sharedCount} khoản · <span style={{ color: CN.accent }}>{shortMoney(sharedTotal)}</span>
+            </p>
+          </div>
+          <AnimatePresence>
+            {sharedEntries.map((entry, i) => {
+              const meta = getSharedMeta(entry.item, entry.participantIds);
+              return (
+                <motion.div
+                  key={`shared-${entry.ownerId}-${entry.item.id}`}
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: -16 }}
+                  transition={{ delay: i * 0.02 }}
+                  className="rounded-[26px] p-4 space-y-2.5"
+                  style={{ backgroundColor: CN.surface }}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div
+                      className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                    >
+                      <Users className="w-5 h-5" strokeWidth={2.2} />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p
+                        className="font-bold truncate text-[15px] leading-snug"
+                        style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                      >
+                        {entry.item.name}
+                      </p>
+                      <p className="text-[12.5px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
+                        {entry.item.date}
+                        {entry.item.quantity !== "" && entry.item.quantity !== 0 && entry.item.quantity !== "0" ? ` · ${entry.item.quantity}` : ""}
+                        {showOwnerTag ? ` · ${getOwnerName(entry.ownerId)}` : ""}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <p
+                        className="font-extrabold text-[16px] whitespace-nowrap tabular-nums"
+                        style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                      >
+                        {shortMoney(entry.item.price)}
+                      </p>
+                      <div className="flex flex-col gap-1">
+                        <button
+                          onClick={() => openEdit(entry)}
+                          className="w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-95"
+                          style={{ backgroundColor: CN.canvas, color: CN.ink }}
+                          aria-label={t("adv_edit_title")}
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDelete(entry)}
+                          className="w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-95"
+                          style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                          aria-label="Xóa"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Shared participants & headcount breakdown */}
+                  <div
+                    className="rounded-[16px] px-3 py-2 space-y-1.5"
+                    style={{ backgroundColor: CN.canvas }}
+                  >
+                    <p
+                      className="text-[11.5px] font-extrabold tabular-nums"
+                      style={{ color: CN.accent, fontFamily: CN.fontRounded }}
+                    >
+                      Ứng chung · {meta.totalPeople} {t("worker_unit_person")}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {meta.parts.map(p => (
+                        <span
+                          key={p.id}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-bold tabular-nums"
+                          style={{ backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
+                        >
+                          <PastelAvatar name={p.name} seed={p.id} size={16} />
+                          <span>{p.name}{meta.hasWeights ? ` (${p.count})` : ""}:</span>
+                          <span style={{ color: CN.accent }}>{shortMoney(p.shareAmt)}</span>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
+        </div>
       )}
 
-      {items.length === 0 && (
+      {totalItemCount === 0 && (
         <div
           className="rounded-[30px] p-8 text-center flex flex-col items-center gap-2"
           style={{ backgroundColor: CN.surface }}
@@ -871,18 +1084,18 @@ export default function AdvancesPage() {
 
       {/* Edit Dialog */}
       <AnimatePresence>
-        {editingItem && (
+        {editingEntry && (
           <>
             <motion.div
               initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setEditingItem(null)}
+              onClick={() => setEditingEntry(null)}
               className="fixed inset-0 z-40"
               style={{ backgroundColor: "rgba(21,23,28,0.4)", backdropFilter: "blur(4px)" }}
             />
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 320 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-10"
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-10 max-h-[85vh] overflow-y-auto"
               style={{ backgroundColor: CN.surface }}
             >
               <div className="flex justify-center pb-3">
@@ -893,7 +1106,7 @@ export default function AdvancesPage() {
                   {t("adv_edit_title")}
                 </h3>
                 <button
-                  onClick={() => setEditingItem(null)}
+                  onClick={() => setEditingEntry(null)}
                   className="w-9 h-9 rounded-full flex items-center justify-center"
                   style={{ backgroundColor: CN.well, color: CN.ink }}
                 >
@@ -928,6 +1141,35 @@ export default function AdvancesPage() {
                     style={{ backgroundColor: CN.canvas, color: CN.ink }}
                   />
                 </div>
+
+                {(gardenOwners as any[])?.length > 0 && (
+                  <div className="rounded-[22px] p-3.5 space-y-2" style={{ backgroundColor: CN.canvas }}>
+                    <p className="text-[12.5px] font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                      {t("adv_owner_label")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {(gardenOwners as any[]).map((g: any) => {
+                        const selected = editOwnerId === g.id;
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => setEditOwnerId(g.id)}
+                            className="pl-2.5 pr-3.5 py-1.5 rounded-full text-[13.5px] font-bold flex items-center gap-1.5 transition-transform active:scale-[0.96]"
+                            style={{
+                              backgroundColor: selected ? CN.ink : CN.surface,
+                              color: selected ? CN.inkInverse : CN.ink,
+                              fontFamily: CN.fontRounded,
+                            }}
+                          >
+                            <PastelAvatar name={g.name} seed={`g-${g.id}`} size={20} />
+                            <span>{g.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {(workers as any[])?.length > 1 && (
                   <div className="rounded-[22px] p-3.5 space-y-2" style={{ backgroundColor: CN.canvas }}>

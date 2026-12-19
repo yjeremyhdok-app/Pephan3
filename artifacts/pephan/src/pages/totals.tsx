@@ -24,6 +24,43 @@ import { getRecordTotalBags, normalizeBagValue, formatBagCount } from "@/lib/loc
 import { SwitchFAB, GardenSwitchFAB } from "@/components/SwitchFAB";
 import { computeAdvanceShare } from "@/lib/advance-share";
 
+function WorkerFabIcon({ active }: { active: boolean }) {
+  return (
+    <div
+      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-opacity"
+      style={{
+        backgroundColor: CN.ink,
+        color: CN.inkInverse,
+        opacity: active ? 1 : 0.45,
+      }}
+    >
+      <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="8" r="4.5" fill="currentColor" />
+        <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
+      </svg>
+    </div>
+  );
+}
+
+function OwnerFabIcon({ active }: { active: boolean }) {
+  return (
+    <div
+      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-opacity"
+      style={{
+        backgroundColor: CN.well,
+        color: CN.ink,
+        opacity: active ? 1 : 0.45,
+      }}
+    >
+      <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
+        <circle cx="11" cy="9.5" r="4" fill="currentColor" />
+        <path d="M4 20.5C4 17 7.13 14 11 14C14.87 14 18 17 18 20.5" fill="currentColor" />
+        <path d="M15 7.5L16 5L17.8 6.8L19.6 4.5L21 7V10H15V7.5Z" fill={CN.accent} />
+      </svg>
+    </div>
+  );
+}
+
 
 const _KHOAN_JOBS_KEY = "pephan_custom_hai_khoans";
 function _getCalcTypeForJob(key: string): string | undefined {
@@ -1022,7 +1059,7 @@ function LamCongTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <PastelAvatar name={getWorkerName(workerId)} size={36} />
+          <WorkerFabIcon active={Boolean(workerId)} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("worker_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getWorkerName(workerId)}</p>
@@ -1033,7 +1070,7 @@ function LamCongTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <PastelAvatar name={getOwnerName(gardenOwnerId)} size={36} />
+          <OwnerFabIcon active={Boolean(gardenOwnerId)} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("owner_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getOwnerName(gardenOwnerId)}</p>
@@ -2064,7 +2101,7 @@ function CombineTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <PastelAvatar name={getWorkerName(workerId)} size={36} />
+          <WorkerFabIcon active={Boolean(workerId)} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("worker_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getWorkerName(workerId)}</p>
@@ -2075,7 +2112,7 @@ function CombineTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <PastelAvatar name={getOwnerName(gardenOwnerId)} size={36} />
+          <OwnerFabIcon active={Boolean(gardenOwnerId)} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("owner_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getOwnerName(gardenOwnerId)}</p>
@@ -3203,7 +3240,7 @@ function HaiKhoanTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <PastelAvatar name={getWorkerName(workerId)} size={36} />
+          <WorkerFabIcon active={Boolean(workerId)} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>
               {calcType === "san_luong_kg" ? t("worker_label_khoan") : _isHoLike(calcType) ? t("doi_label") : calcType === "sao_hecta" ? t("doi_lam_label") : t(isCustomJob ? "worker_label_khoan" : "worker_label")}
@@ -3216,7 +3253,7 @@ function HaiKhoanTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <PastelAvatar name={getOwnerName(gardenOwnerId)} size={36} />
+          <OwnerFabIcon active={Boolean(gardenOwnerId)} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>
               {_isHoLike(calcType) ? t("garden_label_lc") : calcType === "sao_hecta" ? t("lc_owner_fallback") : t("garden_label")}
