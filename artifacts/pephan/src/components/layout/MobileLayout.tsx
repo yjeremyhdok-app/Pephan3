@@ -663,13 +663,6 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
           </AnimatePresence>
         </main>
 
-        {/* ── Bottom Canvas Fade (110px per DESIGN.md) ─────────── */}
-        <div
-          className="pointer-events-none fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-xl lg:max-w-2xl z-20 no-print cn-dock-fade"
-          style={{ height: 108 }}
-          aria-hidden="true"
-        />
-
         {/* ── Signature Corner Nook Split Floating Dock ────────── */}
         <motion.nav
           className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md md:max-w-xl lg:max-w-2xl z-30 no-print px-5"

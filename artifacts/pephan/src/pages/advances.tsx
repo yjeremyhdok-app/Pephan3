@@ -90,6 +90,7 @@ export default function AdvancesPage() {
   const [addQuantity, setAddQuantity] = useState("");
   const [addPrice, setAddPrice] = useState("");
   const [addError, setAddError] = useState("");
+  const [addOwnerId, setAddOwnerId] = useState<number | null>(gardenOwnerId);
   const [addSharedWorkerIds, setAddSharedWorkerIds] = useState<number[]>([]);
   const [editSharedWorkerIds, setEditSharedWorkerIds] = useState<number[]>([]);
   const [workerHeadcounts, setWorkerHeadcounts] = useState<Record<number, number>>(() => loadWorkerHeadcounts());
@@ -161,7 +162,12 @@ export default function AdvancesPage() {
   const ownerName = (gardenOwners as any[])?.find((g: any) => g.id === gardenOwnerId)?.name || (gardenOwnerId ? `#${gardenOwnerId}` : t("not_selected"));
 
   const handleAdd = () => {
-    if (!validateSelection()) return;
+    if (!workersFetched || !gardensFetched) { showValidation(t("val_loading")); return; }
+    const targetOwnerId = addOwnerId ?? gardenOwnerId;
+    const targetOwner = (gardenOwners as any[])?.find((g: any) => g.id === targetOwnerId);
+    if (!targetOwnerId || !targetOwner) { setAddError(t("val_need_garden")); return; }
+    const saveTargets = addSharedWorkerIds.length > 0 ? addSharedWorkerIds : (workerId ? [workerId] : []);
+    if (saveTargets.length === 0) { setAddError(t("val_need_worker_lc")); return; }
     if (!addName.trim()) { setAddError(t("adv_err_name")); return; }
     if (!addPrice || isNaN(+addPrice) || +addPrice <= 0) { setAddError(t("adv_err_price")); return; }
     setAddError("");
@@ -181,13 +187,15 @@ export default function AdvancesPage() {
     };
 
     // Save to all selected workers' storage (shared advance)
-    const saveTargets = addSharedWorkerIds.length > 0 ? addSharedWorkerIds : (workerId ? [workerId] : []);
     for (const wid of saveTargets) {
-      const key = buildKey(gardenOwnerId, wid);
+      const key = buildKey(targetOwnerId, wid);
       const existing = loadItems(key);
       saveItems(key, [newItem, ...existing]);
     }
-    setItems(loadItems(storageKey));
+    const nextViewWorkerId = workerId && saveTargets.includes(workerId) ? workerId : saveTargets[0];
+    if (targetOwnerId !== gardenOwnerId) setGardenOwnerId(targetOwnerId);
+    if (nextViewWorkerId !== workerId) setWorkerId(nextViewWorkerId);
+    setItems(loadItems(buildKey(targetOwnerId, nextViewWorkerId)));
     setAddName("");
     setAddQuantity("");
     setAddPrice("");
@@ -427,55 +435,6 @@ export default function AdvancesPage() {
         )}
       </div>
 
-      {/* Context Selectors — borderless white cards with PastelAvatars */}
-      <div className="flex gap-2.5">
-        <button
-          onClick={() => setIsWorkerSheetOpen(true)}
-          className="flex-1 min-w-0 rounded-[26px] px-3 py-2.5 flex items-center gap-2.5 transition-transform active:scale-[0.97]"
-          style={{ backgroundColor: CN.surface }}
-        >
-          <PastelAvatar name={workerName} seed={workerId ?? "adv-w"} size={36} dimmed={!workerId} />
-          <div className="flex flex-col items-start min-w-0 flex-1">
-            <span
-              className="text-[11px] font-bold leading-none mb-1"
-              style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
-            >
-              {t("worker_label_lc")}
-            </span>
-            <span
-              className="text-[14px] font-extrabold truncate w-full text-left"
-              style={{ color: workerId ? CN.ink : CN.tertiary, fontFamily: CN.fontRounded }}
-            >
-              {workerName}
-            </span>
-          </div>
-          <ChevronDown className="w-4 h-4 shrink-0" style={{ color: CN.tertiary }} />
-        </button>
-
-        <button
-          onClick={() => setIsGardenSheetOpen(true)}
-          className="flex-1 min-w-0 rounded-[26px] px-3 py-2.5 flex items-center gap-2.5 transition-transform active:scale-[0.97]"
-          style={{ backgroundColor: CN.surface }}
-        >
-          <PastelAvatar name={ownerName} seed={gardenOwnerId ? `g-${gardenOwnerId}` : "adv-g"} size={36} dimmed={!gardenOwnerId} />
-          <div className="flex flex-col items-start min-w-0 flex-1">
-            <span
-              className="text-[11px] font-bold leading-none mb-1"
-              style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
-            >
-              {t("adv_owner_label")}
-            </span>
-            <span
-              className="text-[14px] font-extrabold truncate w-full text-left"
-              style={{ color: gardenOwnerId ? CN.ink : CN.tertiary, fontFamily: CN.fontRounded }}
-            >
-              {ownerName}
-            </span>
-          </div>
-          <ChevronDown className="w-4 h-4 shrink-0" style={{ color: CN.tertiary }} />
-        </button>
-      </div>
-
       {noSelection && (
         <div
           className="rounded-[22px] px-4 py-3 text-[13.5px] font-semibold"
@@ -609,8 +568,9 @@ export default function AdvancesPage() {
         </div>
         <button
           onClick={() => {
-            if (!validateSelection()) return;
+            if (!workersFetched || !gardensFetched) { showValidation(t("val_loading")); return; }
             setAddName(""); setAddQuantity(""); setAddPrice(""); setAddError("");
+            setAddOwnerId(gardenOwnerId ?? (gardenOwners as any[])?.[0]?.id ?? null);
             setAddSharedWorkerIds(workerId ? [workerId] : []);
             setAddSharedCounts({});
             setShowAddDialog(true);
@@ -737,7 +697,7 @@ export default function AdvancesPage() {
             <motion.div
               initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 320 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-10"
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-10 max-h-[85vh] overflow-y-auto"
               style={{ backgroundColor: CN.surface }}
             >
               <div className="flex justify-center pb-3">
@@ -784,6 +744,35 @@ export default function AdvancesPage() {
                     style={{ backgroundColor: CN.canvas, color: CN.ink }}
                   />
                 </div>
+
+                {(gardenOwners as any[])?.length > 0 && (
+                  <div className="rounded-[22px] p-3.5 space-y-2" style={{ backgroundColor: CN.canvas }}>
+                    <p className="text-[12.5px] font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                      {t("adv_owner_label")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {(gardenOwners as any[]).map((g: any) => {
+                        const selected = addOwnerId === g.id;
+                        return (
+                          <button
+                            key={g.id}
+                            type="button"
+                            onClick={() => setAddOwnerId(g.id)}
+                            className="pl-2.5 pr-3.5 py-1.5 rounded-full text-[13.5px] font-bold flex items-center gap-1.5 transition-transform active:scale-[0.96]"
+                            style={{
+                              backgroundColor: selected ? CN.ink : CN.surface,
+                              color: selected ? CN.inkInverse : CN.ink,
+                              fontFamily: CN.fontRounded,
+                            }}
+                          >
+                            <PastelAvatar name={g.name} seed={`g-${g.id}`} size={20} />
+                            <span>{g.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {(workers as any[])?.length > 1 && (
                   <div className="rounded-[22px] p-3.5 space-y-2" style={{ backgroundColor: CN.canvas }}>
