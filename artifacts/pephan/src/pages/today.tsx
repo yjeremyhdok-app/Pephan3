@@ -477,10 +477,19 @@ function SecondaryJobDialog({
                     {col.map((val, rIdx) => (
                       <input
                         key={`s-${cIdx}-${rIdx}`}
-                        type="number"
+                        type="text"
                         inputMode="numeric"
+                        pattern="[0-9]*"
+                        autoComplete="off"
                         value={val || ''}
-                        onChange={(e) => updateCell(cIdx, rIdx, +e.target.value)}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, "");
+                          updateCell(cIdx, rIdx, digits ? Number(digits) : 0);
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.ctrlKey || e.metaKey || e.altKey) return;
+                          if (e.key.length === 1 && !/[0-9]/.test(e.key)) e.preventDefault();
+                        }}
                         className="w-full h-9 text-center text-[15px] font-bold tabular-nums rounded-[11px] outline-none transition-all"
                         style={{ background: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
                         onFocus={e => { e.target.style.boxShadow = `0 0 0 2px ${CN.ink}`; }}
@@ -2099,8 +2108,16 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                               : null;
                           return (
                             <div key={`cell-${cIdx}-${rIdx}`} className="relative">
-                              <input type="number" value={val || ''}
-                                onChange={(e) => updateCell(cIdx, rIdx, +e.target.value)}
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                pattern="[0-9]*"
+                                autoComplete="off"
+                                value={val || ''}
+                                onChange={(e) => {
+                                  const digits = e.target.value.replace(/\D/g, "");
+                                  updateCell(cIdx, rIdx, digits ? Number(digits) : 0);
+                                }}
                                 data-col={cIdx} data-row={rIdx}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
@@ -2117,7 +2134,10 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                                         : document.querySelector<HTMLInputElement>(`input[data-col="${nextCol}"][data-row="0"]`);
                                       next?.focus();
                                     }
+                                    return;
                                   }
+                                  if (e.ctrlKey || e.metaKey || e.altKey) return;
+                                  if (e.key.length === 1 && !/[0-9]/.test(e.key)) e.preventDefault();
                                 }}
                                 className="w-full h-9 text-center text-[15px] font-bold tabular-nums rounded-[11px] outline-none transition-all"
                                 style={{

@@ -506,9 +506,11 @@ button:focus-visible {
     overflow: visible !important;
     box-shadow: none !important;
   }
-  .pephan-stage {
+  .pephan-stage,
+  .pephan-stage > div {
     position: static !important;
     display: block !important;
+    height: auto !important;
     overflow: visible !important;
   }
   .pephan-phone main {

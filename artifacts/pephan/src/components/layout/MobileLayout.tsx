@@ -186,6 +186,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
   const [editNameDraft, setEditNameDraft] = useState("");
   const [toastMessage] = useState<string | null>(null);
   const [tabBarVisible, setTabBarVisible] = useState(true);
+  const [pillsVisible, setPillsVisible] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [dismissedBubbleId, setDismissedBubbleId] = useState<string | null>(null);
@@ -232,6 +233,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
   const bubbleVisible = firstReminder !== null && firstReminder.id !== dismissedBubbleId;
   const mainRef = useRef<HTMLElement>(null);
   const lastScrollY = useRef(0);
+  const pillsLockUntil = useRef(0);
 
   useEffect(() => {
     setReminders(inlineReminders.map(r => ({
@@ -270,6 +272,8 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
     setIsWorkerSheetOpen(false);
     setIsGardenSheetOpen(false);
     setTabBarVisible(true);
+    setPillsVisible(true);
+    lastScrollY.current = 0;
     if (mainRef.current) mainRef.current.scrollTop = 0;
   }, [location]);
 
@@ -278,11 +282,26 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
     if (!el) return;
     const onScroll = () => {
       const y = el.scrollTop;
+      const delta = y - lastScrollY.current;
       setScrolled(y > 16);
-      if (y <= 40 || y < lastScrollY.current) {
+      if (y <= 32) {
         setTabBarVisible(true);
-      } else {
-        setTabBarVisible(false);
+        setPillsVisible(true);
+        pillsLockUntil.current = 0;
+      } else if (Date.now() >= pillsLockUntil.current) {
+        if (delta > 8 && y > 40) {
+          setTabBarVisible(false);
+          setPillsVisible((prev) => {
+            if (prev) pillsLockUntil.current = Date.now() + 260;
+            return false;
+          });
+        } else if (delta < -8) {
+          setTabBarVisible(true);
+          setPillsVisible((prev) => {
+            if (!prev) pillsLockUntil.current = Date.now() + 260;
+            return true;
+          });
+        }
       }
       lastScrollY.current = y;
     };
@@ -443,7 +462,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
         {/* ── Corner Nook Top Bar (flat mist canvas + 44px white discs) ── */}
         <header
           className={cn(
-            "shrink-0 px-5 pt-3 pb-2.5 z-[110] flex flex-col gap-2.5 no-print landscape:pt-1.5 landscape:pb-1.5 landscape:gap-1.5 transition-colors duration-200 relative",
+            "shrink-0 px-5 pt-3 pb-2.5 z-[110] flex flex-col no-print landscape:pt-1.5 landscape:pb-1.5 transition-colors duration-200 relative",
           )}
           style={{
             backgroundColor: CN.canvas,
@@ -577,9 +596,19 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
             </div>
           </div>
 
-          {/* Row 2 on Today: Borderless white Worker & Garden selector pills with PastelAvatars */}
+          {/* Row 2 on Today: Collapsible borderless white Worker & Garden selector pills */}
           {isToday && !showSearchOverlay && (!khoanCalcType || khoanCalcType === "kg" || khoanCalcType === "sao_hecta") && (
-            <div className="flex gap-2.5 landscape:gap-2">
+            <div
+              aria-hidden={!pillsVisible}
+              className={cn(
+                "grid transition-[grid-template-rows,opacity,transform,padding-top] duration-200 ease-out",
+                pillsVisible
+                  ? "grid-rows-[1fr] opacity-100 translate-y-0 pt-2.5 landscape:pt-1.5"
+                  : "grid-rows-[0fr] opacity-0 -translate-y-2 pt-0 pointer-events-none",
+              )}
+            >
+              <div className="overflow-hidden">
+                <div className="flex gap-2.5 landscape:gap-2">
               <div
                 data-tour-step="step-worker"
                 className="pephan-worker-pill flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
@@ -651,7 +680,9 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                   >
                     {activeGarden?.name || t("not_selected")}
                   </span>
+                  </div>
                 </div>
+              </div>
               </div>
             </div>
           )}
