@@ -378,11 +378,11 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div
-      className="pephan-stage w-full flex items-stretch justify-center"
+      className="pephan-stage w-full h-full flex items-stretch justify-center overflow-hidden"
       style={{ backgroundColor: CN.canvas }}
     >
       <div
-        className="w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl h-[100dvh] relative pephan-phone flex flex-col print-container overflow-hidden"
+        className="w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl h-full relative pephan-phone flex flex-col print-container overflow-hidden"
         style={{ backgroundColor: CN.canvas }}
       >
         {/* Swipe-back edge indicator */}
@@ -443,7 +443,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
         {/* ── Corner Nook Top Bar (flat mist canvas + 44px white discs) ── */}
         <header
           className={cn(
-            "px-5 pt-3 pb-2.5 z-[110] flex flex-col gap-2.5 no-print landscape:pt-1.5 landscape:pb-1.5 landscape:gap-1.5 transition-colors duration-200 relative",
+            "shrink-0 px-5 pt-3 pb-2.5 z-[110] flex flex-col gap-2.5 no-print landscape:pt-1.5 landscape:pb-1.5 landscape:gap-1.5 transition-colors duration-200 relative",
           )}
           style={{
             backgroundColor: CN.canvas,
@@ -660,7 +660,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
         {/* ── Main Scroll Area ──────────────────────────────────── */}
         <main
           ref={mainRef}
-          className="flex-1 overflow-y-auto overflow-x-hidden hide-scrollbar relative z-0"
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain hide-scrollbar relative z-0"
           style={{
             backgroundColor: CN.canvas,
             paddingBottom: "calc(120px + env(safe-area-inset-bottom, 0px))",
