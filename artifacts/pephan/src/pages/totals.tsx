@@ -22,6 +22,7 @@ import { CN } from "@/theme/cornerNook";
 import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
 import { getRecordTotalBags, normalizeBagValue, formatBagCount } from "@/lib/local-db";
 import { SwitchFAB, GardenSwitchFAB } from "@/components/SwitchFAB";
+import { computeAdvanceShare } from "@/lib/advance-share";
 
 
 const _KHOAN_JOBS_KEY = "pephan_custom_hai_khoans";
@@ -279,10 +280,7 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
   const advanceItems   = (singleWorkerId && singleOwnerId)
     ? loadAdvancesItemsForPair(singleOwnerId, singleWorkerId)
     : [];
-  const getAdvanceShare = (item: AdvanceItem) =>
-    item.sharedWorkerIds && item.sharedWorkerIds.length > 1
-      ? Math.round(item.price / item.sharedWorkerIds.length)
-      : item.price;
+  const getAdvanceShare = (item: AdvanceItem) => computeAdvanceShare(item, singleWorkerId).shareAmt;
   const advancesTotal = advanceItems
     .filter(i => selectedDeductIds.has(i.id))
     .reduce((s, i) => s + getAdvanceShare(i), 0);
@@ -600,8 +598,8 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
                   <div className="space-y-2 max-h-52 overflow-y-auto">
                     {advanceItems.map(item => {
                       const checked = selectedDeductIds.has(item.id);
-                      const shareCount = item.sharedWorkerIds?.length ?? 1;
-                      const shareAmt = shareCount > 1 ? Math.round(item.price / shareCount) : item.price;
+                      const share = computeAdvanceShare(item, singleWorkerId);
+                      const shareAmt = share.shareAmt;
                       return (
                         <button key={item.id} onClick={() => toggleDeductItem(item.id)}
                           className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all text-left",
@@ -612,15 +610,15 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="font-semibold text-gray-800 text-sm truncate">{item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}</p>
-                              {shareCount > 1 && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">÷{shareCount}</span>}
+                              {share.isShared && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">{share.hasWeights ? `${share.workerParts}/${share.totalParts}` : `÷${share.totalParts}`}</span>}
                             </div>
                             <p className="text-xs text-gray-400">{item.date}</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className={cn("font-bold whitespace-nowrap text-sm", checked ? "text-rose-600" : "text-gray-700")}>
-                              {(shareAmt / 1000).toLocaleString("vi-VN")}k
+                              {(shareAmt / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k
                             </p>
-                            {shareCount > 1 && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
+                            {share.isShared && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
                           </div>
                         </button>
                       );
@@ -643,7 +641,7 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
   );
 }
 
-type AdvanceItem = { id: string; name: string; quantity: number; price: number; date: string; sharedWorkerIds?: number[]; };
+type AdvanceItem = { id: string; name: string; quantity: number; price: number; date: string; sharedWorkerIds?: number[]; sharedWorkerCounts?: Record<number, number>; };
 
 function loadAdvancesItemsForPair(ownerId: number | null, workerId: number | null): AdvanceItem[] {
   try {
@@ -727,10 +725,7 @@ function LamCongTotals() {
     (gardenOwners as any[])?.find((g: any) => g.id === id)?.name || (id ? `${t("lc_owner_fallback")} #${id}` : t("not_selected"));
 
   const advanceItems = loadAdvancesItemsForPair(printOwnerId, printWorkerId);
-  const getItemShare = (item: AdvanceItem) =>
-    item.sharedWorkerIds && item.sharedWorkerIds.length > 1
-      ? Math.round(item.price / item.sharedWorkerIds.length)
-      : item.price;
+  const getItemShare = (item: AdvanceItem) => computeAdvanceShare(item, printWorkerId).shareAmt;
   const advancesTotal = advanceItems
     .filter(i => selectedDeductIds.has(i.id))
     .reduce((s, i) => s + getItemShare(i), 0);
@@ -1310,8 +1305,8 @@ function LamCongTotals() {
                   <div className="space-y-2 max-h-52 overflow-y-auto">
                     {advanceItems.map(item => {
                       const checked = selectedDeductIds.has(item.id);
-                      const shareCount = item.sharedWorkerIds?.length ?? 1;
-                      const shareAmt = shareCount > 1 ? Math.round(item.price / shareCount) : item.price;
+                      const share = computeAdvanceShare(item, printWorkerId);
+                      const shareAmt = share.shareAmt;
                       return (
                         <button key={item.id} onClick={() => toggleDeductItem(item.id)}
                           className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all text-left",
@@ -1322,15 +1317,15 @@ function LamCongTotals() {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="font-semibold text-gray-800 text-sm truncate">{item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}</p>
-                              {shareCount > 1 && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">÷{shareCount}</span>}
+                              {share.isShared && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">{share.hasWeights ? `${share.workerParts}/${share.totalParts}` : `÷${share.totalParts}`}</span>}
                             </div>
                             <p className="text-xs text-gray-400">{item.date}</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className={cn("font-bold whitespace-nowrap text-sm", checked ? "text-rose-600" : "text-gray-700")}>
-                              {(shareAmt / 1000).toLocaleString("vi-VN")}k
+                              {(shareAmt / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k
                             </p>
-                            {shareCount > 1 && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
+                            {share.isShared && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
                           </div>
                         </button>
                       );
@@ -2270,7 +2265,8 @@ function HaiKhoanTotals() {
   const [showRankingDialog, setShowRankingDialog] = useState(false);
   const [rankingJobFilter, setRankingJobFilter] = useState<"hai_ca_phe" | "hai_tieu" | "lam_cong">("hai_ca_phe");
   const [rankingOwnerId, setRankingOwnerId] = useState<number | null>(null);
-  const [rankingDateFilter, setRankingDateFilter] = useState<"today" | "all">("today");
+  const [rankingDateFilter, setRankingDateFilter] = useState<"today" | "all" | "custom">("today");
+  const [rankingCustomDate, setRankingCustomDate] = useState<string>(() => format(new Date(), "yyyy-MM-dd"));
   const [showReconcileDialog, setShowReconcileDialog] = useState(false);
   const [reconcileOwnerId, setReconcileOwnerId] = useState<number | null>(null);
   const [reconcileWorkerId, setReconcileWorkerId] = useState<number | null>(null);
@@ -2388,10 +2384,7 @@ function HaiKhoanTotals() {
     (gardenOwners as any[])?.find((g: any) => g.id === id)?.name || (id ? `${t("garden_label")} #${id}` : t("not_selected"));
 
   const advanceItems = loadAdvancesItemsForPair(printOwnerId, printWorkerId);
-  const getItemShare = (item: AdvanceItem) =>
-    item.sharedWorkerIds && item.sharedWorkerIds.length > 1
-      ? Math.round(item.price / item.sharedWorkerIds.length)
-      : item.price;
+  const getItemShare = (item: AdvanceItem) => computeAdvanceShare(item, printWorkerId).shareAmt;
   const advancesTotal = advanceItems
     .filter(i => selectedDeductIds.has(i.id))
     .reduce((s, i) => s + getItemShare(i), 0);
@@ -2490,6 +2483,7 @@ function HaiKhoanTotals() {
     if (!showRankingDialog) return [];
     const uid = (() => { try { return localStorage.getItem("pephan_current_uid") || "guest"; } catch { return "guest"; } })();
     const todayStr = format(new Date(), "yyyy-MM-dd");
+    const activeDate = rankingDateFilter === "today" ? todayStr : rankingDateFilter === "custom" ? rankingCustomDate : null;
     const workerList = (workers as any[]) ?? [];
     if (rankingJobFilter === "lam_cong") {
       return workerList.map(w => {
@@ -2498,7 +2492,7 @@ function HaiKhoanTotals() {
         try { att = JSON.parse(localStorage.getItem(`pephan_lc_attendance_${uid}_${wid}`) || "{}"); } catch {}
         const salary = parseInt(localStorage.getItem(`pephan_lc_salary_${uid}_${wid}`) || "200", 10);
         const otRate = parseInt(localStorage.getItem(`pephan_lc_ot_${uid}_${wid}`) || "0", 10);
-        const entries = Object.entries(att).filter(([dateKey]) => rankingDateFilter === "all" || dateKey === todayStr).map(([, d]) => d);
+        const entries = Object.entries(att).filter(([dateKey]) => activeDate === null || dateKey === activeDate).map(([, d]) => d);
         const days = entries.filter((d: any) => d.present || d.status === "worked").length;
         const otDays = entries.filter((d: any) => d.overtime).length;
         const income = days * salary * 1000 + otDays * otRate * 1000;
@@ -2509,7 +2503,7 @@ function HaiKhoanTotals() {
     const jt = isCustom ? (jobType ?? rankingJobFilter) : rankingJobFilter;
     const filtered = allDbRecords.filter(r => {
       const rjt = r.jobType || "hai_ca_phe";
-      const matchDate = rankingDateFilter === "all" || r.date === todayStr;
+      const matchDate = activeDate === null || r.date === activeDate;
       return rjt === jt && matchDate && (!rankingOwnerId || r.gardenOwnerId === rankingOwnerId) && (!isCustom || (r.calcType ?? null) === (calcType ?? null));
     });
     const byWorker = new Map<number, { totalKg: number; income: number | null }>();
@@ -2531,7 +2525,7 @@ function HaiKhoanTotals() {
       const p = priceStr ? parseFloat(priceStr) : null;
       return { workerId: wId, workerName, totalKg: agg.totalKg, income: p !== null ? agg.totalKg * p * 1000 : null, price: p, hasData: true };
     }).sort((a, b) => (b.income ?? -1) - (a.income ?? -1));
-  }, [showRankingDialog, rankingJobFilter, rankingOwnerId, rankingDateFilter, allDbRecords, workers, jobType, calcType]);
+  }, [showRankingDialog, rankingJobFilter, rankingOwnerId, rankingDateFilter, rankingCustomDate, allDbRecords, workers, jobType, calcType]);
 
   // ── Reconcile data computation ───────────────────────────
   const reconcileData = useMemo(() => {
@@ -2692,77 +2686,124 @@ function HaiKhoanTotals() {
     const workerName = getWorkerName(printWorkerId);
     const ownerName = getOwnerName(printOwnerId);
     const jobLabel = getJobDisplayLabel(jobType);
-    const rows = sortedRecords.map((r: any) => {
+    const esc = (s: string) =>
+      String(s ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    const safeWorkerName = esc(workerName);
+    const safeOwnerName = esc(ownerName);
+    const safeJobLabel = esc(jobLabel);
+    const unitLabel = _isHoLike(calcType)
+      ? (calcType === "bao" ? "bao" : calcType === "san_luong_kg" ? "kg" : "hố")
+      : calcType === "sao_hecta"
+        ? "sào"
+        : "kg";
+    const ownerLabel = isCustomJob ? "Chủ làm" : "Chủ vườn";
+    const workerLabel = isCustomJob ? "Tốp làm" : "Tốp hái";
+    const printDateStr = format(new Date(), "dd/MM/yyyy");
+
+    const buildDayBlock = (r: any, forceWide = false) => {
       const dateStr = format(parseISO(r.date), "dd/MM/yyyy");
       const dayIncome = _getRecordDayIncome(r, calcType, price);
+      const dayBags = _isHoLike(calcType) || calcType === "sao_hecta" ? 0 : getRecordTotalBags(r);
       const secJob = secJobByDate.get(r.date);
       const secKg = secJob ? calcSecondaryTotal(secJob.columns) : 0;
       const secIncome = secJob && secJob.price !== null ? secKg * (secJob.price ?? 0) * 1000 : 0;
-      const secRow = secIncome > 0
-        ? `<tr style="background:#f5f3ff">
-            <td style="font-size:11px;color:#7c3aed">${dateStr} (${secJob?.name || "Việc phụ"})</td>
-            <td style="font-size:11px">${secKg.toLocaleString("vi-VN")} kg</td>
-            <td style="font-size:11px">${secJob?.price} nghìn/kg</td>
-            <td style="font-size:11px;color:#7c3aed">+${secIncome.toLocaleString("vi-VN")} đ</td>
-          </tr>`
+      const secLine = secIncome > 0
+        ? `<div class="sec-note">+ Việc phụ (${esc(secJob?.name || "Việc phụ")}): ${secKg.toLocaleString("vi-VN")} kg × ${secJob?.price} nghìn/kg = <strong>+${secIncome.toLocaleString("vi-VN")} đ</strong></div>`
         : "";
+
       const _viUnit = calcType === "bao" ? "bao" : calcType === "san_luong_kg" ? "kg" : "hố";
-      const quantityDisplay = _isHoLike(calcType)
+      const quantitySummary = _isHoLike(calcType)
         ? (() => { const ex = _loadKhoanExtra(r.jobType, r.workerId, r.gardenOwnerId, r.date, calcType); return `${(ex.holeCount ?? r.totalKg).toLocaleString("vi-VN")} ${_viUnit}`; })()
         : calcType === "sao_hecta"
           ? (() => { const ex = _loadKhoanExtra(r.jobType, r.workerId, r.gardenOwnerId, r.date, calcType); return `${(ex.areaValue ?? r.totalKg).toLocaleString("vi-VN")} sào`; })()
-          : (() => { const bags = getRecordTotalBags(r); return `${r.totalKg.toLocaleString("vi-VN")} kg${bags > 0 ? ` (${bags.toLocaleString("vi-VN")} bao)` : ""}`; })();
-      const priceDisplay = _isHoLike(calcType)
-        ? (() => { const ex = _loadKhoanExtra(r.jobType, r.workerId, r.gardenOwnerId, r.date, calcType); return `${ex.pricePerHole ?? 0}k/${_viUnit}`; })()
-        : calcType === "sao_hecta"
-          ? (() => { const ex = _loadKhoanExtra(r.jobType, r.workerId, r.gardenOwnerId, r.date, calcType); return `${ex.pricePerArea ?? price}k/sào`; })()
-          : `${price} nghìn/kg`;
-      return `
-        <tr>
-          <td>${dateStr}</td>
-          <td>${quantityDisplay}</td>
-          <td>${priceDisplay}</td>
-          <td>${dayIncome.toLocaleString("vi-VN")} đ</td>
-        </tr>${secRow}`;
-    }).join("");
+          : `${r.totalKg.toLocaleString("vi-VN")} kg${dayBags > 0 ? ` (${formatBagCount(dayBags)} bao)` : ""}`;
 
-    const deductRow = advancesTotal > 0
-      ? `<tr style="color:#dc2626"><td colspan="3" style="text-align:right;font-style:italic">Trừ ứng tiền</td><td>-${advancesTotal.toLocaleString("vi-VN")} đ</td></tr>`
-      : "";
+      const cols: number[][] = Array.isArray(r.columns) ? r.columns : [];
+      let runningIdx = 0;
+      const stacks = cols
+        .map((rawCol, ci) => {
+          const col = Array.isArray(rawCol) ? rawCol : [];
+          const items: { idx: number; kg: number; bagWeight: number | null }[] = [];
+          for (let ri = 0; ri < col.length; ri++) {
+            const val = col[ri];
+            if (val != null && val !== 0) {
+              runningIdx++;
+              const rawBag = normalizeBagValue(r.colCellBags?.[ci]?.[ri]);
+              items.push({
+                idx: runningIdx,
+                kg: val,
+                bagWeight: rawBag > 0 && rawBag !== 1 ? rawBag : null,
+              });
+            }
+          }
+          const sum = items.reduce((s, it) => s + it.kg, 0);
+          const colBag = _isHoLike(calcType) || calcType === "sao_hecta" ? 0 : normalizeBagValue(r.colBags?.[ci]);
+          return { items, sum, colBag };
+        })
+        .filter(st => st.items.length > 0);
+
+      const stacksHtml = stacks.length > 0
+        ? `<div class="stacks-wrap">${stacks.map(st => `
+            <div class="num-stack">
+              ${st.items.map(c => `
+                <div class="num-row">
+                  <span class="num-idx">${c.idx}.</span>
+                  <span class="num-val">${c.kg.toLocaleString("vi-VN")}</span>
+                  <span class="num-note">${c.bagWeight !== null ? `(${formatBagCount(c.bagWeight)})` : ""}</span>
+                </div>`).join("")}
+              <div class="num-rule"></div>
+              <div class="num-row num-sum-row">
+                <span class="num-idx"></span>
+                <span class="num-sum">${st.sum.toLocaleString("vi-VN")}</span>
+                <span class="num-note">${st.colBag > 0 ? `${formatBagCount(st.colBag)} bao` : ""}</span>
+              </div>
+            </div>`).join("")}</div>`
+        : `<div class="cells-empty">Không có ô số kg chi tiết</div>`;
+
+      const isWide = forceWide || stacks.length >= 4;
+      return `
+        <div class="day-card${isWide ? " day-card-wide" : ""}">
+          <div class="day-head">
+            <span class="day-date">Ngày ${dateStr}</span>
+            <span class="day-owner">${ownerLabel}: <strong>${safeOwnerName}</strong></span>
+          </div>
+          ${stacksHtml}
+          <div class="day-total">
+            <span class="day-total-qty">Tổng ngày: <strong>${quantitySummary}</strong></span>
+            <span class="day-total-money">${dayIncome.toLocaleString("vi-VN")} đ</span>
+          </div>
+          ${secLine}
+        </div>`;
+    };
+
+    // Split records into pages of max 6 days each (3 balanced rows of 2)
+    const DAYS_PER_PAGE = 6;
+    const dayPages: any[][] = [];
+    for (let i = 0; i < sortedRecords.length; i += DAYS_PER_PAGE) {
+      dayPages.push(sortedRecords.slice(i, i + DAYS_PER_PAGE));
+    }
+    if (dayPages.length === 0) dayPages.push([]);
+    const totalPages = dayPages.length;
 
     // — Secondary job section —
     const secDays = Array.from(secJobByDate.entries()).filter(([, sec]) => sec && sec.price !== null);
     const secSection = secDays.length > 0
-      ? `<h3 style="margin-top:22px;margin-bottom:6px;font-size:13px;color:#7c3aed;border-bottom:1px solid #ede9fe;padding-bottom:4px">Việc phụ (${secDays.length} ngày) — Tổng: ${secTotalIncome.toLocaleString("vi-VN")} đ</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Ngày</th>
-        <th>Tên việc phụ</th>
-        <th>Số kg</th>
-        <th>Đơn giá</th>
-        <th>Thành tiền</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${secDays.map(([date, sec]) => {
-        const dateStr = format(parseISO(date), "dd/MM/yyyy");
-        const kg = calcSecondaryTotal(sec!.columns);
-        const inc = kg * (sec!.price ?? 0) * 1000;
-        return `<tr>
-          <td>${dateStr}</td>
-          <td style="color:#7c3aed">${sec!.name || "Việc phụ"}</td>
-          <td>${kg.toLocaleString("vi-VN")} kg</td>
-          <td>${sec!.price} nghìn/kg</td>
-          <td style="color:#7c3aed;font-weight:bold">+${inc.toLocaleString("vi-VN")} đ</td>
-        </tr>`;
-      }).join("")}
-      <tr style="background:#f5f3ff">
-        <td colspan="4" style="text-align:right;font-weight:bold">Tổng việc phụ</td>
-        <td style="color:#7c3aed;font-weight:bold">+${secTotalIncome.toLocaleString("vi-VN")} đ</td>
-      </tr>
-    </tbody>
-  </table>`
+      ? `<div class="extra-section">
+          <div class="extra-title" style="color:#6d28d9;border-color:#ddd6fe">Việc phụ (${secDays.length} ngày) — Tổng: ${secTotalIncome.toLocaleString("vi-VN")} đ</div>
+          ${secDays.map(([date, sec]) => {
+            const dateStr = format(parseISO(date), "dd/MM/yyyy");
+            const kg = calcSecondaryTotal(sec!.columns);
+            const inc = kg * (sec!.price ?? 0) * 1000;
+            return `<div class="extra-row">
+              <span>${dateStr} · ${esc(sec!.name || "Việc phụ")} (${kg.toLocaleString("vi-VN")} kg × ${sec!.price}k)</span>
+              <strong style="color:#6d28d9">+${inc.toLocaleString("vi-VN")} đ</strong>
+            </div>`;
+          }).join("")}
+        </div>`
       : "";
 
     // — Hái ngày section —
@@ -2770,7 +2811,7 @@ function HaiKhoanTotals() {
     let ngaySummaryHalfCount = 0, ngaySummaryHalfIncome = 0;
     let ngaySummaryCustomCount = 0, ngaySummaryCustomIncome = 0;
 
-    const ngayRows = ngayWorkedEntries.length > 0
+    const ngayRowsHtml = ngayWorkedEntries.length > 0
       ? ngayWorkedEntries.map(([date, entry]) => {
           const dateStr = format(parseISO(date), "dd/MM/yyyy");
           const wc = entry.workerCount ?? 1;
@@ -2778,12 +2819,10 @@ function HaiKhoanTotals() {
           const dayOtRate = (entry as any).overtimeRateSnapshot ?? overtimeRate;
           const customH = (entry as any).customHours as number | undefined;
           const otHours = entry.overtimeHours ?? 0;
-          const hasCustomSalary = (entry as any).adminSalarySnapshot !== undefined && (entry as any).adminSalarySnapshot !== adminSalary;
-          const hasCustomOtRate = (entry as any).overtimeRateSnapshot !== undefined && (entry as any).overtimeRateSnapshot !== overtimeRate;
 
           const slotsTotal = calcSlotsTotalIncome(date, wc, daySalary, dayOtRate);
           let dayInc: number;
-          let detailLines: string[] = [];
+          const detailLines: string[] = [];
 
           if (slotsTotal > 0) {
             dayInc = slotsTotal;
@@ -2791,174 +2830,301 @@ function HaiKhoanTotals() {
             groups.forEach(g => {
               if (g.hours < 8) {
                 const label = g.hours === 4 ? "½ ngày (4h)" : `${g.hours}h tùy chỉnh`;
-                detailLines.push(`${g.count} ${t("worker_unit_person")} × ${label} × ${daySalary}k → ${g.total.toLocaleString("vi-VN")} đ`);
+                detailLines.push(`${g.count} ${t("worker_unit_person")} × ${label} × ${daySalary}k`);
                 if (g.hours === 4) { ngaySummaryHalfCount += g.count; ngaySummaryHalfIncome += g.total; }
                 else { ngaySummaryCustomCount += g.count; ngaySummaryCustomIncome += g.total; }
               } else if (g.overtimeHours > 0) {
-                detailLines.push(`${g.count} ${t("worker_unit_person")} × ngày + ${t("ot_abbr")} ${g.overtimeHours}h × ${dayOtRate}k → ${g.total.toLocaleString("vi-VN")} đ`);
+                detailLines.push(`${g.count} ${t("worker_unit_person")} × ngày + ${t("ot_abbr")} ${g.overtimeHours}h × ${dayOtRate}k`);
                 ngaySummaryTotalOtHours += g.overtimeHours * g.count;
                 ngaySummaryOtIncome += g.count * g.overtimeHours * dayOtRate * 1000;
               } else {
-                detailLines.push(`${g.count} ${t("worker_unit_person")} × ngày đầy đủ × ${daySalary}k → ${g.total.toLocaleString("vi-VN")} đ`);
+                detailLines.push(`${g.count} ${t("worker_unit_person")} × ngày × ${daySalary}k`);
               }
             });
           } else if (customH !== undefined) {
             const inc = ((daySalary / 8) * customH * 1000) * wc;
             dayInc = inc;
             const label = customH === 4 ? "½ ngày (4h)" : `${customH}h tùy chỉnh`;
-            detailLines.push(`${wc} ${t("worker_unit_person")} × ${label} × ${daySalary}k → ${inc.toLocaleString("vi-VN")} đ`);
+            detailLines.push(`${wc} ${t("worker_unit_person")} × ${label} × ${daySalary}k`);
             if (customH === 4) { ngaySummaryHalfCount += wc; ngaySummaryHalfIncome += inc; }
             else { ngaySummaryCustomCount += wc; ngaySummaryCustomIncome += inc; }
           } else {
             const baseInc = daySalary * 1000 * wc;
             const otInc = dayOtRate * otHours * 1000 * wc;
             dayInc = baseInc + otInc;
-            detailLines.push(`${wc} ${t("worker_unit_person")} × ngày đầy đủ × ${daySalary}k → ${baseInc.toLocaleString("vi-VN")} đ`);
+            detailLines.push(`${wc} ${t("worker_unit_person")} × ngày × ${daySalary}k`);
             if (otHours > 0) {
-              detailLines.push(`${wc} ${t("worker_unit_person")} × ${t("ot_abbr")} ${otHours}h × ${dayOtRate}k → +${otInc.toLocaleString("vi-VN")} đ`);
+              detailLines.push(`${t("ot_abbr")} ${otHours}h × ${dayOtRate}k`);
               ngaySummaryTotalOtHours += otHours * wc;
               ngaySummaryOtIncome += otInc;
             }
           }
 
-          const customTags = [
-            hasCustomSalary ? `<span style="font-size:10px;background:#ede9fe;color:#7c3aed;padding:1px 5px;border-radius:4px;margin-left:3px">★ lương ${daySalary}k</span>` : "",
-            hasCustomOtRate ? `<span style="font-size:10px;background:#ede9fe;color:#7c3aed;padding:1px 5px;border-radius:4px;margin-left:3px">${t("ot_abbr")} ${dayOtRate}k/h</span>` : "",
-          ].join("");
-
-          return `<tr>
-            <td>${dateStr}${customTags}</td>
-            <td>${wc} ${t("worker_unit_person")}</td>
-            <td style="font-size:11px;text-align:left;line-height:1.6">${detailLines.join("<br>")}</td>
-            <td style="font-weight:bold">${dayInc.toLocaleString("vi-VN")} đ</td>
-          </tr>`;
+          return `<div class="extra-row">
+            <span><strong>${dateStr}</strong> · ${esc(detailLines.join(" | "))}</span>
+            <strong>${dayInc.toLocaleString("vi-VN")} đ</strong>
+          </div>`;
         }).join("")
       : "";
 
-    const ngaySummaryRows = [
-      ngaySummaryOtIncome > 0 ? `<tr style="background:#fef3c7"><td colspan="2" style="text-align:right;font-style:italic">Tổng tăng ca (${ngaySummaryTotalOtHours}h)</td><td style="text-align:right;color:#d97706;font-weight:bold">+${ngaySummaryOtIncome.toLocaleString("vi-VN")} đ</td></tr>` : "",
-      ngaySummaryHalfIncome > 0 ? `<tr style="background:#e0f2fe"><td colspan="2" style="text-align:right;font-style:italic">Tổng ½ ngày (${ngaySummaryHalfCount} lượt)</td><td style="text-align:right;color:#0369a1;font-weight:bold">${ngaySummaryHalfIncome.toLocaleString("vi-VN")} đ</td></tr>` : "",
-      ngaySummaryCustomIncome > 0 ? `<tr style="background:#f0fdf4"><td colspan="2" style="text-align:right;font-style:italic">Tổng giờ tùy chỉnh (${ngaySummaryCustomCount} lượt)</td><td style="text-align:right;color:#16a34a;font-weight:bold">${ngaySummaryCustomIncome.toLocaleString("vi-VN")} đ</td></tr>` : "",
-    ].join("");
+    const ngaySummaryLine = [
+      ngaySummaryOtIncome > 0 ? `Tổng tăng ca (${ngaySummaryTotalOtHours}h): +${ngaySummaryOtIncome.toLocaleString("vi-VN")} đ` : "",
+      ngaySummaryHalfIncome > 0 ? `Tổng ½ ngày (${ngaySummaryHalfCount} lượt): ${ngaySummaryHalfIncome.toLocaleString("vi-VN")} đ` : "",
+      ngaySummaryCustomIncome > 0 ? `Tổng giờ tùy chỉnh (${ngaySummaryCustomCount} lượt): ${ngaySummaryCustomIncome.toLocaleString("vi-VN")} đ` : "",
+    ].filter(Boolean).join(" · ");
 
     const ngaySection = ngayWorkedEntries.length > 0
-      ? `<h3 style="margin-top:22px;margin-bottom:6px;font-size:13px;color:#0369a1;border-bottom:1px solid #bae6fd;padding-bottom:4px">Hái ngày (${ngayWorkedEntries.length} ngày)</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Ngày</th>
-        <th>Nhân công</th>
-        <th>Chi tiết</th>
-        <th>Thành tiền</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${ngayRows}
-      ${ngaySummaryRows}
-      <tr class="total-row">
-        <td colspan="3" style="text-align:right">Tổng hái ngày</td>
-        <td>${ngayTotalIncome.toLocaleString("vi-VN")} đ</td>
-      </tr>
-    </tbody>
-  </table>`
+      ? `<div class="extra-section">
+          <div class="extra-title" style="color:#0369a1;border-color:#bae6fd">Hái ngày (${ngayWorkedEntries.length} ngày)</div>
+          ${ngayRowsHtml}
+          ${ngaySummaryLine ? `<div class="extra-sub">${ngaySummaryLine}</div>` : ""}
+          <div class="extra-total">
+            <span>Tổng hái ngày</span>
+            <strong>${ngayTotalIncome.toLocaleString("vi-VN")} đ</strong>
+          </div>
+        </div>`
       : "";
 
     const deductedDaysSection = deductedDayItems.length > 0
-      ? `<h3 style="margin-top:22px;margin-bottom:6px;font-size:13px;color:#0369a1;border-bottom:1px solid #bae6fd;padding-bottom:4px">Ngày đã lấy tiền trước (${deductedDayItems.length} ngày)</h3>
-  <table>
-    <thead>
-      <tr>
-        <th>Ngày</th>
-        <th>Loại</th>
-        <th>Đã lấy</th>
-        <th>Còn lại</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${deductedDayItems.map(item => {
-        const hasCustom = item.income < item.originalIncome;
-        return `<tr>
-          <td>${item.label}</td>
-          <td>${item.isNgay ? (isCustomJob ? "Làm ngày" : "Hái ngày") : (isCustomJob ? "Làm khoán" : "Hái khoán")}</td>
-          <td style="color:#0369a1;font-weight:bold">-${item.income.toLocaleString("vi-VN")} đ</td>
-          <td>${hasCustom ? (item.originalIncome - item.income).toLocaleString("vi-VN") + " đ" : "–"}</td>
-        </tr>`;
-      }).join("")}
-      <tr style="background:#e0f2fe">
-        <td colspan="2" style="font-weight:bold;text-align:right">Tổng đã lấy</td>
-        <td style="color:#0369a1;font-weight:bold">-${dayDeductTotal.toLocaleString("vi-VN")} đ</td>
-        <td></td>
-      </tr>
-    </tbody>
-  </table>`
+      ? `<div class="extra-section">
+          <div class="extra-title" style="color:#0369a1;border-color:#bae6fd">Ngày đã lấy tiền trước (${deductedDayItems.length} ngày)</div>
+          ${deductedDayItems.map(item => {
+            const hasCustom = item.income < item.originalIncome;
+            const typeLabel = item.isNgay ? (isCustomJob ? "Làm ngày" : "Hái ngày") : (isCustomJob ? "Làm khoán" : "Hái khoán");
+            return `<div class="extra-row">
+              <span>${esc(item.label)} · ${typeLabel}${hasCustom ? ` (còn ${(item.originalIncome - item.income).toLocaleString("vi-VN")} đ)` : ""}</span>
+              <strong style="color:#0369a1">-${item.income.toLocaleString("vi-VN")} đ</strong>
+            </div>`;
+          }).join("")}
+          <div class="extra-total">
+            <span>Tổng đã lấy</span>
+            <strong style="color:#0369a1">-${dayDeductTotal.toLocaleString("vi-VN")} đ</strong>
+          </div>
+        </div>`
       : "";
+
+    const summaryBlock = `
+      <div class="summary-box">
+        <div class="summary-line">
+          <span>Tổng cộng (${sortedRecords.length} ngày)</span>
+          <span><strong>${grandTotal.toLocaleString("vi-VN")} ${unitLabel}${grandTotalBags > 0 ? ` · ${formatBagCount(grandTotalBags)} bao` : ""}</strong></span>
+        </div>
+        <div class="summary-line">
+          <span>Tiền hái khoán</span>
+          <strong>${grossKhoanIncome.toLocaleString("vi-VN")} đ</strong>
+        </div>
+        ${advancesTotal > 0 ? `<div class="summary-line deduct"><span>Trừ ứng tiền</span><strong>-${advancesTotal.toLocaleString("vi-VN")} đ</strong></div>` : ""}
+        <div class="summary-net">
+          <span>Thực nhận</span>
+          <span>${netIncome.toLocaleString("vi-VN")} đ</span>
+        </div>
+      </div>`;
+
+    const pagesHtml = dayPages.map((pageRecords, pageIdx) => {
+      const isLast = pageIdx === totalPages - 1;
+      const pageNum = pageIdx + 1;
+      return `
+        <section class="page${isLast ? " last-page" : ""}">
+          <div class="page-head">
+            <h2>${isCustomJob ? "PHIẾU THANH TOÁN LÀM KHOÁN" : "PHIẾU THANH TOÁN HÁI KHOÁN"}</h2>
+            <p class="subtitle">${safeJobLabel}${totalPages > 1 ? ` · Trang ${pageNum}/${totalPages}` : ""}</p>
+            <div class="meta-bar">
+              <span>${workerLabel}: <strong>${safeWorkerName}</strong></span>
+              <span>${ownerLabel}: <strong>${safeOwnerName}</strong></span>
+              ${!_isHoLike(calcType) && calcType !== "sao_hecta" ? `<span>Đơn giá: <strong>${price} nghìn/kg</strong></span>` : ""}
+              <span>Tổng số ngày: <strong>${sortedRecords.length} ngày</strong></span>
+            </div>
+          </div>
+          <div class="days-list">
+            ${pageRecords.length > 0
+              ? pageRecords.map(r => buildDayBlock(r, pageRecords.length === 1)).join("")
+              : `<div class="cells-empty day-card-wide" style="text-align:center;padding:18px 0">Chưa có ngày hái khoán</div>`}
+          </div>
+          ${isLast ? `${summaryBlock}${secSection}${ngaySection}${deductedDaysSection}` : ""}
+          <div class="footer">
+            <span>Ngày in: ${printDateStr}</span>
+            <span>${totalPages > 1 ? `Trang ${pageNum}/${totalPages} · ` : ""}PEPHAN – Quản lý thu nhập</span>
+          </div>
+        </section>`;
+    }).join("");
 
     const html = `<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <title>Phiếu hái khoán – ${workerName}</title>
+  <title>Phiếu hái khoán – ${safeWorkerName}</title>
   <style>
-    body { font-family: Arial, sans-serif; padding: 28px; font-size: 13px; color: #111; }
-    h2 { text-align: center; font-size: 18px; margin-bottom: 4px; letter-spacing: 1px; }
-    .subtitle { text-align: center; font-size: 12px; color: #555; margin-bottom: 18px; }
-    .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; margin-bottom: 18px; }
-    .info-row { font-size: 12px; }
-    .info-label { color: #666; }
-    .info-val { font-weight: bold; }
-    table { width: 100%; border-collapse: collapse; margin-top: 4px; }
-    th { background: #f0fdf4; border: 1px solid #aaa; padding: 7px 10px; text-align: center; font-size: 12px; }
-    td { border: 1px solid #aaa; padding: 6px 10px; text-align: center; font-size: 12px; }
-    tr:nth-child(even) td { background: #f9fafb; }
-    .total-row td { background: #fef3c7; font-weight: bold; font-size: 13px; }
-    .net-row td { background: #065f46; color: white; font-weight: bold; font-size: 14px; }
-    .footer { margin-top: 24px; display: flex; justify-content: space-between; font-size: 12px; color: #555; }
-    @media print { body { padding: 12px; } }
+    * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { font-family: Arial, Helvetica, sans-serif; margin: 0; padding: 0; font-size: 12.5px; color: #111827; background: #f3f4f6; }
+    .page {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto 16px;
+      background: #fff;
+      padding: 22px 24px 18px;
+      page-break-after: always;
+      break-after: page;
+    }
+    .page.last-page { page-break-after: auto; break-after: auto; }
+    .page-head { border-bottom: 2px solid #111827; padding-bottom: 10px; margin-bottom: 14px; }
+    h2 { text-align: center; font-size: 17px; margin: 0 0 3px; letter-spacing: 0.6px; color: #111827; }
+    .subtitle { text-align: center; font-size: 12px; color: #4b5563; margin: 0 0 10px; }
+    .meta-bar { display: flex; flex-wrap: wrap; gap: 4px 18px; justify-content: space-between; font-size: 12px; color: #374151; }
+    .days-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 11px;
+      align-items: stretch;
+    }
+    .day-card {
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #ffffff;
+      display: flex;
+      flex-direction: column;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .day-card-wide {
+      grid-column: 1 / -1;
+    }
+    .day-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      padding-bottom: 6px;
+      margin-bottom: 7px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+    .day-date { font-size: 13.5px; font-weight: 700; color: #111827; }
+    .day-owner { font-size: 12px; color: #374151; }
+    .stacks-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      gap: 10px 20px;
+      margin: 2px 0 8px;
+      padding: 0 2px;
+    }
+    .num-stack {
+      display: inline-flex;
+      flex-direction: column;
+      min-width: 72px;
+    }
+    .num-row {
+      display: flex;
+      align-items: baseline;
+      line-height: 1.45;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+    .num-idx {
+      width: 22px;
+      flex-shrink: 0;
+      font-size: 11px;
+      font-weight: 600;
+      color: #6b7280;
+    }
+    .num-val {
+      min-width: 40px;
+      text-align: right;
+      font-weight: 600;
+      color: #111827;
+    }
+    .num-note {
+      margin-left: 6px;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #c2410c;
+      white-space: nowrap;
+    }
+    .num-rule {
+      margin-left: 22px;
+      width: 44px;
+      border-top: 1.5px solid #111827;
+      margin-top: 3px;
+      margin-bottom: 3px;
+    }
+    .num-sum-row .num-note {
+      color: #9a3412;
+      font-weight: 600;
+    }
+    .num-sum {
+      min-width: 40px;
+      text-align: right;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #0f766e;
+    }
+    .cells-empty { font-size: 11.5px; color: #9ca3af; font-style: italic; margin-bottom: 6px; }
+    .day-total {
+      margin-top: auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 8px;
+      padding-top: 6px;
+      border-top: 1px dashed #d1d5db;
+      font-size: 12px;
+    }
+    .day-total-qty { color: #374151; }
+    .day-total-money { font-size: 13px; font-weight: 700; color: #065f46; }
+    .sec-note { font-size: 11px; color: #6d28d9; margin-top: 5px; }
+    .summary-box {
+      margin-top: 14px;
+      border: 1.5px solid #065f46;
+      border-radius: 10px;
+      padding: 10px 14px;
+      background: #f0fdf4;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .summary-line { display: flex; justify-content: space-between; padding: 3px 0; font-size: 12.5px; color: #1f2937; }
+    .summary-line.deduct { color: #dc2626; font-style: italic; }
+    .summary-net {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      padding-top: 7px;
+      border-top: 1.5px solid #065f46;
+      font-size: 15px;
+      font-weight: 800;
+      color: #065f46;
+    }
+    .extra-section {
+      margin-top: 12px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      padding: 9px 13px;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .extra-title { font-size: 12.5px; font-weight: 700; padding-bottom: 5px; margin-bottom: 5px; border-bottom: 1px solid #e5e7eb; }
+    .extra-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; font-size: 11.5px; color: #374151; }
+    .extra-sub { font-size: 11px; color: #6b7280; margin-top: 4px; }
+    .extra-total { display: flex; justify-content: space-between; padding-top: 5px; margin-top: 4px; border-top: 1px dashed #d1d5db; font-size: 12px; font-weight: 700; }
+    .footer {
+      margin-top: 16px;
+      padding-top: 8px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: #6b7280;
+    }
+    @page { size: A4; margin: 10mm; }
+    @media print {
+      body { background: #fff; }
+      .page { max-width: none; margin: 0; padding: 4px 2px; }
+    }
   </style>
 </head>
 <body>
-  <h2>${isCustomJob ? "PHIẾU THANH TOÁN LÀM KHOÁN" : "PHIẾU THANH TOÁN HÁI KHOÁN"}</h2>
-  <p class="subtitle">${jobLabel}</p>
-  <div class="info-grid">
-    <div class="info-row"><span class="info-label">${isCustomJob ? "Tốp làm" : "Tốp hái"}: </span><span class="info-val">${workerName}</span></div>
-    <div class="info-row"><span class="info-label">${isCustomJob ? "Chủ làm" : "Chủ vườn"}: </span><span class="info-val">${ownerName}</span></div>
-    ${!_isHoLike(calcType) && calcType !== "sao_hecta" ? `<div class="info-row"><span class="info-label">Đơn giá: </span><span class="info-val">${price} nghìn/kg</span></div>` : ""}
-    <div class="info-row"><span class="info-label">${isCustomJob ? "Ngày làm khoán" : "Ngày hái khoán"}: </span><span class="info-val">${sortedRecords.length} ngày</span></div>
-    ${ngayWorkedEntries.length > 0 ? `<div class="info-row"><span class="info-label">${isCustomJob ? "Ngày làm ngày" : "Ngày hái ngày"}: </span><span class="info-val">${ngayWorkedEntries.length} ngày</span></div>` : ""}
-    ${secDays.length > 0 ? `<div class="info-row"><span class="info-label">Ngày việc phụ: </span><span class="info-val">${secDays.length} ngày — ${secTotalIncome.toLocaleString("vi-VN")} đ</span></div>` : ""}
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th>Ngày</th>
-        <th>${_isHoLike(calcType) ? (calcType === "san_luong_kg" ? "Số kg sl" : calcType === "bao" ? "Số bao" : "Số hố") : calcType === "sao_hecta" ? "Số sào" : "Tổng kg"}</th>
-        <th>Giá</th>
-        <th>Thành tiền</th>
-      </tr>
-    </thead>
-    <tbody>
-      ${rows}
-    </tbody>
-    <tfoot>
-      <tr class="total-row">
-        <td colspan="2"><strong>Tổng cộng</strong></td>
-        <td>${grandTotal.toLocaleString("vi-VN")} ${_isHoLike(calcType) ? (calcType === "bao" ? "bao" : calcType === "san_luong_kg" ? "kg" : "hố") : calcType === "sao_hecta" ? "sào" : "kg"}${grandTotalBags > 0 ? ` · ${grandTotalBags.toLocaleString("vi-VN")} bao` : ""}</td>
-        <td>${grossKhoanIncome.toLocaleString("vi-VN")} đ</td>
-      </tr>
-      ${deductRow}
-      <tr class="net-row">
-        <td colspan="3"><strong>Thực nhận</strong></td>
-        <td><strong>${netIncome.toLocaleString("vi-VN")} đ</strong></td>
-      </tr>
-    </tfoot>
-  </table>
-  ${secSection}
-  ${ngaySection}
-  ${deductedDaysSection}
-  <div class="footer">
-    <span>Ngày in: ${format(new Date(), "dd/MM/yyyy")}</span>
-    <span>PEPHAN – Quản lý thu nhập</span>
-  </div>
+  ${pagesHtml}
 </body>
 </html>`;
 
@@ -3422,7 +3588,7 @@ function HaiKhoanTotals() {
           </button>
           {(!_isHoLike(calcType) && calcType !== "sao_hecta") && (
           <button
-            onClick={() => { setRankingDateFilter("today"); setShowRankingDialog(true); }}
+            onClick={() => { setRankingDateFilter("today"); setRankingCustomDate(format(new Date(), "yyyy-MM-dd")); setShowRankingDialog(true); }}
             className="flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-full font-extrabold text-xs transition-transform active:scale-95"
             style={{ backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
           >
@@ -3624,28 +3790,63 @@ function HaiKhoanTotals() {
                   ))}
                 </div>
               )}
-              <div
-                className="flex gap-1 p-1 rounded-full mb-3 shrink-0"
-                style={{ backgroundColor: CN.well }}
-              >
-                {([
-                  { key: "today", label: t("nav_today") },
-                  { key: "all", label: "Tổng tất cả" },
-                ] as const).map(opt => {
-                  const active = rankingDateFilter === opt.key;
-                  return (
-                    <button
-                      key={opt.key}
-                      onClick={() => setRankingDateFilter(opt.key)}
-                      className="flex-1 py-1.5 rounded-full text-xs font-extrabold transition-all"
-                      style={active
-                        ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
-                        : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
+              <div className="mb-3 shrink-0 space-y-2">
+                <div
+                  className="flex gap-1 p-1 rounded-full"
+                  style={{ backgroundColor: CN.well }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setRankingDateFilter("today")}
+                    className="flex-1 py-1.5 rounded-full text-xs font-extrabold transition-all"
+                    style={rankingDateFilter === "today"
+                      ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                      : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    {t("nav_today")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRankingDateFilter("all")}
+                    className="flex-1 py-1.5 rounded-full text-xs font-extrabold transition-all"
+                    style={rankingDateFilter === "all"
+                      ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                      : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    Tổng tất cả
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRankingDateFilter("custom")}
+                    className="flex-1 py-1.5 px-2 rounded-full text-xs font-extrabold transition-all flex items-center justify-center gap-1"
+                    style={rankingDateFilter === "custom"
+                      ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
+                      : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
+                  >
+                    <Calendar className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {rankingDateFilter === "custom" && rankingCustomDate
+                        ? format(parseISO(rankingCustomDate), "dd/MM/yy")
+                        : "Chọn ngày"}
+                    </span>
+                  </button>
+                </div>
+                {rankingDateFilter === "custom" && (
+                  <div className="flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl border border-gray-200 bg-white">
+                    <span className="text-xs font-bold text-gray-500 flex items-center gap-1.5 shrink-0">
+                      <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                      Xem ngày
+                    </span>
+                    <input
+                      type="date"
+                      value={rankingCustomDate}
+                      onChange={e => {
+                        if (e.target.value) setRankingCustomDate(e.target.value);
+                      }}
+                      className="text-sm font-extrabold text-gray-800 bg-transparent outline-none tabular-nums"
+                    />
+                  </div>
+                )}
               </div>
               <div className="flex-1 overflow-y-auto space-y-2.5">
                 {rankingData.length === 0 ? (
@@ -3958,8 +4159,8 @@ function HaiKhoanTotals() {
                   <div className="space-y-2 max-h-52 overflow-y-auto">
                     {advanceItems.map(item => {
                       const checked = selectedDeductIds.has(item.id);
-                      const shareCount = item.sharedWorkerIds?.length ?? 1;
-                      const shareAmt = shareCount > 1 ? Math.round(item.price / shareCount) : item.price;
+                      const share = computeAdvanceShare(item, printWorkerId);
+                      const shareAmt = share.shareAmt;
                       return (
                         <button key={item.id} onClick={() => toggleDeductItem(item.id)}
                           className={cn("w-full flex items-center gap-3 px-4 py-3 rounded-2xl border transition-all text-left",
@@ -3970,15 +4171,15 @@ function HaiKhoanTotals() {
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="font-semibold text-gray-800 text-sm truncate">{item.name}{item.quantity > 1 ? ` ×${item.quantity}` : ""}</p>
-                              {shareCount > 1 && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">÷{shareCount}</span>}
+                              {share.isShared && <span className="text-[10px] bg-purple-100 text-purple-600 font-bold px-1.5 py-0.5 rounded-full shrink-0">{share.hasWeights ? `${share.workerParts}/${share.totalParts}` : `÷${share.totalParts}`}</span>}
                             </div>
                             <p className="text-xs text-gray-400">{item.date}</p>
                           </div>
                           <div className="text-right shrink-0">
                             <p className={cn("font-bold whitespace-nowrap text-sm", checked ? "text-rose-600" : "text-gray-700")}>
-                              {(shareAmt / 1000).toLocaleString("vi-VN")}k
+                              {(shareAmt / 1000).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k
                             </p>
-                            {shareCount > 1 && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
+                            {share.isShared && <p className="text-[10px] text-gray-400 line-through">{(item.price / 1000).toLocaleString("vi-VN")}k</p>}
                           </div>
                         </button>
                       );

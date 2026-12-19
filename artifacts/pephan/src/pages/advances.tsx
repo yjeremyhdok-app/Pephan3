@@ -13,6 +13,13 @@ import { CN } from "@/theme/cornerNook";
 import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
 // @ts-ignore
 import { useGetWorkers, useGetGardenOwners } from "@/lib/local-api-hooks";
+import {
+  DEFAULT_WORKER_HEADCOUNT,
+  computeAdvanceShare,
+  getWorkerHeadcount,
+  loadWorkerHeadcounts,
+  saveWorkerHeadcounts,
+} from "@/lib/advance-share";
 
 const CUSTOM_JOBS_KEY = "pephan_custom_hai_khoans";
 function getCustomJobList(): { key: string; label: string }[] {
@@ -24,8 +31,8 @@ function getCustomJobLabel(key: string): string {
 }
 
 function shortMoney(amount: number): string {
-  const k = Math.round(amount / 1000);
-  return k.toLocaleString("vi-VN") + "k";
+  const k = Math.round((amount / 1000) * 10) / 10;
+  return k.toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + "k";
 }
 
 function fullMoney(amount: number): string {
@@ -39,6 +46,7 @@ type AdvanceItem = {
   price: number;
   date: string;
   sharedWorkerIds?: number[];
+  sharedWorkerCounts?: Record<number, number>;
 };
 
 function buildKey(ownerId: number | null, workerId: number | null) {
@@ -84,6 +92,51 @@ export default function AdvancesPage() {
   const [addError, setAddError] = useState("");
   const [addSharedWorkerIds, setAddSharedWorkerIds] = useState<number[]>([]);
   const [editSharedWorkerIds, setEditSharedWorkerIds] = useState<number[]>([]);
+  const [workerHeadcounts, setWorkerHeadcounts] = useState<Record<number, number>>(() => loadWorkerHeadcounts());
+  const [addSharedCounts, setAddSharedCounts] = useState<Record<number, number>>({});
+  const [editSharedCounts, setEditSharedCounts] = useState<Record<number, number>>({});
+  const [headcountSheet, setHeadcountSheet] = useState<{ mode: "add" | "edit"; workerId: number; workerName: string } | null>(null);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressFiredRef = useRef(false);
+
+  const clearLongPress = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const startLongPress = useCallback((mode: "add" | "edit", w: { id: number; name: string }) => {
+    clearLongPress();
+    longPressFiredRef.current = false;
+    longPressTimerRef.current = setTimeout(() => {
+      longPressFiredRef.current = true;
+      try { navigator.vibrate?.(15); } catch { /* ignore */ }
+      setHeadcountSheet({ mode, workerId: w.id, workerName: w.name });
+    }, 450);
+  }, [clearLongPress]);
+
+  useEffect(() => () => clearLongPress(), [clearLongPress]);
+
+  const getDialogWorkerCount = (mode: "add" | "edit", wid: number) => {
+    const localMap = mode === "add" ? addSharedCounts : editSharedCounts;
+    if (localMap[wid] !== undefined) return getWorkerHeadcount(localMap, wid);
+    return getWorkerHeadcount(workerHeadcounts, wid);
+  };
+
+  const selectHeadcount = (n: number) => {
+    if (!headcountSheet) return;
+    const { mode, workerId: targetWid } = headcountSheet;
+    const nextGlobal = { ...workerHeadcounts, [targetWid]: n };
+    setWorkerHeadcounts(nextGlobal);
+    saveWorkerHeadcounts(nextGlobal);
+    if (mode === "add") {
+      setAddSharedCounts(prev => ({ ...prev, [targetWid]: n }));
+    } else {
+      setEditSharedCounts(prev => ({ ...prev, [targetWid]: n }));
+    }
+    setHeadcountSheet(null);
+  };
 
   const showValidation = (msg: string) => {
     setValidationMsg(msg);
@@ -114,6 +167,9 @@ export default function AdvancesPage() {
     setAddError("");
 
     const shareWorkers = addSharedWorkerIds.length > 1 ? [...addSharedWorkerIds] : undefined;
+    const shareCounts = shareWorkers
+      ? Object.fromEntries(shareWorkers.map(id => [id, getDialogWorkerCount("add", id)]))
+      : undefined;
     const newItem: AdvanceItem = {
       id: Date.now().toString(),
       name: addName.trim(),
@@ -121,6 +177,7 @@ export default function AdvancesPage() {
       price: Math.round(+addPrice * 1000),
       date: new Date().toLocaleDateString("vi-VN"),
       sharedWorkerIds: shareWorkers,
+      sharedWorkerCounts: shareCounts,
     };
 
     // Save to all selected workers' storage (shared advance)
@@ -159,6 +216,7 @@ export default function AdvancesPage() {
     setEditPrice((item.price / 1000).toString());
     setEditError("");
     setEditSharedWorkerIds(item.sharedWorkerIds ?? (workerId ? [workerId] : []));
+    setEditSharedCounts(item.sharedWorkerCounts ? { ...item.sharedWorkerCounts } : {});
   };
 
   const handleEditSave = () => {
@@ -166,12 +224,16 @@ export default function AdvancesPage() {
     if (!editPrice || isNaN(+editPrice) || +editPrice <= 0) { setEditError(t("adv_err_edit_price")); return; }
     if (!editingItem) return;
     const newShared = editSharedWorkerIds.length > 1 ? editSharedWorkerIds : undefined;
+    const newCounts = newShared
+      ? Object.fromEntries(newShared.map(id => [id, getDialogWorkerCount("edit", id)]))
+      : undefined;
     const updatedItem: AdvanceItem = {
       ...editingItem,
       name: editName.trim(),
       quantity: editQuantity.trim() || "",
       price: Math.round(+editPrice * 1000),
       sharedWorkerIds: newShared,
+      sharedWorkerCounts: newCounts,
     };
     // Update in all relevant workers' storage
     const allTargets = new Set([
@@ -199,12 +261,7 @@ export default function AdvancesPage() {
     setEditingItem(null);
   };
 
-  const perPersonTotal = items.reduce((sum, i) => {
-    const share = i.sharedWorkerIds && i.sharedWorkerIds.length > 1
-      ? Math.round(i.price / i.sharedWorkerIds.length)
-      : i.price;
-    return sum + share;
-  }, 0);
+  const perPersonTotal = items.reduce((sum, i) => sum + computeAdvanceShare(i, workerId).shareAmt, 0);
   const grandTotal = perPersonTotal;
   const displayGrand = divideBy ? Math.round(grandTotal / divideBy) : grandTotal;
 
@@ -217,13 +274,12 @@ export default function AdvancesPage() {
     const timeStr = now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
     const rows = items.map((item, idx) => {
-      const shareCount = item.sharedWorkerIds && item.sharedWorkerIds.length > 1 ? item.sharedWorkerIds.length : 1;
-      const perPersonAmt = shareCount > 1 ? Math.round(item.price / shareCount) : item.price;
-      const splitBadge = shareCount > 1
-        ? `<span style="font-size:10px;color:#7c3aed;font-weight:700;margin-left:4px">÷${shareCount} ${t("worker_unit_person")}</span>`
+      const share = computeAdvanceShare(item, workerId);
+      const splitBadge = share.isShared
+        ? `<span style="font-size:10px;color:#7c3aed;font-weight:700;margin-left:4px">${share.hasWeights ? `${share.workerParts}/${share.totalParts} người` : `÷${share.totalParts} ${t("worker_unit_person")}`}</span>`
         : "";
-      const perPersonStr = shareCount > 1
-        ? `<div style="font-size:10px;color:#6b7280;text-align:right">→ ${fullMoney(perPersonAmt)}/${t("worker_unit_person")}</div>`
+      const perPersonStr = share.isShared
+        ? `<div style="font-size:10px;color:#6b7280;text-align:right">→ ${fullMoney(share.shareAmt)}</div>`
         : "";
       return `
       <tr>
@@ -556,6 +612,7 @@ export default function AdvancesPage() {
             if (!validateSelection()) return;
             setAddName(""); setAddQuantity(""); setAddPrice(""); setAddError("");
             setAddSharedWorkerIds(workerId ? [workerId] : []);
+            setAddSharedCounts({});
             setShowAddDialog(true);
           }}
           className="h-[42px] px-5 rounded-full text-[14px] font-bold text-white shrink-0 transition-transform active:scale-[0.96]"
@@ -597,9 +654,13 @@ export default function AdvancesPage() {
                   <p className="text-[12.5px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
                     {item.date}
                     {item.quantity !== "" && item.quantity !== 0 && item.quantity !== "0" ? ` · ${item.quantity}` : ""}
-                    {item.sharedWorkerIds && item.sharedWorkerIds.length > 1
-                      ? ` · ${t("adv_shared_badge")} ÷${item.sharedWorkerIds.length}`
-                      : ""}
+                    {(() => {
+                      const share = computeAdvanceShare(item, workerId);
+                      if (!share.isShared) return "";
+                      return share.hasWeights
+                        ? ` · ${t("adv_shared_badge")} ${share.workerParts}/${share.totalParts}`
+                        : ` · ${t("adv_shared_badge")} ÷${share.totalParts}`;
+                    })()}
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -610,11 +671,15 @@ export default function AdvancesPage() {
                     >
                       {shortMoney(item.price)}
                     </p>
-                    {item.sharedWorkerIds && item.sharedWorkerIds.length > 1 && (
-                      <p className="text-[11px] font-bold tabular-nums whitespace-nowrap" style={{ color: CN.accent }}>
-                        {shortMoney(Math.round(item.price / item.sharedWorkerIds.length))}/{t("worker_unit_person")}
-                      </p>
-                    )}
+                    {(() => {
+                      const share = computeAdvanceShare(item, workerId);
+                      if (!share.isShared) return null;
+                      return (
+                        <p className="text-[11px] font-bold tabular-nums whitespace-nowrap" style={{ color: CN.accent }}>
+                          {shortMoney(share.shareAmt)}/{share.hasWeights ? `${share.workerParts} người` : t("worker_unit_person")}
+                        </p>
+                      );
+                    })()}
                   </div>
                   <div className="flex flex-col gap-1">
                     <button
@@ -722,22 +787,37 @@ export default function AdvancesPage() {
 
                 {(workers as any[])?.length > 1 && (
                   <div className="rounded-[22px] p-3.5 space-y-2" style={{ backgroundColor: CN.canvas }}>
-                    <p className="text-[12.5px] font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
-                      {t("adv_shared_who")}
-                    </p>
+                    <div>
+                      <p className="text-[12.5px] font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                        {t("adv_shared_who")}
+                      </p>
+                      <p className="text-[11px] font-medium mt-0.5" style={{ color: CN.tertiary }}>
+                        Nhấn giữ tên để chỉnh số người (mặc định {DEFAULT_WORKER_HEADCOUNT})
+                      </p>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {(workers as any[])?.map((w: any) => {
                         const selected = addSharedWorkerIds.includes(w.id);
+                        const memberCount = getDialogWorkerCount("add", w.id);
                         return (
                           <button
                             key={w.id}
                             type="button"
+                            onPointerDown={() => startLongPress("add", w)}
+                            onPointerUp={clearLongPress}
+                            onPointerLeave={clearLongPress}
+                            onPointerCancel={clearLongPress}
+                            onContextMenu={e => e.preventDefault()}
                             onClick={() => {
+                              if (longPressFiredRef.current) {
+                                longPressFiredRef.current = false;
+                                return;
+                              }
                               setAddSharedWorkerIds(prev =>
                                 selected ? prev.filter(id => id !== w.id) : [...prev, w.id]
                               );
                             }}
-                            className="px-3.5 py-1.5 rounded-full text-[13.5px] font-bold flex items-center gap-1.5 transition-transform active:scale-[0.96]"
+                            className="pl-2.5 pr-2 py-1.5 rounded-full text-[13.5px] font-bold flex items-center gap-1.5 transition-transform active:scale-[0.96] select-none touch-manipulation"
                             style={{
                               backgroundColor: selected ? CN.ink : CN.surface,
                               color: selected ? CN.inkInverse : CN.ink,
@@ -745,16 +825,43 @@ export default function AdvancesPage() {
                             }}
                           >
                             <PastelAvatar name={w.name} seed={w.id} size={20} />
-                            {w.name}
+                            <span>{w.name}</span>
+                            <span
+                              className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums"
+                              style={{
+                                backgroundColor: selected ? "rgba(255,255,255,0.2)" : CN.well,
+                                color: selected ? "#FFFFFF" : CN.secondary,
+                              }}
+                            >
+                              {memberCount}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
-                    {addSharedWorkerIds.length > 1 && addPrice && +addPrice > 0 && (
-                      <p className="text-[12.5px] font-bold tabular-nums" style={{ color: CN.accent }}>
-                        {t("adv_per_person")}: {(+addPrice / addSharedWorkerIds.length).toLocaleString("vi-VN")}k
-                      </p>
-                    )}
+                    {addSharedWorkerIds.length > 1 && addPrice && +addPrice > 0 && (() => {
+                      const totalPeople = addSharedWorkerIds.reduce((s, id) => s + getDialogWorkerCount("add", id), 0);
+                      const priceK = +addPrice;
+                      return (
+                        <div className="pt-1 space-y-1">
+                          <p className="text-[12px] font-bold tabular-nums" style={{ color: CN.accent }}>
+                            Tổng {totalPeople} người · {(priceK / totalPeople).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k/người
+                          </p>
+                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] font-semibold tabular-nums" style={{ color: CN.secondary }}>
+                            {addSharedWorkerIds.map(id => {
+                              const wObj = (workers as any[])?.find((x: any) => x.id === id);
+                              const cnt = getDialogWorkerCount("add", id);
+                              const shareK = (priceK * cnt) / totalPeople;
+                              return (
+                                <span key={id}>
+                                  {wObj?.name || `#${id}`} ({cnt}): <strong style={{ color: CN.ink }}>{shareK.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k</strong>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -835,22 +942,37 @@ export default function AdvancesPage() {
 
                 {(workers as any[])?.length > 1 && (
                   <div className="rounded-[22px] p-3.5 space-y-2" style={{ backgroundColor: CN.canvas }}>
-                    <p className="text-[12.5px] font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
-                      {t("adv_shared_who")}
-                    </p>
+                    <div>
+                      <p className="text-[12.5px] font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                        {t("adv_shared_who")}
+                      </p>
+                      <p className="text-[11px] font-medium mt-0.5" style={{ color: CN.tertiary }}>
+                        Nhấn giữ tên để chỉnh số người (mặc định {DEFAULT_WORKER_HEADCOUNT})
+                      </p>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       {(workers as any[])?.map((w: any) => {
                         const selected = editSharedWorkerIds.includes(w.id);
+                        const memberCount = getDialogWorkerCount("edit", w.id);
                         return (
                           <button
                             key={w.id}
                             type="button"
+                            onPointerDown={() => startLongPress("edit", w)}
+                            onPointerUp={clearLongPress}
+                            onPointerLeave={clearLongPress}
+                            onPointerCancel={clearLongPress}
+                            onContextMenu={e => e.preventDefault()}
                             onClick={() => {
+                              if (longPressFiredRef.current) {
+                                longPressFiredRef.current = false;
+                                return;
+                              }
                               setEditSharedWorkerIds(prev =>
                                 selected ? prev.filter(id => id !== w.id) : [...prev, w.id]
                               );
                             }}
-                            className="px-3.5 py-1.5 rounded-full text-[13.5px] font-bold flex items-center gap-1.5 transition-transform active:scale-[0.96]"
+                            className="pl-2.5 pr-2 py-1.5 rounded-full text-[13.5px] font-bold flex items-center gap-1.5 transition-transform active:scale-[0.96] select-none touch-manipulation"
                             style={{
                               backgroundColor: selected ? CN.ink : CN.surface,
                               color: selected ? CN.inkInverse : CN.ink,
@@ -858,16 +980,43 @@ export default function AdvancesPage() {
                             }}
                           >
                             <PastelAvatar name={w.name} seed={w.id} size={20} />
-                            {w.name}
+                            <span>{w.name}</span>
+                            <span
+                              className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums"
+                              style={{
+                                backgroundColor: selected ? "rgba(255,255,255,0.2)" : CN.well,
+                                color: selected ? "#FFFFFF" : CN.secondary,
+                              }}
+                            >
+                              {memberCount}
+                            </span>
                           </button>
                         );
                       })}
                     </div>
-                    {editSharedWorkerIds.length > 1 && editPrice && +editPrice > 0 && (
-                      <p className="text-[12.5px] font-bold tabular-nums" style={{ color: CN.accent }}>
-                        {t("adv_per_person")}: {(+editPrice / editSharedWorkerIds.length).toLocaleString("vi-VN")}k
-                      </p>
-                    )}
+                    {editSharedWorkerIds.length > 1 && editPrice && +editPrice > 0 && (() => {
+                      const totalPeople = editSharedWorkerIds.reduce((s, id) => s + getDialogWorkerCount("edit", id), 0);
+                      const priceK = +editPrice;
+                      return (
+                        <div className="pt-1 space-y-1">
+                          <p className="text-[12px] font-bold tabular-nums" style={{ color: CN.accent }}>
+                            Tổng {totalPeople} người · {(priceK / totalPeople).toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k/người
+                          </p>
+                          <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] font-semibold tabular-nums" style={{ color: CN.secondary }}>
+                            {editSharedWorkerIds.map(id => {
+                              const wObj = (workers as any[])?.find((x: any) => x.id === id);
+                              const cnt = getDialogWorkerCount("edit", id);
+                              const shareK = (priceK * cnt) / totalPeople;
+                              return (
+                                <span key={id}>
+                                  {wObj?.name || `#${id}`} ({cnt}): <strong style={{ color: CN.ink }}>{shareK.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}k</strong>
+                                </span>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 )}
 
@@ -948,6 +1097,72 @@ export default function AdvancesPage() {
                       : <div className="text-center py-6 text-[13.5px]" style={{ color: CN.secondary }}>{t("no_gardens_lc")}</div>
                   )}
                 </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Worker Headcount Slide-Up Picker (1-10, default 2) */}
+      <AnimatePresence>
+        {headcountSheet && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+              onClick={() => setHeadcountSheet(null)}
+              className="fixed inset-0 z-[60]"
+              style={{ backgroundColor: "rgba(21,23,28,0.45)", backdropFilter: "blur(4px)" }}
+            />
+            <motion.div
+              initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
+              transition={{ type: "spring", damping: 28, stiffness: 320 }}
+              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-[70] p-5 pb-10"
+              style={{ backgroundColor: CN.surface }}
+            >
+              <div className="flex justify-center pb-3">
+                <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+              </div>
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <PastelAvatar name={headcountSheet.workerName} seed={headcountSheet.workerId} size={36} />
+                  <div className="min-w-0">
+                    <h3 className="font-extrabold text-[17px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      Số người · {headcountSheet.workerName}
+                    </h3>
+                    <p className="text-[12px] font-medium mt-0.5" style={{ color: CN.secondary }}>
+                      Mặc định {DEFAULT_WORKER_HEADCOUNT} người / tốp hái
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setHeadcountSheet(null)}
+                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+                  style={{ backgroundColor: CN.well, color: CN.ink }}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="grid grid-cols-5 gap-2.5">
+                {Array.from({ length: 10 }, (_, idx) => idx + 1).map(n => {
+                  const currentVal = getDialogWorkerCount(headcountSheet.mode, headcountSheet.workerId);
+                  const active = currentVal === n;
+                  return (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => selectHeadcount(n)}
+                      className="h-12 rounded-[18px] text-[17px] font-extrabold tabular-nums transition-transform active:scale-95 flex flex-col items-center justify-center relative"
+                      style={{
+                        backgroundColor: active ? CN.ink : CN.canvas,
+                        color: active ? CN.inkInverse : CN.ink,
+                        fontFamily: CN.fontRounded,
+                      }}
+                    >
+                      <span>{n}</span>
+                    </button>
+                  );
+                })}
               </div>
             </motion.div>
           </>

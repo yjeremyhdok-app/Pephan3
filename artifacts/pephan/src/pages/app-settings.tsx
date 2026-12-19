@@ -13,6 +13,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import PinDialog from "@/components/PinDialog";
 import { hasPin, clearPin } from "@/lib/pin";
 
+const SHOW_THEME_SWITCHER = false;
+
 type AppState = {
   workerId: number | null;
   setWorkerId: (id: number | null) => void;
@@ -450,46 +452,48 @@ export default function AppSettingsPage() {
       </h2>
 
       {/* ── QUICK THEME SWITCH ────────────────────────────────────── */}
-      <section className="rounded-[28px] overflow-hidden p-4 space-y-3" style={{ backgroundColor: "var(--cn-surface)" }}>
-        <p className="font-extrabold text-[16px] px-1" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>
-          {t("theme_switch_title")}
-        </p>
+      {SHOW_THEME_SWITCHER && (
+        <section className="rounded-[28px] overflow-hidden p-4 space-y-3" style={{ backgroundColor: "var(--cn-surface)" }}>
+          <p className="font-extrabold text-[16px] px-1" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>
+            {t("theme_switch_title")}
+          </p>
 
-        <div className="grid grid-cols-3 gap-2">
-          {OS_THEMES.map((item) => {
-            const isSelected = osThemeKey === item.key;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setOSThemeKey(item.key)}
-                className="flex flex-col items-center gap-2 p-3 rounded-[22px] transition-transform active:scale-95 cursor-pointer"
-                style={{
-                  backgroundColor: isSelected ? "var(--cn-ink)" : "var(--cn-canvas)",
-                  color: isSelected ? "var(--cn-ink-inverse)" : "var(--cn-ink)",
-                }}
-              >
-                <div
-                  className="w-10 h-10 rounded-full flex items-center justify-center"
+          <div className="grid grid-cols-3 gap-2">
+            {OS_THEMES.map((item) => {
+              const isSelected = osThemeKey === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setOSThemeKey(item.key)}
+                  className="flex flex-col items-center gap-2 p-3 rounded-[22px] transition-transform active:scale-95 cursor-pointer"
                   style={{
-                    backgroundColor: isSelected ? "var(--cn-accent)" : "var(--cn-well)",
-                    color: isSelected ? "#FFFFFF" : "var(--cn-ink)",
-                    fontFamily: "var(--font-display)",
+                    backgroundColor: isSelected ? "var(--cn-ink)" : "var(--cn-canvas)",
+                    color: isSelected ? "var(--cn-ink-inverse)" : "var(--cn-ink)",
                   }}
                 >
-                  {isSelected
-                    ? <Check className="w-5 h-5" strokeWidth={3} />
-                    : <span className="font-black text-sm">{item.brandLetter}</span>
-                  }
-                </div>
-                <span className="text-[11px] font-extrabold text-center leading-tight" style={{ fontFamily: "var(--font-display)" }}>
-                  {t(`theme_color_${item.key}` as Parameters<typeof t>[0])}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
+                  <div
+                    className="w-10 h-10 rounded-full flex items-center justify-center"
+                    style={{
+                      backgroundColor: isSelected ? "var(--cn-accent)" : "var(--cn-well)",
+                      color: isSelected ? "#FFFFFF" : "var(--cn-ink)",
+                      fontFamily: "var(--font-display)",
+                    }}
+                  >
+                    {isSelected
+                      ? <Check className="w-5 h-5" strokeWidth={3} />
+                      : <span className="font-black text-sm">{item.brandLetter}</span>
+                    }
+                  </div>
+                  <span className="text-[11px] font-extrabold text-center leading-tight" style={{ fontFamily: "var(--font-display)" }}>
+                    {t(`theme_color_${item.key}` as Parameters<typeof t>[0])}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* ── LIGHT / DARK MODE ─────────────────────────────────────── */}
       <section className="rounded-[28px] p-4 space-y-3" style={{ backgroundColor: "var(--cn-surface)" }}>
