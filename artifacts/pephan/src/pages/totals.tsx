@@ -509,6 +509,9 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
   const [selOwners, setSelOwners] = useState<Set<number>>(() => initialGardenOwnerId ? new Set([initialGardenOwnerId]) : new Set());
   const [showDeductDialog, setShowDeductDialog] = useState(false);
   const [selectedDeductIds, setSelectedDeductIds] = useState<Set<string>>(new Set());
+  const [divideBy, setDivideBy] = useState<number>(1);
+  const [showCustomDivide, setShowCustomDivide] = useState(false);
+  const [customDivideInput, setCustomDivideInput] = useState("");
 
   const toggleWorker = (id: number) => setSelWorkers(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
   const toggleOwner  = (id: number) => setSelOwners(prev  => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
@@ -619,6 +622,8 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
     .filter(i => selectedDeductIds.has(i.id))
     .reduce((s, i) => s + getAdvanceShare(i), 0);
   const netIncome = advancesTotal > 0 ? Math.max(0, totalIncome - advancesTotal) : totalIncome;
+  const baseDisplayedIncome = advancesTotal > 0 ? netIncome : totalIncome;
+  const displayedIncome = divideBy > 1 ? Math.round(baseDisplayedIncome / divideBy) : baseDisplayedIncome;
   const toggleDeductItem = (id: string) => setSelectedDeductIds(prev => { const s = new Set(prev); s.has(id) ? s.delete(id) : s.add(id); return s; });
   const toggleAllDeduct  = () => setSelectedDeductIds(selectedDeductIds.size === advanceItems.length ? new Set() : new Set(advanceItems.map(i => i.id)));
 
@@ -1021,11 +1026,16 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
                       <div className="w-px self-stretch shrink-0" style={{ backgroundColor: CN.cardInkMuted, opacity: 0.25 }} />
                       <div className="flex-1 text-center min-w-0">
                         <p className="text-xs font-bold mb-1" style={{ color: CN.cardInkMuted, fontFamily: CN.fontRounded }}>
-                          {t("stats_total_income")}
+                          {divideBy > 1 ? t("per_person_label") : t("stats_total_income")}
                         </p>
                         <p className="text-[22px] font-extrabold leading-tight tabular-nums" style={{ color: CN.cardInkFg, fontFamily: CN.fontRounded }}>
-                          <AnimatedCounter value={advancesTotal > 0 ? netIncome : totalIncome} suffix=" đ" />
+                          <AnimatedCounter value={displayedIncome} suffix=" đ" />
                         </p>
+                        {divideBy > 1 && (
+                          <p className="text-[11px] font-semibold mt-0.5 tabular-nums" style={{ color: CN.cardInkMuted }}>
+                            {Math.round(baseDisplayedIncome).toLocaleString("vi-VN")} đ ÷ {divideBy}
+                          </p>
+                        )}
                         {advancesTotal > 0 && (
                           <p className="text-xs font-bold mt-1 tabular-nums" style={{ color: CN.accent, fontFamily: CN.fontRounded }}>
                             -{(advancesTotal / 1000).toLocaleString("vi-VN")}k {t("deducted_label")}
@@ -1036,6 +1046,76 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
                             {price} {t("price_unit")}
                           </p>
                         )}
+                        {/* Divide chips: 1, 2, 3, 4, + */}
+                        <div className="flex items-center justify-center gap-1 mt-2">
+                          {[1, 2, 3, 4].map(n => {
+                            const active = divideBy === n && !showCustomDivide;
+                            return (
+                              <button
+                                key={n}
+                                type="button"
+                                onClick={() => {
+                                  setDivideBy(n);
+                                  setShowCustomDivide(false);
+                                  setCustomDivideInput("");
+                                }}
+                                aria-label={`÷ ${n}`}
+                                className="flex-1 min-w-0 h-7 rounded-full text-[11.5px] font-extrabold tabular-nums transition-transform active:scale-95 cursor-pointer"
+                                style={{
+                                  backgroundColor: active ? CN.cardInkFg : "rgba(255,255,255,0.12)",
+                                  color: active ? CN.cardInkBg : CN.cardInkFg,
+                                  fontFamily: CN.fontRounded,
+                                }}
+                              >
+                                {n}
+                              </button>
+                            );
+                          })}
+                          {showCustomDivide ? (
+                            <input
+                              autoFocus
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              value={customDivideInput}
+                              onChange={e => setCustomDivideInput(e.target.value)}
+                              onKeyDown={e => {
+                                if (e.key === "Enter") {
+                                  const v = parseInt(customDivideInput, 10);
+                                  if (v >= 1) { setDivideBy(v); setShowCustomDivide(false); setCustomDivideInput(""); }
+                                }
+                                if (e.key === "Escape") { setShowCustomDivide(false); setCustomDivideInput(""); }
+                              }}
+                              onBlur={() => {
+                                const v = parseInt(customDivideInput, 10);
+                                if (v >= 1) setDivideBy(v);
+                                setShowCustomDivide(false);
+                                setCustomDivideInput("");
+                              }}
+                              placeholder="?"
+                              className="flex-1 min-w-0 h-7 rounded-full text-[11.5px] font-extrabold text-center outline-none tabular-nums"
+                              style={{
+                                backgroundColor: CN.cardInkFg,
+                                color: CN.cardInkBg,
+                                fontFamily: CN.fontRounded,
+                              }}
+                            />
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => { setShowCustomDivide(true); setCustomDivideInput(""); }}
+                              aria-label="Chia số khác"
+                              className="flex-1 min-w-0 h-7 rounded-full text-[11.5px] font-extrabold tabular-nums transition-transform active:scale-95 cursor-pointer"
+                              style={{
+                                backgroundColor: divideBy > 4 ? CN.cardInkFg : "rgba(255,255,255,0.12)",
+                                color: divideBy > 4 ? CN.cardInkBg : CN.cardInkFg,
+                                fontFamily: CN.fontRounded,
+                              }}
+                            >
+                              {divideBy > 4 ? divideBy : "+"}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </>
                   )}
