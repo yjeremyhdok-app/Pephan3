@@ -707,18 +707,8 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 className="pephan-worker-pill flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
                 style={{ backgroundColor: CN.surface }}
               >
-                <div
-                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-opacity"
-                  style={{
-                    backgroundColor: CN.ink,
-                    color: CN.inkInverse,
-                    opacity: activeWorker ? 1 : 0.45,
-                  }}
-                >
-                  <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                    <circle cx="12" cy="8" r="4.5" fill="currentColor" />
-                    <path d="M4.5 20.5C4.5 16.63 7.86 13.5 12 13.5C16.14 13.5 19.5 16.63 19.5 20.5" fill="currentColor" />
-                  </svg>
+                <div className={cn("shrink-0 transition-opacity", activeWorker ? "opacity-100" : "opacity-45")}>
+                  <WorkerAvatarIcon size={36} workerId={activeWorker?.id ?? null} />
                 </div>
                 <div className="flex flex-col items-start min-w-0 flex-1">
                   <span
@@ -746,19 +736,8 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 className="pephan-worker-pill flex-1 min-w-0 rounded-[24px] px-3 py-2.5 flex items-center gap-2.5"
                 style={{ backgroundColor: CN.surface }}
               >
-                <div
-                  className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-opacity"
-                  style={{
-                    backgroundColor: CN.well,
-                    color: CN.ink,
-                    opacity: activeGarden ? 1 : 0.45,
-                  }}
-                >
-                  <svg width={18} height={18} viewBox="0 0 24 24" fill="none">
-                    <circle cx="11" cy="9.5" r="4" fill="currentColor" />
-                    <path d="M4 20.5C4 17 7.13 14 11 14C14.87 14 18 17 18 20.5" fill="currentColor" />
-                    <path d="M15 7.5L16 5L17.8 6.8L19.6 4.5L21 7V10H15V7.5Z" fill={CN.accent} />
-                  </svg>
+                <div className={cn("shrink-0 transition-opacity", activeGarden ? "opacity-100" : "opacity-45")}>
+                  <OwnerAvatarIcon size={36} ownerId={activeGarden?.id ?? null} />
                 </div>
                 <div className="flex flex-col items-start min-w-0 flex-1">
                   <span
@@ -904,7 +883,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                       color: selected ? CN.inkInverse : CN.ink,
                     }}
                   >
-                    <WorkerAvatarIcon size={40} inverted={selected} />
+                    <WorkerAvatarIcon size={40} inverted={selected} workerId={w.id} />
                     <span
                       className="flex-1 text-[15px] font-bold truncate"
                       style={{ fontFamily: CN.fontRounded }}
@@ -953,7 +932,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                       color: selected ? CN.inkInverse : CN.ink,
                     }}
                   >
-                    <OwnerAvatarIcon size={40} onWell={selected} />
+                    <OwnerAvatarIcon size={40} onWell={selected} ownerId={g.id} />
                     <span
                       className="flex-1 text-[15px] font-bold truncate"
                       style={{ fontFamily: CN.fontRounded }}
