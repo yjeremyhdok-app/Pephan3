@@ -26,6 +26,7 @@ import { CN } from "@/theme/cornerNook";
 import { getRecordPrice, getRecordCoopCount, getRecordPartnerIds } from "@/lib/local-db";
 import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
 import { useWorkerAvatar, useOwnerAvatar } from "@/lib/avatars";
+import { isCellAdvanceKey, isCellPrevKey, hasCellSeparator, stripNonDigits, focusNextCell, focusPrevCell } from "@/lib/cell-nav";
 
 function WorkerFabIcon({ size = 20, workerId }: { size?: number; workerId?: number | null }) {
   const src = useWorkerAvatar(workerId);
@@ -2358,10 +2359,55 @@ export default function HistoryPage() {
                               isEditing ? (
                                 <input
                                   key={`${cIdx}-${rIdx}`}
-                                  type="number"
-                                  inputMode="numeric"
+                                  type="text"
+                                  inputMode="decimal"
+                                  enterKeyHint="next"
+                                  autoComplete="off"
+                                  data-hist-col={cIdx}
+                                  data-hist-row={rIdx}
                                   value={val || ""}
-                                  onChange={e => updateDraftCell(cIdx, rIdx, e.target.value)}
+                                  onChange={e => {
+                                    const raw = e.target.value;
+                                    const digits = stripNonDigits(raw);
+                                    updateDraftCell(cIdx, rIdx, digits);
+                                    if (hasCellSeparator(raw)) {
+                                      focusNextCell({
+                                        colAttr: "data-hist-col",
+                                        rowAttr: "data-hist-row",
+                                        col: cIdx,
+                                        row: rIdx,
+                                        rowCount: col.length,
+                                        colCount: draftColumns.length,
+                                      });
+                                    }
+                                  }}
+                                  onKeyDown={e => {
+                                    if (isCellAdvanceKey(e.key)) {
+                                      e.preventDefault();
+                                      focusNextCell({
+                                        colAttr: "data-hist-col",
+                                        rowAttr: "data-hist-row",
+                                        col: cIdx,
+                                        row: rIdx,
+                                        rowCount: col.length,
+                                        colCount: draftColumns.length,
+                                      });
+                                      return;
+                                    }
+                                    if (isCellPrevKey(e.key)) {
+                                      e.preventDefault();
+                                      focusPrevCell({
+                                        colAttr: "data-hist-col",
+                                        rowAttr: "data-hist-row",
+                                        col: cIdx,
+                                        row: rIdx,
+                                        getRowCount: (idx) => draftColumns[idx]?.length ?? 0,
+                                      });
+                                      return;
+                                    }
+                                    if (e.ctrlKey || e.metaKey || e.altKey) return;
+                                    if (e.key.length === 1 && !/[0-9]/.test(e.key)) e.preventDefault();
+                                  }}
                                   placeholder="0"
                                   className="aspect-square w-full flex items-center justify-center rounded-[12px] text-xs font-black text-center focus:outline-none p-0 tabular-nums"
                                   style={{
@@ -2475,31 +2521,56 @@ export default function HistoryPage() {
                                 isEditingSec ? (
                                   <input
                                     key={ri}
-                                    type="number"
-                                    inputMode="numeric"
+                                    type="text"
+                                    inputMode="decimal"
+                                    enterKeyHint="next"
+                                    autoComplete="off"
                                     value={val || ""}
                                     data-sec-col={ci}
                                     data-sec-row={ri}
-                                    onChange={e => updateDraftSecCell(ci, ri, e.target.value)}
-                                    onKeyDown={e => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        const isLastRow = ri === col.length - 1;
-                                        const isLastCol = ci === draftSecColumns.length - 1;
-                                        if (isLastRow && isLastCol) {
-                                          addSecColumn();
-                                          setTimeout(() => {
-                                            document.querySelector<HTMLInputElement>(`input[data-sec-col="${ci + 1}"][data-sec-row="0"]`)?.focus();
-                                          }, 50);
-                                        } else {
-                                          const nextRow = ri + 1;
-                                          const nextCol = ci + 1;
-                                          const next = nextRow < col.length
-                                            ? document.querySelector<HTMLInputElement>(`input[data-sec-col="${ci}"][data-sec-row="${nextRow}"]`)
-                                            : document.querySelector<HTMLInputElement>(`input[data-sec-col="${nextCol}"][data-sec-row="0"]`);
-                                          next?.focus();
-                                        }
+                                    onChange={e => {
+                                      const raw = e.target.value;
+                                      const digits = stripNonDigits(raw);
+                                      updateDraftSecCell(ci, ri, digits);
+                                      if (hasCellSeparator(raw)) {
+                                        focusNextCell({
+                                          colAttr: "data-sec-col",
+                                          rowAttr: "data-sec-row",
+                                          col: ci,
+                                          row: ri,
+                                          rowCount: col.length,
+                                          colCount: draftSecColumns.length,
+                                          onAddColumn: addSecColumn,
+                                        });
                                       }
+                                    }}
+                                    onKeyDown={e => {
+                                      if (isCellAdvanceKey(e.key)) {
+                                        e.preventDefault();
+                                        focusNextCell({
+                                          colAttr: "data-sec-col",
+                                          rowAttr: "data-sec-row",
+                                          col: ci,
+                                          row: ri,
+                                          rowCount: col.length,
+                                          colCount: draftSecColumns.length,
+                                          onAddColumn: addSecColumn,
+                                        });
+                                        return;
+                                      }
+                                      if (isCellPrevKey(e.key)) {
+                                        e.preventDefault();
+                                        focusPrevCell({
+                                          colAttr: "data-sec-col",
+                                          rowAttr: "data-sec-row",
+                                          col: ci,
+                                          row: ri,
+                                          getRowCount: (idx) => draftSecColumns[idx]?.length ?? 0,
+                                        });
+                                        return;
+                                      }
+                                      if (e.ctrlKey || e.metaKey || e.altKey) return;
+                                      if (e.key.length === 1 && !/[0-9]/.test(e.key)) e.preventDefault();
                                     }}
                                     placeholder="0"
                                     className="w-10 h-9 shrink-0 text-center text-sm font-black rounded-[12px] focus:outline-none p-0 tabular-nums"

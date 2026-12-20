@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ChevronRight } from "lucide-react";
 import { useT } from "@/hooks/use-language";
 import { useLocation } from "wouter";
@@ -8,6 +8,8 @@ import { sound } from "@/lib/sound";
 import { haptics } from "@/lib/haptics";
 import { CN } from "@/theme/cornerNook";
 import { WorkerAvatarIcon } from "@/components/SwitchFAB";
+import { useProfileAvatar, setProfileAvatar, compressImageToAvatar } from "@/lib/avatars";
+import { toast } from "sonner";
 
 function getNickname(): string | null {
   try { return localStorage.getItem("pephan_nickname") ?? null; } catch { return null; }
@@ -17,6 +19,30 @@ export default function MenuPage() {
   const t = useT();
   const [, navigate] = useLocation();
   const [nickname, setNickname] = useState<string | null>(getNickname);
+  const profileAvatar = useProfileAvatar();
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(t("avatar_invalid_file"));
+      return;
+    }
+    try {
+      const dataUrl = await compressImageToAvatar(file, 256);
+      const saved = setProfileAvatar(dataUrl);
+      if (!saved) {
+        toast.error(t("avatar_save_error"));
+        return;
+      }
+      haptics.light();
+      toast.success(t("avatar_saved"));
+    } catch {
+      toast.error(t("avatar_save_error"));
+    }
+  };
 
   useEffect(() => {
     const sync = () => setNickname(getNickname());
@@ -58,13 +84,22 @@ export default function MenuPage() {
     >
       {/* ── Greeting card (Ink surface) ── */}
       <div className="w-full landscape:max-w-xs landscape:shrink-0">
-        <motion.button
-          type="button"
+        <motion.div
+          role="button"
+          tabIndex={0}
           whileTap={{ scale: 0.97, transition: { type: "spring", stiffness: 420 } }}
           onClick={() => {
             sound.tap();
             haptics.light();
             navigate("/settings");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              sound.tap();
+              haptics.light();
+              navigate("/settings");
+            }
           }}
           className="w-full text-left rounded-[30px] p-5 flex items-center gap-4 cursor-pointer"
           style={{
@@ -72,7 +107,37 @@ export default function MenuPage() {
             color: CN.cardInkFg,
           }}
         >
-          <WorkerAvatarIcon size={56} bgColor={CN.cardInkFg} iconColor={CN.cardInkBg} />
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={handleAvatarChange}
+          />
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              sound.tap();
+              haptics.light();
+              avatarInputRef.current?.click();
+            }}
+            aria-label={t("avatar_pick_photo")}
+            title={t("avatar_pick_photo")}
+            className="relative rounded-full shrink-0 overflow-hidden transition-transform active:scale-95 cursor-pointer"
+            style={{ width: 56, height: 56, backgroundColor: CN.cardInkFg }}
+          >
+            {profileAvatar ? (
+              <img
+                src={profileAvatar}
+                alt=""
+                className="w-full h-full object-cover"
+                draggable={false}
+              />
+            ) : (
+              <WorkerAvatarIcon size={56} bgColor={CN.cardInkFg} iconColor={CN.cardInkBg} />
+            )}
+          </button>
 
           <div className="flex-1 min-w-0">
             <p
@@ -95,7 +160,7 @@ export default function MenuPage() {
           >
             <ChevronRight className="w-4.5 h-4.5" style={{ color: CN.cardInkFg }} />
           </div>
-        </motion.button>
+        </motion.div>
       </div>
 
       {/* ── Menu items ── */}

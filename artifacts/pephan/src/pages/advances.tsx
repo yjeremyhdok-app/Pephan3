@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
 import { Plus, Trash2, X, Pencil } from "lucide-react";
-import { IcoNguoi, IcoPrint, IcoWallet, IcoCart, IcoAlertCircle, IcoPlus, IcoCheck } from "@/components/icons/AppIcons";
+import { IcoNguoi, IcoPrint, IcoWallet, IcoCart, IcoAlertCircle, IcoPlus, IcoCheck, IcoPaidBadge } from "@/components/icons/AppIcons";
 import { IconKhoan, IconThemChu } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -1588,63 +1588,84 @@ export default function AdvancesPage() {
                 initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
                 onClick={() => setConfirmPaidEntry(null)}
                 className="fixed inset-0 z-[60]"
-                style={{ backgroundColor: "rgba(21,23,28,0.45)" }}
+                style={{ backgroundColor: "rgba(21,23,28,0.45)", backdropFilter: "blur(4px)" }}
               />
               <motion.div
                 initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
                 transition={{ type: "spring", damping: 30, stiffness: 360 }}
-                className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-[70] p-5 pb-10 space-y-4"
-                style={{ backgroundColor: CN.surface }}
+                className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md rounded-t-[30px] z-[70] px-5 pt-3 space-y-5"
+                style={{
+                  backgroundColor: CN.surface,
+                  paddingBottom: "calc(2rem + env(safe-area-inset-bottom, 0px))",
+                  fontFamily: CN.fontBody,
+                }}
               >
                 <div className="flex justify-center">
                   <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
                 </div>
-                <div className="flex items-start gap-3">
-                  <div
-                    className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
-                    style={{
-                      backgroundColor: isCurrentlyPaid ? CN.well : CN.accentSoft,
-                      color: isCurrentlyPaid ? CN.ink : CN.accent,
-                    }}
+
+                {/* Centered Corner Nook notched mark + typography */}
+                <div className="flex flex-col items-center text-center pt-1">
+                  <IcoPaidBadge
+                    variant={isCurrentlyPaid ? "undo" : "confirm"}
+                    size={62}
+                  />
+                  <h3
+                    className="mt-3.5 font-extrabold text-[22px] tracking-[-0.02em] leading-tight"
+                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <IcoCheck className="w-5 h-5" />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <h3
-                      className="font-extrabold text-[18px] leading-tight"
-                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-                    >
-                      {isCurrentlyPaid ? t("adv_unpaid_confirm_title") : t("adv_paid_confirm_title")}
-                    </h3>
-                    <p className="text-[13px] font-medium mt-1 leading-snug" style={{ color: CN.secondary }}>
-                      {isCurrentlyPaid ? t("adv_unpaid_confirm_body") : t("adv_paid_confirm_body")}
-                    </p>
-                  </div>
+                    {isCurrentlyPaid ? t("adv_unpaid_confirm_title") : t("adv_paid_confirm_title")}
+                  </h3>
+                  <p
+                    className="mt-1.5 text-[13.5px] font-medium leading-relaxed max-w-[310px]"
+                    style={{ color: CN.secondary }}
+                  >
+                    {isCurrentlyPaid ? t("adv_unpaid_confirm_body") : t("adv_paid_confirm_body")}
+                  </p>
                 </div>
+
+                {/* Borderless Corner Nook summary card */}
                 <div
-                  className="rounded-[20px] px-4 py-3 flex items-center justify-between gap-3"
+                  className="rounded-[24px] p-3.5 flex items-center gap-3"
                   style={{ backgroundColor: CN.canvas }}
                 >
-                  <div className="min-w-0">
-                    <p className="text-[14.5px] font-bold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                  {confirmPaidEntry.isShared ? (
+                    <SharedFabIcon size={42} variant="soft" />
+                  ) : (
+                    <WorkerFabIcon size={42} workerId={confirmPaidEntry.workerId} />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <p
+                      className="text-[15.5px] font-extrabold truncate leading-snug"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
                       {confirmPaidEntry.item.name}
                     </p>
-                    <p className="text-[12px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
+                    <p className="text-[12.5px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
                       {confirmPaidEntry.item.date}
                       {confirmPaidEntry.isShared
                         ? ` · ${t("adv_shared_badge")} (${confirmPaidEntry.participantIds.map(id => getWorkerName(id)).join(", ")})`
                         : ` · ${getWorkerName(confirmPaidEntry.workerId)}`}
                     </p>
                   </div>
-                  <p className="text-[16px] font-extrabold tabular-nums shrink-0" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                  <span
+                    className="px-3 py-1.5 rounded-full text-[15px] font-extrabold tabular-nums shrink-0"
+                    style={{
+                      backgroundColor: CN.surface,
+                      color: CN.ink,
+                      fontFamily: CN.fontRounded,
+                    }}
+                  >
                     {shortMoney(confirmPaidEntry.item.price)}
-                  </p>
+                  </span>
                 </div>
-                <div className="flex gap-2.5">
+
+                {/* Pill action buttons */}
+                <div className="flex items-center gap-2.5 pt-0.5">
                   <button
                     type="button"
                     onClick={() => setConfirmPaidEntry(null)}
-                    className="flex-1 h-12 rounded-full text-[14.5px] font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                    className="flex-1 h-[50px] rounded-full text-[15px] font-bold transition-transform active:scale-[0.97] cursor-pointer"
                     style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
                     {t("cancel_btn")}
@@ -1652,7 +1673,7 @@ export default function AdvancesPage() {
                   <button
                     type="button"
                     onClick={() => applyTogglePaid(confirmPaidEntry)}
-                    className="flex-1 h-12 rounded-full text-[14.5px] font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                    className="flex-1 h-[50px] rounded-full text-[15px] font-bold transition-transform active:scale-[0.97] cursor-pointer"
                     style={{
                       backgroundColor: isCurrentlyPaid ? CN.ink : CN.accent,
                       color: isCurrentlyPaid ? CN.inkInverse : "#FFFFFF",

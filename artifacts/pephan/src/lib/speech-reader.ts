@@ -1,4 +1,10 @@
-const SPEECH_RATE_KEY = "pephan_speech_rate";
+export type SpeechRateScope = "reconcile" | "today";
+
+const SPEECH_RATE_KEYS: Record<SpeechRateScope, string> = {
+  reconcile: "pephan_speech_rate",
+  today: "pephan_speech_rate_today",
+};
+
 export const SPEECH_SETTINGS_EVENT = "pephan:speech-settings-changed";
 
 export const SPEECH_RATE_MIN = 0.5;
@@ -11,9 +17,9 @@ export function clampSpeechRate(rate: number): number {
   return Math.round(Math.min(SPEECH_RATE_MAX, Math.max(SPEECH_RATE_MIN, rate)) * 10) / 10;
 }
 
-export function loadSpeechRate(): number {
+export function loadSpeechRate(scope: SpeechRateScope = "reconcile"): number {
   try {
-    const raw = localStorage.getItem(SPEECH_RATE_KEY);
+    const raw = localStorage.getItem(SPEECH_RATE_KEYS[scope]);
     if (!raw) return SPEECH_RATE_DEFAULT;
     return clampSpeechRate(parseFloat(raw));
   } catch {
@@ -21,11 +27,11 @@ export function loadSpeechRate(): number {
   }
 }
 
-export function saveSpeechRate(rate: number): number {
+export function saveSpeechRate(rate: number, scope: SpeechRateScope = "reconcile"): number {
   const next = clampSpeechRate(rate);
   try {
-    localStorage.setItem(SPEECH_RATE_KEY, String(next));
-    window.dispatchEvent(new CustomEvent(SPEECH_SETTINGS_EVENT, { detail: { rate: next } }));
+    localStorage.setItem(SPEECH_RATE_KEYS[scope], String(next));
+    window.dispatchEvent(new CustomEvent(SPEECH_SETTINGS_EVENT, { detail: { scope, rate: next } }));
   } catch {}
   return next;
 }

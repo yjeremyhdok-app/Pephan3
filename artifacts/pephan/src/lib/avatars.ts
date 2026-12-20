@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 const WORKER_AVATARS_KEY = "pephan_worker_avatars";
 const OWNER_AVATARS_KEY = "pephan_owner_avatars";
+const PROFILE_AVATAR_KEY = "pephan_profile_avatar";
 export const AVATARS_CHANGED_EVENT = "pephan:avatars-changed";
 
 type AvatarMap = Record<string, string>;
@@ -101,6 +102,58 @@ export function useWorkerAvatar(workerId?: number | null): string | null {
 
 export function useOwnerAvatar(ownerId?: number | null): string | null {
   return useAvatarFromKey(OWNER_AVATARS_KEY, ownerId);
+}
+
+export function getProfileAvatar(): string | null {
+  try {
+    return localStorage.getItem(PROFILE_AVATAR_KEY) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setProfileAvatar(dataUrl: string): boolean {
+  try {
+    localStorage.setItem(PROFILE_AVATAR_KEY, dataUrl);
+    window.dispatchEvent(
+      new CustomEvent(AVATARS_CHANGED_EVENT, { detail: { storageKey: PROFILE_AVATAR_KEY } })
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function removeProfileAvatar(): void {
+  try {
+    localStorage.removeItem(PROFILE_AVATAR_KEY);
+    window.dispatchEvent(
+      new CustomEvent(AVATARS_CHANGED_EVENT, { detail: { storageKey: PROFILE_AVATAR_KEY } })
+    );
+  } catch {
+    // ignore
+  }
+}
+
+export function useProfileAvatar(): string | null {
+  const [src, setSrc] = useState<string | null>(() => getProfileAvatar());
+
+  useEffect(() => {
+    const sync = () => setSrc(getProfileAvatar());
+    sync();
+    const onChanged = () => sync();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === PROFILE_AVATAR_KEY || e.key === null) sync();
+    };
+    window.addEventListener(AVATARS_CHANGED_EVENT, onChanged);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener(AVATARS_CHANGED_EVENT, onChanged);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, []);
+
+  return src;
 }
 
 export async function compressImageToAvatar(file: File, outputSize = 256): Promise<string> {

@@ -25,6 +25,8 @@ import { CN } from "@/theme/cornerNook";
 import { NookCircleButton } from "@/components/corner-nook/CornerNookPrimitives";
 import { WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
 import { PephanLogoMark } from "@/components/corner-nook/PephanLogoMark";
+import { useProfileAvatar, setProfileAvatar, compressImageToAvatar } from "@/lib/avatars";
+import { toast } from "sonner";
 import {
   IcoDockSun,
   IcoDockClock,
@@ -182,6 +184,30 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
   const [isMenuSheetOpen, setIsMenuSheetOpen] = useState(false);
   const PROFILE_NAME_KEY = "pephan_nickname";
   const [profileName, setProfileName] = useState(() => localStorage.getItem(PROFILE_NAME_KEY) || "");
+  const profileAvatar = useProfileAvatar();
+  const profileAvatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleProfileAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error(t("avatar_invalid_file"));
+      return;
+    }
+    try {
+      const dataUrl = await compressImageToAvatar(file, 256);
+      const saved = setProfileAvatar(dataUrl);
+      if (!saved) {
+        toast.error(t("avatar_save_error"));
+        return;
+      }
+      haptics.light();
+      toast.success(t("avatar_saved"));
+    } catch {
+      toast.error(t("avatar_save_error"));
+    }
+  };
   const [isEditingName, setIsEditingName] = useState(false);
   const [editNameDraft, setEditNameDraft] = useState("");
   const [toastMessage] = useState<string | null>(null);
@@ -975,11 +1001,40 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                     className="flex items-center gap-3.5 rounded-[26px] p-4"
                     style={{ backgroundColor: CN.cardInkBg, color: CN.cardInkFg }}
                   >
-                    <WorkerAvatarIcon
-                      size={48}
-                      bgColor={CN.cardInkFg}
-                      iconColor={CN.cardInkBg}
+                    <input
+                      ref={profileAvatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={handleProfileAvatarChange}
                     />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sound.tap();
+                        haptics.light();
+                        profileAvatarInputRef.current?.click();
+                      }}
+                      aria-label={t("avatar_pick_photo")}
+                      title={t("avatar_pick_photo")}
+                      className="relative rounded-full shrink-0 overflow-hidden transition-transform active:scale-95 cursor-pointer"
+                      style={{ width: 48, height: 48, backgroundColor: CN.cardInkFg }}
+                    >
+                      {profileAvatar ? (
+                        <img
+                          src={profileAvatar}
+                          alt=""
+                          className="w-full h-full object-cover"
+                          draggable={false}
+                        />
+                      ) : (
+                        <WorkerAvatarIcon
+                          size={48}
+                          bgColor={CN.cardInkFg}
+                          iconColor={CN.cardInkBg}
+                        />
+                      )}
+                    </button>
                     <div className="flex-1 min-w-0">
                       {isEditingName ? (
                         <div className="flex items-center gap-2">
@@ -992,6 +1047,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                                 const v = editNameDraft.trim();
                                 if (v) { localStorage.setItem(PROFILE_NAME_KEY, v); setProfileName(v); }
                                 else { localStorage.removeItem(PROFILE_NAME_KEY); setProfileName(""); }
+                                window.dispatchEvent(new Event("pephan:nickname-changed"));
                                 setIsEditingName(false);
                               }
                               if (e.key === "Escape") setIsEditingName(false);
@@ -1005,6 +1061,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                               const v = editNameDraft.trim();
                               if (v) { localStorage.setItem(PROFILE_NAME_KEY, v); setProfileName(v); }
                               else { localStorage.removeItem(PROFILE_NAME_KEY); setProfileName(""); }
+                              window.dispatchEvent(new Event("pephan:nickname-changed"));
                               setIsEditingName(false);
                             }}
                             className="px-3.5 py-1.5 rounded-full text-white text-[13px] font-bold shrink-0"
@@ -1023,7 +1080,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                             style={{ fontFamily: CN.fontRounded, color: CN.cardInkFg }}
                           >
                             {t("menu_greeting")}
-                            {profileName ? `, ${profileName}` : activeWorker?.name ? `, ${activeWorker.name}` : ""}
+                            {profileName.trim() ? `, ${profileName.trim()}` : ""}
                           </p>
                           <p className="text-[12.5px] mt-0.5" style={{ color: CN.cardInkMuted }}>
                             {t("menu_greeting_sub")}

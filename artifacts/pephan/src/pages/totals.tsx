@@ -2,10 +2,11 @@ import { useAppState } from "@/hooks/use-app-state";
 import { JobTypeBadge } from "@/components/JobTypeBadge";
 import { useGetRecords, useGetGardenOwners, useGetWorkers } from "@/lib/local-api-hooks";
 import { useLocalData } from "@/hooks/use-local-data";
-import { Calendar, ChevronDown, X, Check, CheckCircle, ChevronRight, CheckSquare, Square, Layers, Pencil } from "lucide-react";
+import { Calendar, ChevronDown, X, Check, CheckCircle, ChevronRight, CheckSquare, Square, Layers, Pencil, ScanLine, QrCode } from "lucide-react";
 import { IconTinhTong, IconNguoi, IconLich, IconLichSu, IconKhoan, IconThemChu } from "@/components/icons";
 import { IcoCalculator, IcoDollar, IcoPrint, IcoCart, IcoTrophy, IcoScale, IcoAlertCircle, IcoCaPheLogo, IcoTieuLogo, IcoHopTac, IcoSliders, IcoVolumeOn, IcoStopSquare } from "@/components/icons/AppIcons";
 import { GuestGate } from "@/components/GuestGate";
+import { ReconcileQrCodeModal, ReconcileQrScannerModal } from "@/components/ReconcileQrSheets";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
@@ -3105,15 +3106,18 @@ function HaiKhoanTotals() {
   const [showReconcileOwnerPicker, setShowReconcileOwnerPicker] = useState(false);
   const [showReconcileWorkerPicker, setShowReconcileWorkerPicker] = useState(false);
   const [showAudioSettings, setShowAudioSettings] = useState(false);
-  const [speechRate, setSpeechRate] = useState<number>(() => loadSpeechRate());
+  const [showReconcileQrScan, setShowReconcileQrScan] = useState(false);
+  const [showReconcileQrCode, setShowReconcileQrCode] = useState(false);
+  const [speechRate, setSpeechRate] = useState<number>(() => loadSpeechRate("reconcile"));
   const [readingRecordId, setReadingRecordId] = useState<number | null>(null);
   const [activeSpeechToken, setActiveSpeechToken] = useState<string | null>(null);
   const stopSeqRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const onRateChange = (e: Event) => {
-      const next = (e as CustomEvent<{ rate?: number }>).detail?.rate;
-      if (typeof next === "number") setSpeechRate(next);
+      const detail = (e as CustomEvent<{ scope?: string; rate?: number }>).detail;
+      if (detail?.scope && detail.scope !== "reconcile") return;
+      if (typeof detail?.rate === "number") setSpeechRate(detail.rate);
     };
     window.addEventListener(SPEECH_SETTINGS_EVENT, onRateChange);
     return () => window.removeEventListener(SPEECH_SETTINGS_EVENT, onRateChange);
@@ -3134,6 +3138,8 @@ function HaiKhoanTotals() {
     if (!showReconcileDialog) {
       stopReconcileReading();
       setShowAudioSettings(false);
+      setShowReconcileQrScan(false);
+      setShowReconcileQrCode(false);
     }
   }, [showReconcileDialog]);
 
@@ -3148,7 +3154,7 @@ function HaiKhoanTotals() {
   }, []);
 
   const handleChangeSpeechRate = (next: number) => {
-    const saved = saveSpeechRate(next);
+    const saved = saveSpeechRate(next, "reconcile");
     setSpeechRate(saved);
   };
 
@@ -5068,6 +5074,42 @@ function HaiKhoanTotals() {
                       />
                     )}
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopReconcileReading();
+                      setShowAudioSettings(false);
+                      setShowReconcileQrCode(false);
+                      setShowReconcileQrScan(true);
+                    }}
+                    aria-label={t("reconcile_qr_scan_btn")}
+                    title={t("reconcile_qr_scan_btn")}
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+                    style={{
+                      backgroundColor: CN.accentSoft,
+                      color: CN.accent,
+                    }}
+                  >
+                    <ScanLine className="w-4 h-4" strokeWidth={2.3} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      stopReconcileReading();
+                      setShowAudioSettings(false);
+                      setShowReconcileQrScan(false);
+                      setShowReconcileQrCode(true);
+                    }}
+                    aria-label={t("reconcile_qr_code_btn")}
+                    title={t("reconcile_qr_code_btn")}
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+                    style={{
+                      backgroundColor: CN.well,
+                      color: CN.ink,
+                    }}
+                  >
+                    <QrCode className="w-4 h-4" strokeWidth={2.2} />
+                  </button>
                 </div>
                 <button
                   type="button"
@@ -5577,6 +5619,28 @@ function HaiKhoanTotals() {
           </>
         )}
       </AnimatePresence>
+
+      {/* Reconcile QR Code & Scanner Modals */}
+      <ReconcileQrCodeModal
+        open={showReconcileDialog && showReconcileQrCode}
+        onClose={() => setShowReconcileQrCode(false)}
+        records={allDbRecords}
+        workers={(workers as any[]) || []}
+        gardenOwners={(gardenOwners as any[]) || []}
+        jobType={jobType || "hai_ca_phe"}
+        calcType={calcType ?? null}
+        defaultOwnerId={reconcileOwnerId}
+      />
+      <ReconcileQrScannerModal
+        open={showReconcileDialog && showReconcileQrScan}
+        onClose={() => setShowReconcileQrScan(false)}
+        records={allDbRecords}
+        workers={(workers as any[]) || []}
+        gardenOwners={(gardenOwners as any[]) || []}
+        jobType={jobType || "hai_ca_phe"}
+        calcType={calcType ?? null}
+        defaultOwnerId={reconcileOwnerId}
+      />
 
       {/* Deduct Dialog (HaiKhoan) */}
       <DeductAdvanceSheet

@@ -1040,3 +1040,63 @@ export function IcoStopSquare({ className = "w-4 h-4", style, size }: SvgProps) 
   );
 }
 
+/**
+ * Corner Nook notched squircle payment confirmation mark (mirrors PephanLogoMark).
+ * - "confirm": solid Ink tile + Tomato dot in top-right notch + bold knocked-out check.
+ * - "undo": soft Well tile + muted dot in top-right notch + bold rounded undo arrow.
+ */
+export function IcoPaidBadge({
+  variant = "confirm",
+  size = 56,
+  className,
+}: {
+  variant?: "confirm" | "undo";
+  size?: number;
+  className?: string;
+}) {
+  const isUndo = variant === "undo";
+  const tileBg = isUndo ? "var(--cn-well)" : "var(--cn-card-ink-bg)";
+  const glyphFg = isUndo ? "var(--cn-ink)" : "var(--cn-card-ink-fg)";
+  const dotBg = isUndo ? "var(--cn-secondary)" : "var(--cn-accent)";
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 120 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Squircle with concave filleted top-right notch matching PephanLogoMark */}
+      <path
+        d="M32 10 H68 C74 10 77 14 78 21 C80 35 89 44 103 46 C108 47 110 50 110 56 V88 C110 100.15 100.15 110 88 110 H32 C19.85 110 10 100.15 10 88 V32 C10 19.85 19.85 10 32 10 Z"
+        fill={tileBg}
+      />
+      {/* Nested dot cradled inside the top-right notch */}
+      <circle cx="96" cy="24" r="14" fill={dotBg} />
+      {isUndo ? (
+        <g
+          stroke={glyphFg}
+          strokeWidth="10.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        >
+          <path d="M40 53 H64 C74.5 53 82 60.5 82 70.5 C82 80.5 74.5 88 64 88 H52" />
+          <path d="M51 40 L37 53 L51 66" />
+        </g>
+      ) : (
+        <path
+          d="M36 65 L52 80.5 L83 47"
+          stroke={glyphFg}
+          strokeWidth="12.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          fill="none"
+        />
+      )}
+    </svg>
+  );
+}

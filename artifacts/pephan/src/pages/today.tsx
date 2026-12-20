@@ -10,7 +10,7 @@ import { useGetRecords, useCreateRecord, useUpdateRecord, useDeleteRecord, getGe
 import { format, parseISO } from "date-fns";
 import { getDayName } from "@/lib/day-utils";
 import { Plus, Minus, CheckCircle, ChevronDown, ChevronRight, X, Divide, Trash2, Hash, Check } from "lucide-react";
-import { IcoDollar, IcoAlertCircle, IcoLeaf, IcoBox, IcoEraser, IcoGear, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoXoa, IcoPlus, IcoClose, IcoCaPheLogo, IcoTieuLogo, IcoKetHop, IcoHopTac, IcoVolumeOn, IcoVolumeOff } from "@/components/icons/AppIcons";
+import { IcoDollar, IcoAlertCircle, IcoLeaf, IcoBox, IcoEraser, IcoGear, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoXoa, IcoPlus, IcoClose, IcoCaPheLogo, IcoTieuLogo, IcoKetHop, IcoHopTac, IcoVolumeOn, IcoVolumeOff, IcoSliders } from "@/components/icons/AppIcons";
 import { IconLich, IconHomNay, IconNguoi } from "@/components/icons";
 import { getSecondaryJob, setSecondaryJob, clearSecondaryJob, calcSecondaryTotal, getLatestSecondaryJob, type SecondaryJobData } from "@/lib/secondary-job";
 import { useQueryClient } from "@tanstack/react-query";
@@ -26,7 +26,21 @@ import { KhoanPeriodControls } from "@/components/KhoanPeriodControls";
 import { CN } from "@/theme/cornerNook";
 import { normalizeColBags, computeTotalBags, normalizeColCellBags, computeColBagsFromCells, normalizeBagValue, formatBagCount, getRecordPrice, getRecordCoopCount, getRecordPartnerIds } from "@/lib/local-db";
 import { CornerNookDatePicker } from "@/components/ui/CornerNookDatePicker";
-import { speakSingle, stopSpeaking, isSpeechSupported, formatNumberForSpeech } from "@/lib/speech-reader";
+import {
+  SPEECH_RATE_MIN,
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_STEP,
+  SPEECH_RATE_DEFAULT,
+  SPEECH_SETTINGS_EVENT,
+  loadSpeechRate,
+  saveSpeechRate,
+  formatSpeechRate,
+  speakSingle,
+  stopSpeaking,
+  isSpeechSupported,
+  formatNumberForSpeech,
+} from "@/lib/speech-reader";
+import { isCellAdvanceKey, isCellPrevKey, hasCellSeparator, stripNonDigits, focusNextCell, focusPrevCell } from "@/lib/cell-nav";
 
 const SHOW_TODAY_BAG_BADGE = false;
 
@@ -545,15 +559,53 @@ function SecondaryJobDialog({
                       <input
                         key={`s-${cIdx}-${rIdx}`}
                         type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]*"
+                        inputMode="decimal"
+                        enterKeyHint="next"
                         autoComplete="off"
+                        data-sec-entry-col={cIdx}
+                        data-sec-entry-row={rIdx}
                         value={val || ''}
                         onChange={(e) => {
-                          const digits = e.target.value.replace(/\D/g, "");
+                          const raw = e.target.value;
+                          const digits = stripNonDigits(raw);
                           updateCell(cIdx, rIdx, digits ? Number(digits) : 0);
+                          if (hasCellSeparator(raw)) {
+                            focusNextCell({
+                              colAttr: "data-sec-entry-col",
+                              rowAttr: "data-sec-entry-row",
+                              col: cIdx,
+                              row: rIdx,
+                              rowCount: col.length,
+                              colCount: columns.length,
+                              onAddColumn: addColumn,
+                            });
+                          }
                         }}
                         onKeyDown={(e) => {
+                          if (isCellAdvanceKey(e.key)) {
+                            e.preventDefault();
+                            focusNextCell({
+                              colAttr: "data-sec-entry-col",
+                              rowAttr: "data-sec-entry-row",
+                              col: cIdx,
+                              row: rIdx,
+                              rowCount: col.length,
+                              colCount: columns.length,
+                              onAddColumn: addColumn,
+                            });
+                            return;
+                          }
+                          if (isCellPrevKey(e.key)) {
+                            e.preventDefault();
+                            focusPrevCell({
+                              colAttr: "data-sec-entry-col",
+                              rowAttr: "data-sec-entry-row",
+                              col: cIdx,
+                              row: rIdx,
+                              getRowCount: (idx) => columns[idx]?.length ?? 0,
+                            });
+                            return;
+                          }
                           if (e.ctrlKey || e.metaKey || e.altKey) return;
                           if (e.key.length === 1 && !/[0-9]/.test(e.key)) e.preventDefault();
                         }}
@@ -716,10 +768,22 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   // Advanced menu
   const [showAdvMenu, setShowAdvMenu] = useState(false);
   const [readNumbersMode, setReadNumbersMode] = useState(false);
+  const [showTodayAudioSettings, setShowTodayAudioSettings] = useState(false);
+  const [todaySpeechRate, setTodaySpeechRate] = useState<number>(() => loadSpeechRate("today"));
   const [speakingCellKey, setSpeakingCellKey] = useState<string | null>(null);
   const speakFlashTimerRef = useRef<number | null>(null);
   const speakDebounceTimerRef = useRef<number | null>(null);
   const pendingSpeakCellRef = useRef<{ key: string; value: number } | null>(null);
+
+  useEffect(() => {
+    const onRateChange = (e: Event) => {
+      const detail = (e as CustomEvent<{ scope?: string; rate?: number }>).detail;
+      if (detail?.scope !== "today") return;
+      if (typeof detail?.rate === "number") setTodaySpeechRate(detail.rate);
+    };
+    window.addEventListener(SPEECH_SETTINGS_EVENT, onRateChange);
+    return () => window.removeEventListener(SPEECH_SETTINGS_EVENT, onRateChange);
+  }, []);
 
   const clearPendingSpeak = useCallback(() => {
     if (speakDebounceTimerRef.current !== null) {
@@ -752,10 +816,25 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   const speakValueNow = useCallback((key: string, val: number) => {
     if (!val || val <= 0) return;
     flashSpeakingKey(key, 1100);
-    speakSingle(formatNumberForSpeech(val), undefined, () => {
+    speakSingle(formatNumberForSpeech(val), todaySpeechRate, () => {
       setSpeakingCellKey(prev => (prev === key ? null : prev));
     });
-  }, [flashSpeakingKey]);
+  }, [flashSpeakingKey, todaySpeechRate]);
+
+  const handleChangeTodaySpeechRate = useCallback((next: number) => {
+    const saved = saveSpeechRate(next, "today");
+    setTodaySpeechRate(saved);
+  }, []);
+
+  const handleTestTodaySpeechRate = useCallback(() => {
+    if (!isSpeechSupported()) {
+      setValidationMsg(t("read_unsupported"));
+      return;
+    }
+    clearPendingSpeak();
+    setSpeakingCellKey(null);
+    speakSingle(t("audio_test_phrase"), todaySpeechRate);
+  }, [clearPendingSpeak, t, todaySpeechRate]);
 
   const flushPendingSpeak = useCallback((onlyKey?: string) => {
     const pending = pendingSpeakCellRef.current;
@@ -1855,27 +1934,49 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                 </span>
               )}
               {(!isCustomJob || calcType === "kg") && (
-                <button
-                  type="button"
-                  onClick={handleToggleReadNumbers}
-                  aria-pressed={readNumbersMode}
-                  aria-label={t("read_nums_btn")}
-                  title={readNumbersMode ? t("read_stop_btn") : t("read_nums_btn")}
-                  className="h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-extrabold whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
-                  style={{
-                    background: readNumbersMode ? CN.accent : CN.well,
-                    color: readNumbersMode ? "#FFFFFF" : CN.secondary,
-                    fontFamily: CN.fontRounded,
-                    boxShadow: readNumbersMode ? `0 0 0 2px ${CN.accentSoft}` : "none",
-                  }}
-                >
-                  {readNumbersMode ? (
-                    <IcoVolumeOn className="w-3.5 h-3.5 shrink-0" />
-                  ) : (
-                    <IcoVolumeOff className="w-3.5 h-3.5 shrink-0" />
-                  )}
-                  <span>{t("read_nums_btn")}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={handleToggleReadNumbers}
+                    aria-pressed={readNumbersMode}
+                    aria-label={t("read_nums_btn")}
+                    title={readNumbersMode ? t("read_stop_btn") : t("read_nums_btn")}
+                    className="h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-extrabold whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+                    style={{
+                      background: readNumbersMode ? CN.accent : CN.well,
+                      color: readNumbersMode ? "#FFFFFF" : CN.secondary,
+                      fontFamily: CN.fontRounded,
+                      boxShadow: readNumbersMode ? `0 0 0 2px ${CN.accentSoft}` : "none",
+                    }}
+                  >
+                    {readNumbersMode ? (
+                      <IcoVolumeOn className="w-3.5 h-3.5 shrink-0" />
+                    ) : (
+                      <IcoVolumeOff className="w-3.5 h-3.5 shrink-0" />
+                    )}
+                    <span>{t("read_nums_btn")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowTodayAudioSettings(p => !p)}
+                    aria-pressed={showTodayAudioSettings}
+                    aria-label={t("audio_settings_title")}
+                    title={t("audio_settings_title")}
+                    className="relative w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+                    style={{
+                      backgroundColor: showTodayAudioSettings ? CN.ink : CN.well,
+                      color: showTodayAudioSettings ? CN.inkInverse : CN.ink,
+                    }}
+                  >
+                    <IcoSliders className="w-3.5 h-3.5" />
+                    {!showTodayAudioSettings && todaySpeechRate !== SPEECH_RATE_DEFAULT && (
+                      <span
+                        className="absolute top-0 right-0 w-2 h-2 rounded-full"
+                        style={{ backgroundColor: CN.accent, boxShadow: `0 0 0 1.5px ${CN.surface}` }}
+                      />
+                    )}
+                  </button>
+                </>
               )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -1967,6 +2068,101 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
               </div>
             </div>
           </div>
+
+          {/* Today Audio Settings Panel (independent from Reconcile) */}
+          <AnimatePresence initial={false}>
+            {(!isCustomJob || calcType === "kg") && showTodayAudioSettings && (
+              <motion.div
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: "auto", opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.2 }}
+                className="overflow-hidden shrink-0"
+              >
+                <div className="px-3.5 pb-2.5">
+                  <div
+                    className="rounded-[22px] px-4 py-3.5 space-y-3"
+                    style={{ backgroundColor: CN.canvas }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <IcoVolumeOn className="w-4 h-4 shrink-0" style={{ color: CN.accent }} />
+                        <span
+                          className="text-[13px] font-extrabold truncate"
+                          style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                        >
+                          {t("audio_settings_title")}
+                        </span>
+                      </div>
+                      <span
+                        className="text-[11.5px] font-extrabold tabular-nums px-2.5 py-0.5 rounded-full shrink-0"
+                        style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                      >
+                        {formatSpeechRate(todaySpeechRate)}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      {[
+                        { label: t("audio_speed_slow"), val: 0.7 },
+                        { label: t("audio_speed_normal"), val: 1.0 },
+                        { label: t("audio_speed_fast"), val: 1.3 },
+                        { label: t("audio_speed_very_fast"), val: 1.7 },
+                      ].map((preset) => {
+                        const active = Math.abs(todaySpeechRate - preset.val) < 0.05;
+                        return (
+                          <button
+                            key={preset.val}
+                            type="button"
+                            onClick={() => handleChangeTodaySpeechRate(preset.val)}
+                            className="flex-1 h-8 px-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap transition-all active:scale-95 cursor-pointer"
+                            style={{
+                              backgroundColor: active ? CN.ink : CN.surface,
+                              color: active ? CN.inkInverse : CN.secondary,
+                              fontFamily: CN.fontRounded,
+                            }}
+                          >
+                            {preset.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                        <span>{t("audio_speed_slow")}</span>
+                        <span>{t("audio_speed_label")}</span>
+                        <span>{t("audio_speed_fast")}</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={SPEECH_RATE_MIN}
+                        max={SPEECH_RATE_MAX}
+                        step={SPEECH_RATE_STEP}
+                        value={todaySpeechRate}
+                        onChange={(e) => handleChangeTodaySpeechRate(parseFloat(e.target.value))}
+                        className="w-full h-2 rounded-full cursor-pointer"
+                        style={{ accentColor: CN.accent }}
+                        aria-label={t("audio_speed_label")}
+                      />
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={handleTestTodaySpeechRate}
+                        className="h-8 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-extrabold transition-transform active:scale-95 cursor-pointer"
+                        style={{ backgroundColor: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }}
+                      >
+                        <IcoVolumeOn className="w-3.5 h-3.5" />
+                        {t("audio_test_btn")}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {(!isCustomJob || calcType === "kg") && (
             <div className="px-3.5 pb-2.5 flex flex-col items-start gap-1">
@@ -2462,35 +2658,58 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                             <div key={`cell-${cIdx}-${rIdx}`} className="relative">
                               <input
                                 type="text"
-                                inputMode="numeric"
-                                pattern="[0-9]*"
+                                inputMode="decimal"
+                                enterKeyHint="next"
                                 autoComplete="off"
                                 value={val || ''}
                                 onChange={(e) => {
-                                  const digits = e.target.value.replace(/\D/g, "");
+                                  const raw = e.target.value;
+                                  const digits = stripNonDigits(raw);
                                   const nextNum = digits ? Number(digits) : 0;
                                   updateCell(cIdx, rIdx, nextNum);
+                                  if (hasCellSeparator(raw)) {
+                                    flushPendingSpeak(cellKey);
+                                    focusNextCell({
+                                      colAttr: "data-col",
+                                      rowAttr: "data-row",
+                                      col: cIdx,
+                                      row: rIdx,
+                                      rowCount: col.length,
+                                      colCount: columns.length,
+                                      onAddColumn: addColumn,
+                                    });
+                                    return;
+                                  }
                                   if (readNumbersMode) {
                                     scheduleSpeakOnInput(cIdx, rIdx, nextNum);
                                   }
                                 }}
                                 data-col={cIdx} data-row={rIdx}
                                 onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
+                                  if (isCellAdvanceKey(e.key)) {
                                     e.preventDefault();
                                     flushPendingSpeak(cellKey);
-                                    const isLastRow = rIdx === col.length - 1;
-                                    const isLastCol = cIdx === columns.length - 1;
-                                    if (isLastRow && isLastCol) {
-                                      addColumn();
-                                    } else {
-                                      const nextRow = rIdx + 1;
-                                      const nextCol = cIdx + 1;
-                                      const next = nextRow < col.length
-                                        ? document.querySelector<HTMLInputElement>(`input[data-col="${cIdx}"][data-row="${nextRow}"]`)
-                                        : document.querySelector<HTMLInputElement>(`input[data-col="${nextCol}"][data-row="0"]`);
-                                      next?.focus();
-                                    }
+                                    focusNextCell({
+                                      colAttr: "data-col",
+                                      rowAttr: "data-row",
+                                      col: cIdx,
+                                      row: rIdx,
+                                      rowCount: col.length,
+                                      colCount: columns.length,
+                                      onAddColumn: addColumn,
+                                    });
+                                    return;
+                                  }
+                                  if (isCellPrevKey(e.key)) {
+                                    e.preventDefault();
+                                    flushPendingSpeak(cellKey);
+                                    focusPrevCell({
+                                      colAttr: "data-col",
+                                      rowAttr: "data-row",
+                                      col: cIdx,
+                                      row: rIdx,
+                                      getRowCount: (idx) => columns[idx]?.length ?? 0,
+                                    });
                                     return;
                                   }
                                   if (e.ctrlKey || e.metaKey || e.altKey) return;
