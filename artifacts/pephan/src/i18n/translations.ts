@@ -464,6 +464,16 @@ const vi = {
   adv_shared_title:        "Ứng chung",
   adv_per_person:          "mỗi người",
   adv_shared_hint:         "Chọn thêm người để chia đều khoản ứng",
+  adv_mark_paid_btn:       "Đã trả",
+  adv_paid_badge:          "Đã trả",
+  adv_undo_paid_btn:       "Chưa trả",
+  adv_paid_confirm_title:  "Xác nhận đã trả?",
+  adv_paid_confirm_body:   "Khoản ứng này sẽ được đánh dấu đã trả và không còn bị trừ vào thu nhập nữa.",
+  adv_paid_confirm_ok:     "Xác nhận đã trả",
+  adv_unpaid_confirm_title:"Đánh dấu chưa trả?",
+  adv_unpaid_confirm_body: "Khoản ứng này sẽ được tính lại và có thể trừ vào thu nhập.",
+  adv_unpaid_confirm_ok:   "Đánh dấu chưa trả",
+  adv_paid_count_label:    "đã trả",
 
   // ── Login screen ───────────────────────────────────────────
   login_sub:               "Quản lý thu nhập làm công, hái khoán",
@@ -639,6 +649,22 @@ const vi = {
   reconcile_pick_owner:   "Chọn chủ",
   reconcile_pick_worker:  "Chọn người làm",
   reconcile_pick_hint:    "Chọn chủ và người hái để xem",
+  read_nums_btn:          "Đọc",
+  read_nums_on_hint:      "Đang bật đọc số · nhập số xong tự đọc",
+  read_day_btn:           "Đọc",
+  read_stop_btn:          "Dừng",
+  read_col_word:          "Cột",
+  read_equals_word:       "bằng",
+  read_total_word:        "Tổng",
+  read_unsupported:       "Trình duyệt chưa hỗ trợ đọc giọng nói",
+  audio_settings_title:   "Thiết lập âm thanh",
+  audio_speed_label:      "Tốc độ đọc",
+  audio_speed_slow:       "Chậm",
+  audio_speed_normal:     "Vừa",
+  audio_speed_fast:       "Nhanh",
+  audio_speed_very_fast:  "Rất nhanh",
+  audio_test_btn:         "Nghe thử",
+  audio_test_phrase:      "25, 30, 45, tổng 100 kg",
 
   // ── Kết hợp công việc ────────────────────────────────
   combine_section:      "Kết hợp công việc",
@@ -676,6 +702,16 @@ const vi = {
   lam_chung_badge: "Làm chung",
   lam_chung_on:    "Bật",
   lam_chung_off:   "Tắt",
+
+  // ── Hợp tác hái ────────────────────────────────────────────
+  coop_harvest_label: "Hợp tác hái",
+  coop_badge:         "Hợp tác",
+  coop_with_label:    "Hợp tác cùng",
+  coop_need_workers:  "Cần ít nhất 2 tốp hái để hợp tác",
+  coop_need_record:   "Hãy nhập số kg ngày này trước khi hợp tác",
+  coop_clear_btn:     "Bỏ hợp tác",
+  coop_save_btn:      "Lưu",
+  coop_gross_label:   "Tổng gốc",
 
   // ── Backup section (settings page) ────────────────────────
   backup_section_title: "Sao lưu dữ liệu",
@@ -1271,6 +1307,16 @@ const ede: typeof vi = {
   adv_shared_title:        "Ư̆ng mbĭt",
   adv_per_person:          "grăp ačô",
   adv_shared_hint:         "Ruah thiăm mnuih čiăng kơ mbha mđơr dŏ ư̆ng",
+  adv_mark_paid_btn:       "Pă leh",
+  adv_paid_badge:          "Pă leh",
+  adv_undo_paid_btn:       "Ka pă",
+  adv_paid_confirm_title:  "Bi sĭt pă leh?",
+  adv_paid_confirm_body:   "Dŏ ư̆ng anei srăng čih pă leh, ka srăng lŏ bi dơ̆ hlăm prăk mŭt ôh.",
+  adv_paid_confirm_ok:     "Bi sĭt pă leh",
+  adv_unpaid_confirm_title:"Čih ka pă?",
+  adv_unpaid_confirm_body: "Dŏ ư̆ng anei srăng lŏ yap hlăm prăk mŭt.",
+  adv_unpaid_confirm_ok:   "Čih ka pă",
+  adv_paid_count_label:    "pă leh",
 
   // ── Worker count labels ────────────────────────────────────
   worker_count_pair:       "Dua ačô mă mbĭt",
@@ -1424,6 +1470,22 @@ const ede: typeof vi = {
   reconcile_pick_owner:   "Ruah pô đang",
   reconcile_pick_worker:  "Ruah pô mă bruă",
   reconcile_pick_hint:    "Ruah pô đang leh anăn pô pĕ čiăng kơ bi mso",
+  read_nums_btn:          "Mŭn",
+  read_nums_on_hint:      "Pŏk leh mŭn mrô · čih mrô blaoh tự mŭn",
+  read_day_btn:           "Mŭn",
+  read_stop_btn:          "Pă",
+  read_col_word:          "Gơ̆ng",
+  read_equals_word:       "bi mđă",
+  read_total_word:        "Jih jang",
+  read_unsupported:       "Trình duyệt ka srăng mŭn asăp ôh",
+  audio_settings_title:   "Khuăt asăp",
+  audio_speed_label:      "Ênoh mŭn",
+  audio_speed_slow:       "Hlăm",
+  audio_speed_normal:     "Bŭk",
+  audio_speed_fast:       "Hmăr",
+  audio_speed_very_fast:  "Hmăr mđê",
+  audio_test_btn:         "Hmư̆ dlăng",
+  audio_test_phrase:      "25, 30, 45, jih jang 100 kg",
 
   // ── Combine mode ──────────────────────────────────────
   combine_section:      "Mguôp bruă",
@@ -1461,6 +1523,16 @@ const ede: typeof vi = {
   lam_chung_badge: "Mă mbĭt",
   lam_chung_on:    "PŎK LEH",
   lam_chung_off:   "MDJIÊ LEH",
+
+  // ── Hợp tác hái ────────────────────────────────────────────
+  coop_harvest_label: "Pĕ mbĭt",
+  coop_badge:         "Pĕ mbĭt",
+  coop_with_label:    "Pĕ mbĭt hŏng",
+  coop_need_workers:  "Čiăng mâo 2 phung pĕ čiăng pĕ mbĭt",
+  coop_need_record:   "Dưm kg hruê anei êlâo kơ pĕ mbĭt",
+  coop_clear_btn:     "Klă pĕ mbĭt",
+  coop_save_btn:      "Mpioh",
+  coop_gross_label:   "Jih jang",
 
   // ── Backup section (settings page) ────────────────────────
   backup_section_title: "Mƀri kbrang",

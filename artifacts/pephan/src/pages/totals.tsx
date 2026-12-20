@@ -4,7 +4,7 @@ import { useGetRecords, useGetGardenOwners, useGetWorkers } from "@/lib/local-ap
 import { useLocalData } from "@/hooks/use-local-data";
 import { Calendar, ChevronDown, X, Check, CheckCircle, ChevronRight, CheckSquare, Square, Layers, Pencil } from "lucide-react";
 import { IconTinhTong, IconNguoi, IconLich, IconLichSu, IconKhoan, IconThemChu } from "@/components/icons";
-import { IcoCalculator, IcoDollar, IcoPrint, IcoCart, IcoTrophy, IcoScale, IcoAlertCircle, IcoCaPheLogo, IcoTieuLogo } from "@/components/icons/AppIcons";
+import { IcoCalculator, IcoDollar, IcoPrint, IcoCart, IcoTrophy, IcoScale, IcoAlertCircle, IcoCaPheLogo, IcoTieuLogo, IcoHopTac, IcoSliders, IcoVolumeOn, IcoStopSquare } from "@/components/icons/AppIcons";
 import { GuestGate } from "@/components/GuestGate";
 import { motion, AnimatePresence } from "framer-motion";
 import { useState, useMemo, useEffect, useRef } from "react";
@@ -19,13 +19,47 @@ import { useUITheme } from "@/hooks/use-ui-theme";
 import { getSecondaryJob, calcSecondaryTotal } from "@/lib/secondary-job";
 import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
 import { CN } from "@/theme/cornerNook";
-import { getRecordTotalBags, normalizeBagValue, formatBagCount } from "@/lib/local-db";
+import { getRecordTotalBags, normalizeBagValue, formatBagCount, getRecordPrice, getRecordCoopCount, getRecordPartnerIds } from "@/lib/local-db";
 import { SwitchFAB, GardenSwitchFAB, WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
 import { computeAdvanceShare } from "@/lib/advance-share";
 import { CornerNookDatePicker, formatDisplayDate } from "@/components/ui/CornerNookDatePicker";
+import { useWorkerAvatar, useOwnerAvatar } from "@/lib/avatars";
+import {
+  SPEECH_RATE_MIN,
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_STEP,
+  SPEECH_RATE_DEFAULT,
+  SPEECH_SETTINGS_EVENT,
+  loadSpeechRate,
+  saveSpeechRate,
+  formatSpeechRate,
+  formatNumberForSpeech,
+  isSpeechSupported,
+  speakSingle,
+  speakSequence,
+  stopSpeaking,
+  type SpeechSequenceItem,
+} from "@/lib/speech-reader";
 
-function WorkerFabIcon({ active, size = 36 }: { active: boolean; size?: number }) {
+function WorkerFabIcon({ active, size = 36, workerId }: { active: boolean; size?: number; workerId?: number | null }) {
+  const src = useWorkerAvatar(workerId);
   const iconSize = Math.max(12, Math.round(size * 0.52));
+  if (src) {
+    return (
+      <div
+        className="rounded-full overflow-hidden flex items-center justify-center shrink-0 transition-opacity"
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: CN.ink,
+          opacity: active ? 1 : 0.45,
+          boxShadow: `0 0 0 1px ${CN.hairline}`,
+        }}
+      >
+        <img src={src} alt="" className="w-full h-full object-cover" draggable={false} />
+      </div>
+    );
+  }
   return (
     <div
       className="rounded-full flex items-center justify-center shrink-0 transition-opacity"
@@ -290,7 +324,22 @@ function DeductAdvanceSheet({
   );
 }
 
-function OwnerFabIcon({ active }: { active: boolean }) {
+function OwnerFabIcon({ active, ownerId }: { active: boolean; ownerId?: number | null }) {
+  const src = useOwnerAvatar(ownerId);
+  if (src) {
+    return (
+      <div
+        className="w-9 h-9 rounded-full overflow-hidden flex items-center justify-center shrink-0 transition-opacity"
+        style={{
+          backgroundColor: CN.well,
+          opacity: active ? 1 : 0.45,
+          boxShadow: `0 0 0 1px ${CN.accentSoft}`,
+        }}
+      >
+        <img src={src} alt="" className="w-full h-full object-cover" draggable={false} />
+      </div>
+    );
+  }
   return (
     <div
       className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-opacity"
@@ -389,7 +438,8 @@ function _getRecordDayIncome(r: any, calcType: string | undefined, fallbackPrice
     const extra = _loadKhoanExtra(r.jobType, r.workerId, r.gardenOwnerId, r.date, calcType);
     return _calcKhoanIncome(extra, calcType, fallbackPrice);
   }
-  return (r.totalKg ?? 0) * fallbackPrice * 1000;
+  const p = getRecordPrice(r, fallbackPrice);
+  return Math.round(((r.totalKg ?? 0) * p * 1000) / getRecordCoopCount(r));
 }
 function _getHoLikeUnit(ct: string | null | undefined, t: (k: any) => string): string {
   if (ct === "bao") return t("bao_unit");
@@ -550,13 +600,10 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
 
   const totalIncome = useMemo(() => {
     if (selWorkers.size === 0 || selOwners.size === 0) return 0;
-    if (_isHoLike(calcType) || calcType === "sao_hecta") {
-      return effectiveRecords
-        .filter(r => selWorkers.has(r.workerId) && selOwners.has(r.gardenOwnerId) && normalizeJt(r.jobType) === currentJt && (!isCustomJob || (r.calcType ?? null) === (calcType ?? null)) && (activeDate === null || r.date === activeDate))
-        .reduce((sum: number, r: any) => sum + _getRecordDayIncome(r, calcType, price), 0);
-    }
-    return totalKg * price * 1000;
-  }, [effectiveRecords, selWorkers, selOwners, currentJt, totalKg, price, calcType, isCustomJob, activeDate]);
+    return effectiveRecords
+      .filter(r => selWorkers.has(r.workerId) && selOwners.has(r.gardenOwnerId) && normalizeJt(r.jobType) === currentJt && (!isCustomJob || (r.calcType ?? null) === (calcType ?? null)) && (activeDate === null || r.date === activeDate))
+      .reduce((sum: number, r: any) => sum + _getRecordDayIncome(r, calcType, price), 0);
+  }, [effectiveRecords, selWorkers, selOwners, currentJt, price, calcType, isCustomJob, activeDate]);
   const hasSelection = selWorkers.size > 0 && selOwners.size > 0;
 
   // Deduct logic — only when exactly 1 worker + 1 owner selected
@@ -1052,13 +1099,14 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
   );
 }
 
-type AdvanceItem = { id: string; name: string; quantity: number; price: number; date: string; sharedWorkerIds?: number[]; sharedWorkerCounts?: Record<number, number>; };
+type AdvanceItem = { id: string; name: string; quantity: number; price: number; date: string; sharedWorkerIds?: number[]; sharedWorkerCounts?: Record<number, number>; paid?: boolean; paidAt?: string; };
 
 function loadAdvancesItemsForPair(ownerId: number | null, workerId: number | null): AdvanceItem[] {
   try {
     const key = `pephan_advances_${ownerId ?? 0}_${workerId ?? 0}`;
     const saved = localStorage.getItem(key);
-    return saved ? JSON.parse(saved) : [];
+    const parsed: AdvanceItem[] = saved ? JSON.parse(saved) : [];
+    return parsed.filter(i => !i.paid);
   } catch { return []; }
 }
 
@@ -1449,7 +1497,7 @@ function LamCongTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <WorkerFabIcon active={Boolean(workerId)} />
+          <WorkerFabIcon active={Boolean(workerId)} workerId={workerId} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("worker_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getWorkerName(workerId)}</p>
@@ -1460,7 +1508,7 @@ function LamCongTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <OwnerFabIcon active={Boolean(gardenOwnerId)} />
+          <OwnerFabIcon active={Boolean(gardenOwnerId)} ownerId={gardenOwnerId} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("owner_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getOwnerName(gardenOwnerId)}</p>
@@ -1490,7 +1538,7 @@ function LamCongTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} />
+                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} workerId={w.id} />
                     <span className="truncate">{w.name}</span>
                   </button>
                 ))}
@@ -1522,7 +1570,7 @@ function LamCongTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} />
+                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} ownerId={g.id} />
                     <span className="truncate">{g.name}</span>
                   </button>
                 ))}
@@ -1867,7 +1915,7 @@ function LamCongTotals() {
                           >
                             {idx + 1}
                           </span>
-                          <WorkerFabIcon active size={32} />
+                          <WorkerFabIcon active size={32} workerId={item.workerId} />
                           <div className="flex-1 min-w-0">
                             <p
                               className="font-extrabold text-[15px] truncate leading-tight"
@@ -2537,7 +2585,7 @@ function LamCongTotals() {
                     className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
                     style={{ backgroundColor: showWorkerPicker ? CN.well : CN.canvas }}
                   >
-                    <WorkerAvatarIcon size={34} />
+                    <WorkerAvatarIcon size={34} workerId={printWorkerId} />
                     <div className="flex-1 text-left min-w-0">
                       <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>{t("worker_picker")}</p>
                       <p className="font-extrabold text-[14.5px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
@@ -2581,7 +2629,7 @@ function LamCongTotals() {
                                   fontFamily: CN.fontRounded,
                                 }}
                               >
-                                <WorkerAvatarIcon size={26} inverted={active} />
+                                <WorkerAvatarIcon size={26} inverted={active} workerId={w.id} />
                                 <span className="flex-1 truncate">{w.name}</span>
                                 {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
                               </button>
@@ -2598,7 +2646,7 @@ function LamCongTotals() {
                     className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
                     style={{ backgroundColor: showOwnerPicker ? CN.well : CN.canvas }}
                   >
-                    <OwnerAvatarIcon size={34} onWell={showOwnerPicker} />
+                    <OwnerAvatarIcon size={34} onWell={showOwnerPicker} ownerId={printOwnerId} />
                     <div className="flex-1 text-left min-w-0">
                       <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>{t("owner_picker")}</p>
                       <p className="font-extrabold text-[14.5px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
@@ -2642,7 +2690,7 @@ function LamCongTotals() {
                                   fontFamily: CN.fontRounded,
                                 }}
                               >
-                                <OwnerAvatarIcon size={26} onWell={active} />
+                                <OwnerAvatarIcon size={26} onWell={active} ownerId={g.id} />
                                 <span className="flex-1 truncate">{g.name}</span>
                                 {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
                               </button>
@@ -2813,9 +2861,15 @@ function CombineTotals() {
         } else {
           const totalKg = recs.reduce((s, r) => s + (r.totalKg ?? 0), 0);
           const totalBags = recs.reduce((s, r) => s + getRecordTotalBags(r), 0);
-          const price = selectedPrice ?? 0;
+          const fallbackP = selectedPrice ?? 0;
+          const uniquePrices = Array.from(new Set(recs.map(r => getRecordPrice(r, fallbackP)).filter(p => p > 0))).sort((a, b) => a - b);
+          const priceLabel = uniquePrices.length === 1
+            ? `${uniquePrices[0].toLocaleString("vi-VN")} đ/kg`
+            : uniquePrices.length > 1
+              ? `${uniquePrices[0]}–${uniquePrices[uniquePrices.length - 1]} đ/kg`
+              : fallbackP > 0 ? `${fallbackP.toLocaleString("vi-VN")} đ/kg` : "";
           detail = totalKg > 0 || totalBags > 0
-            ? `${totalKg} kg${totalBags > 0 ? ` · ${formatBagCount(totalBags)} ${t("bao_unit")}` : ""}${price > 0 ? ` · ${price.toLocaleString("vi-VN")} đ/kg` : ""}`
+            ? `${totalKg} kg${totalBags > 0 ? ` · ${formatBagCount(totalBags)} ${t("bao_unit")}` : ""}${priceLabel ? ` · ${priceLabel}` : ""}`
             : "";
         }
         result.push({ jobType: jt, label: getJobDisplayLabel(jt), income, days: recs.length, detail });
@@ -2840,7 +2894,7 @@ function CombineTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <WorkerFabIcon active={Boolean(workerId)} />
+          <WorkerFabIcon active={Boolean(workerId)} workerId={workerId} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("worker_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getWorkerName(workerId)}</p>
@@ -2851,7 +2905,7 @@ function CombineTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <OwnerFabIcon active={Boolean(gardenOwnerId)} />
+          <OwnerFabIcon active={Boolean(gardenOwnerId)} ownerId={gardenOwnerId} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("owner_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getOwnerName(gardenOwnerId)}</p>
@@ -2881,7 +2935,7 @@ function CombineTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} />
+                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} workerId={w.id} />
                     <span className="truncate">{w.name}</span>
                   </button>
                 ))}
@@ -2913,7 +2967,7 @@ function CombineTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} />
+                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} ownerId={g.id} />
                     <span className="truncate">{g.name}</span>
                   </button>
                 ))}
@@ -3050,6 +3104,152 @@ function HaiKhoanTotals() {
   const [reconcileMode, setReconcileMode] = useState<"kg" | "columns">("kg");
   const [showReconcileOwnerPicker, setShowReconcileOwnerPicker] = useState(false);
   const [showReconcileWorkerPicker, setShowReconcileWorkerPicker] = useState(false);
+  const [showAudioSettings, setShowAudioSettings] = useState(false);
+  const [speechRate, setSpeechRate] = useState<number>(() => loadSpeechRate());
+  const [readingRecordId, setReadingRecordId] = useState<number | null>(null);
+  const [activeSpeechToken, setActiveSpeechToken] = useState<string | null>(null);
+  const stopSeqRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => {
+    const onRateChange = (e: Event) => {
+      const next = (e as CustomEvent<{ rate?: number }>).detail?.rate;
+      if (typeof next === "number") setSpeechRate(next);
+    };
+    window.addEventListener(SPEECH_SETTINGS_EVENT, onRateChange);
+    return () => window.removeEventListener(SPEECH_SETTINGS_EVENT, onRateChange);
+  }, []);
+
+  const stopReconcileReading = () => {
+    if (stopSeqRef.current) {
+      stopSeqRef.current();
+      stopSeqRef.current = null;
+    } else {
+      stopSpeaking();
+    }
+    setReadingRecordId(null);
+    setActiveSpeechToken(null);
+  };
+
+  useEffect(() => {
+    if (!showReconcileDialog) {
+      stopReconcileReading();
+      setShowAudioSettings(false);
+    }
+  }, [showReconcileDialog]);
+
+  useEffect(() => {
+    stopReconcileReading();
+  }, [reconcileMode]);
+
+  useEffect(() => {
+    return () => {
+      stopReconcileReading();
+    };
+  }, []);
+
+  const handleChangeSpeechRate = (next: number) => {
+    const saved = saveSpeechRate(next);
+    setSpeechRate(saved);
+  };
+
+  const handleTestSpeechRate = () => {
+    if (!isSpeechSupported()) {
+      setValidationMsg(t("read_unsupported"));
+      return;
+    }
+    stopReconcileReading();
+    speakSingle(t("audio_test_phrase"), speechRate);
+  };
+
+  const handleToggleReadDay = (r: any, mode: "kg" | "columns") => {
+    if (readingRecordId === r.id) {
+      stopReconcileReading();
+      return;
+    }
+    if (!isSpeechSupported()) {
+      setValidationMsg(t("read_unsupported"));
+      return;
+    }
+    stopReconcileReading();
+
+    const items: SpeechSequenceItem[] = [];
+    const recBags = getRecordTotalBags(r);
+    const dayKg = r.totalKg ?? r.columns.reduce(
+      (sum: number, col: number[]) => sum + col.reduce((s: number, v: number) => s + (v || 0), 0),
+      0
+    );
+
+    if (mode === "kg") {
+      const colSums = r.columns.map((col: number[]) => col.reduce((s: number, v: number) => s + (v || 0), 0));
+      if (colSums.length > 1) {
+        colSums.forEach((s: number, i: number) => {
+          items.push({
+            text: `${t("read_col_word")} ${i + 1}: ${formatNumberForSpeech(s)} kg`,
+            key: `${r.id}-kg-c${i}`,
+            pauseMs: 220,
+          });
+        });
+      }
+      items.push({
+        text: `${t("read_total_word")} ${formatNumberForSpeech(dayKg)} kg`,
+        key: `${r.id}-kg-total`,
+        pauseMs: 220,
+      });
+      if (recBags > 0) {
+        items.push({
+          text: `${formatNumberForSpeech(recBags)} ${t("bao_unit")}`,
+          key: `${r.id}-bags`,
+          pauseMs: 120,
+        });
+      }
+    } else {
+      r.columns.forEach((col: number[], colIdx: number) => {
+        const cells = col.filter((v: number) => v != null && v !== 0);
+        if (cells.length === 0) return;
+        const colSum = cells.reduce((s: number, v: number) => s + v, 0);
+        items.push({
+          text: `${t("read_col_word")} ${colIdx + 1}`,
+          key: `${r.id}-c${colIdx}-lbl`,
+          pauseMs: 180,
+        });
+        cells.forEach((v: number, vi: number) => {
+          items.push({
+            text: formatNumberForSpeech(v),
+            key: `${r.id}-c${colIdx}-v${vi}`,
+            pauseMs: 160,
+          });
+        });
+        items.push({
+          text: `${t("read_equals_word")} ${formatNumberForSpeech(colSum)}`,
+          key: `${r.id}-c${colIdx}-sum`,
+          pauseMs: 260,
+        });
+      });
+      items.push({
+        text: `${t("read_total_word")} ${formatNumberForSpeech(dayKg)} kg`,
+        key: `${r.id}-day-total`,
+        pauseMs: 220,
+      });
+      if (recBags > 0) {
+        items.push({
+          text: `${formatNumberForSpeech(recBags)} ${t("bao_unit")}`,
+          key: `${r.id}-bags`,
+          pauseMs: 120,
+        });
+      }
+    }
+
+    setReadingRecordId(r.id);
+    stopSeqRef.current = speakSequence(items, {
+      rate: speechRate,
+      onItem: (key) => setActiveSpeechToken(key),
+      onDone: () => {
+        stopSeqRef.current = null;
+        setReadingRecordId(null);
+        setActiveSpeechToken(null);
+      },
+    });
+  };
 
   const { allRecords: allDbRecords } = useLocalData();
 
@@ -3217,7 +3417,7 @@ function HaiKhoanTotals() {
       let totalGross = 0, maxWorkers = 0;
       for (const r of records as any[]) {
         const ex = _loadKhoanExtra(r.jobType, r.workerId, r.gardenOwnerId, r.date, calcType);
-        const p = ex.pricePerArea ?? price;
+        const p = (ex.pricePerArea && ex.pricePerArea > 0) ? ex.pricePerArea : price;
         const wc = ex.workerCount ?? 1;
         totalGross += p > 0 ? p * 1000 : 0;
         if (wc > maxWorkers) maxWorkers = wc;
@@ -3226,6 +3426,28 @@ function HaiKhoanTotals() {
     }
     return null;
   }, [records, calcType, price]);
+
+  const kgPriceBreakdown = useMemo(() => {
+    if (!records || _isHoLike(calcType) || calcType === "sao_hecta") return [] as { price: number; days: number; kg: number; income: number; hasCoop: boolean }[];
+    const map = new Map<number, { days: number; kg: number; income: number; hasCoop: boolean }>();
+    for (const r of records as any[]) {
+      const p = getRecordPrice(r, price);
+      if (p <= 0) continue;
+      const kg = Number(r.totalKg) || 0;
+      const coopCount = getRecordCoopCount(r);
+      const recIncome = Math.round((kg * p * 1000) / coopCount);
+      const prev = map.get(p) ?? { days: 0, kg: 0, income: 0, hasCoop: false };
+      map.set(p, { days: prev.days + 1, kg: prev.kg + kg, income: prev.income + recIncome, hasCoop: prev.hasCoop || coopCount > 1 });
+    }
+    return [...map.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([p, v]) => ({ price: p, days: v.days, kg: v.kg, income: v.income, hasCoop: v.hasCoop }));
+  }, [records, calcType, price]);
+  const kgPriceDisplay = useMemo(() => {
+    if (kgPriceBreakdown.length === 1) return `${kgPriceBreakdown[0].price}`;
+    if (kgPriceBreakdown.length > 1) return `${kgPriceBreakdown[0].price}–${kgPriceBreakdown[kgPriceBreakdown.length - 1].price}`;
+    return `${price}`;
+  }, [kgPriceBreakdown, price]);
   const secJobByDate = useMemo(() => {
     const map = new Map<string, ReturnType<typeof getSecondaryJob>>();
     if (!workerId || !gardenOwnerId || !records) return map;
@@ -3291,14 +3513,28 @@ function HaiKhoanTotals() {
       const matchDate = activeDate === null || r.date === activeDate;
       return rjt === jt && matchDate && (!rankingOwnerId || r.gardenOwnerId === rankingOwnerId) && (!isCustom || (r.calcType ?? null) === (calcType ?? null));
     });
-    const byWorker = new Map<number, { totalKg: number; income: number | null }>();
+    const byWorker = new Map<number, { totalKg: number; income: number | null; fallbackPrice: number | null }>();
     for (const r of filtered) {
-      const prev = byWorker.get(r.workerId) ?? { totalKg: 0, income: null };
+      const prev = byWorker.get(r.workerId);
       if (isCustom && (_isHoLike(calcType) || calcType === "sao_hecta")) {
         const recIncome = _getRecordDayIncome(r, calcType, 0);
-        byWorker.set(r.workerId, { totalKg: prev.totalKg + r.totalKg, income: (prev.income ?? 0) + recIncome });
+        byWorker.set(r.workerId, { totalKg: (prev?.totalKg ?? 0) + r.totalKg, income: (prev?.income ?? 0) + recIncome, fallbackPrice: null });
       } else {
-        byWorker.set(r.workerId, { totalKg: prev.totalKg + r.totalKg, income: null });
+        const fallbackP = prev?.fallbackPrice !== undefined
+          ? prev.fallbackPrice
+          : (() => {
+              try {
+                const s = localStorage.getItem(`pephan_price_${uid}_${r.workerId}`);
+                return s ? parseFloat(s) : null;
+              } catch { return null; }
+            })();
+        const p = getRecordPrice(r, fallbackP);
+        const recInc = p > 0 ? Math.round((r.totalKg * p * 1000) / getRecordCoopCount(r)) : null;
+        byWorker.set(r.workerId, {
+          totalKg: (prev?.totalKg ?? 0) + r.totalKg,
+          income: recInc !== null ? (prev?.income ?? 0) + recInc : (prev?.income ?? null),
+          fallbackPrice: fallbackP,
+        });
       }
     }
     return Array.from(byWorker.entries()).map(([wId, agg]) => {
@@ -3306,9 +3542,7 @@ function HaiKhoanTotals() {
       if (_isHoLike(calcType) || calcType === "sao_hecta") {
         return { workerId: wId, workerName, totalKg: agg.totalKg, income: agg.income, price: null as number | null, hasData: true };
       }
-      const priceStr = (() => { try { return localStorage.getItem(`pephan_price_${uid}_${wId}`); } catch { return null; } })();
-      const p = priceStr ? parseFloat(priceStr) : null;
-      return { workerId: wId, workerName, totalKg: agg.totalKg, income: p !== null ? agg.totalKg * p * 1000 : null, price: p, hasData: true };
+      return { workerId: wId, workerName, totalKg: agg.totalKg, income: agg.income, price: agg.fallbackPrice, hasData: true };
     }).sort((a, b) => (b.income ?? -1) - (a.income ?? -1));
   }, [showRankingDialog, rankingJobFilter, rankingOwnerId, rankingDateFilter, rankingCustomDate, allDbRecords, workers, jobType, calcType]);
 
@@ -3549,6 +3783,14 @@ function HaiKhoanTotals() {
             </div>`).join("")}</div>`
         : `<div class="cells-empty">Không có ô số kg chi tiết</div>`;
 
+      const dayUnitPrice = !_isHoLike(calcType) && calcType !== "sao_hecta" ? getRecordPrice(r, price) : 0;
+      const dayCoopCount = !_isHoLike(calcType) && calcType !== "sao_hecta" ? getRecordCoopCount(r) : 1;
+      const dayPartnerNames = dayCoopCount > 1
+        ? getRecordPartnerIds(r).map(id => getWorkerName(id)).filter(Boolean)
+        : [];
+      const coopPrintNote = dayCoopCount > 1
+        ? ` · Hợp tác${dayPartnerNames.length > 0 ? ` (${esc(dayPartnerNames.join(", "))})` : ""} ÷${dayCoopCount}`
+        : "";
       const isWide = forceWide || stacks.length >= 4;
       return `
         <div class="day-card${isWide ? " day-card-wide" : ""}">
@@ -3558,7 +3800,7 @@ function HaiKhoanTotals() {
           </div>
           ${stacksHtml}
           <div class="day-total">
-            <span class="day-total-qty">Tổng ngày: <strong>${quantitySummary}</strong></span>
+            <span class="day-total-qty">Tổng ngày: <strong>${quantitySummary}${dayUnitPrice > 0 && kgPriceBreakdown.length > 1 ? ` · ${dayUnitPrice}k/kg` : ""}${coopPrintNote}</strong></span>
             <span class="day-total-money">${dayIncome.toLocaleString("vi-VN")} đ</span>
           </div>
           ${secLine}
@@ -3716,7 +3958,7 @@ function HaiKhoanTotals() {
             <div class="meta-bar">
               <span>${workerLabel}: <strong>${safeWorkerName}</strong></span>
               <span>${ownerLabel}: <strong>${safeOwnerName}</strong></span>
-              ${!_isHoLike(calcType) && calcType !== "sao_hecta" ? `<span>Đơn giá: <strong>${price} nghìn/kg</strong></span>` : ""}
+              ${!_isHoLike(calcType) && calcType !== "sao_hecta" ? `<span>Đơn giá: <strong>${kgPriceDisplay} nghìn/kg</strong></span>` : ""}
               <span>Tổng số ngày: <strong>${sortedRecords.length} ngày</strong></span>
             </div>
           </div>
@@ -3988,7 +4230,7 @@ function HaiKhoanTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <WorkerFabIcon active={Boolean(workerId)} />
+          <WorkerFabIcon active={Boolean(workerId)} workerId={workerId} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>
               {calcType === "san_luong_kg" ? t("worker_label_khoan") : _isHoLike(calcType) ? t("doi_label") : calcType === "sao_hecta" ? t("doi_lam_label") : t(isCustomJob ? "worker_label_khoan" : "worker_label")}
@@ -4001,7 +4243,7 @@ function HaiKhoanTotals() {
           className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
           style={{ backgroundColor: CN.surface }}
         >
-          <OwnerFabIcon active={Boolean(gardenOwnerId)} />
+          <OwnerFabIcon active={Boolean(gardenOwnerId)} ownerId={gardenOwnerId} />
           <div className="min-w-0">
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>
               {_isHoLike(calcType) ? t("garden_label_lc") : calcType === "sao_hecta" ? t("lc_owner_fallback") : t("garden_label")}
@@ -4033,7 +4275,7 @@ function HaiKhoanTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} />
+                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} workerId={w.id} />
                     <span className="truncate">{w.name}</span>
                   </button>
                 ))}
@@ -4065,7 +4307,7 @@ function HaiKhoanTotals() {
                     className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
                     style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
                   >
-                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} />
+                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} ownerId={g.id} />
                     <span className="truncate">{g.name}</span>
                   </button>
                 ))}
@@ -4176,8 +4418,17 @@ function HaiKhoanTotals() {
                   <div className="mt-2.5 space-y-1">
                     {/* Hái khoán line */}
                     <p className="text-xs font-medium tabular-nums" style={{ color: CN.text }}>
-                      {isCustomJob ? t("badge_lam_khoan") : t("badge_hai_khoan")}: {grandTotal.toLocaleString("vi-VN")} {_isHoLike(calcType) ? _getHoLikeUnit(calcType, t) : calcType === "sao_hecta" ? t("sao_unit") : "kg"}{grandTotalBags > 0 ? ` (${grandTotalBags.toLocaleString("vi-VN")} ${t("bao_unit")})` : ""} {!_isHoLike(calcType) && calcType !== "sao_hecta" ? `× ${price} ${t("price_unit")} ` : ""}= <strong>{grossKhoanIncome.toLocaleString("vi-VN")} đ</strong>{divideBy ? ` ÷ ${divideBy}` : ""}
+                      {isCustomJob ? t("badge_lam_khoan") : t("badge_hai_khoan")}: {grandTotal.toLocaleString("vi-VN")} {_isHoLike(calcType) ? _getHoLikeUnit(calcType, t) : calcType === "sao_hecta" ? t("sao_unit") : "kg"}{grandTotalBags > 0 ? ` (${grandTotalBags.toLocaleString("vi-VN")} ${t("bao_unit")})` : ""} {!_isHoLike(calcType) && calcType !== "sao_hecta" && kgPriceBreakdown.length <= 1 ? `× ${kgPriceDisplay} ${t("price_unit")} ` : ""}= <strong>{grossKhoanIncome.toLocaleString("vi-VN")} đ</strong>{divideBy ? ` ÷ ${divideBy}` : ""}
                     </p>
+                    {!_isHoLike(calcType) && calcType !== "sao_hecta" && kgPriceBreakdown.length > 1 && (
+                      <>
+                        {kgPriceBreakdown.map(pb => (
+                          <p key={pb.price} className="text-xs tabular-nums" style={{ color: CN.secondary }}>
+                            {pb.days} {t("days_unit")}: {pb.kg.toLocaleString("vi-VN")} kg × {pb.price}k{pb.hasCoop ? ` (${t("coop_badge").toLowerCase()})` : ""} = {pb.income.toLocaleString("vi-VN")} đ
+                          </p>
+                        ))}
+                      </>
+                    )}
                     {_isHoLike(calcType) && khoanBreakdownStats?.type === "ho" && khoanBreakdownStats.priceBreakdown.length > 0 && (
                       <>
                         {khoanBreakdownStats.priceBreakdown.map(pb => (
@@ -4730,7 +4981,7 @@ function HaiKhoanTotals() {
                           >
                             {idx + 1}
                           </span>
-                          <WorkerFabIcon active size={32} />
+                          <WorkerFabIcon active size={32} workerId={item.workerId} />
                           <div className="flex-1 min-w-0">
                             <p className="font-extrabold text-sm truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{item.workerName}</p>
                             <p className="text-xs font-semibold tabular-nums" style={{ color: CN.secondary }}>
@@ -4784,7 +5035,7 @@ function HaiKhoanTotals() {
                 <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
               </div>
               <div className="flex justify-between items-center gap-3 mb-3.5 shrink-0">
-                <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <span
                     className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
                     style={{ backgroundColor: CN.well, color: CN.ink }}
@@ -4797,16 +5048,132 @@ function HaiKhoanTotals() {
                   >
                     {t("reconcile_title")}
                   </h3>
+                  <button
+                    type="button"
+                    onClick={() => setShowAudioSettings(p => !p)}
+                    aria-pressed={showAudioSettings}
+                    aria-label={t("audio_settings_title")}
+                    title={t("audio_settings_title")}
+                    className="relative w-8 h-8 rounded-full flex items-center justify-center shrink-0 transition-all active:scale-95 cursor-pointer"
+                    style={{
+                      backgroundColor: showAudioSettings ? CN.ink : CN.well,
+                      color: showAudioSettings ? CN.inkInverse : CN.ink,
+                    }}
+                  >
+                    <IcoSliders className="w-4 h-4" />
+                    {!showAudioSettings && speechRate !== SPEECH_RATE_DEFAULT && (
+                      <span
+                        className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full"
+                        style={{ backgroundColor: CN.accent, boxShadow: `0 0 0 1.5px ${CN.surface}` }}
+                      />
+                    )}
+                  </button>
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowReconcileDialog(false)}
+                  onClick={() => {
+                    stopReconcileReading();
+                    setShowReconcileDialog(false);
+                  }}
                   className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-95 cursor-pointer"
                   style={{ backgroundColor: CN.well, color: CN.ink }}
                 >
                   <X className="w-4 h-4" strokeWidth={2.4} />
                 </button>
               </div>
+
+              {/* Audio Settings Panel */}
+              <AnimatePresence initial={false}>
+                {showAudioSettings && (
+                  <motion.div
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: "auto", opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="overflow-hidden shrink-0"
+                  >
+                    <div
+                      className="mb-3 rounded-[22px] px-4 py-3.5 space-y-3"
+                      style={{ backgroundColor: CN.canvas }}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <IcoVolumeOn className="w-4 h-4 shrink-0" style={{ color: CN.accent }} />
+                          <span
+                            className="text-[13px] font-extrabold truncate"
+                            style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                          >
+                            {t("audio_settings_title")}
+                          </span>
+                        </div>
+                        <span
+                          className="text-[11.5px] font-extrabold tabular-nums px-2.5 py-0.5 rounded-full shrink-0"
+                          style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                        >
+                          {formatSpeechRate(speechRate)}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {[
+                          { label: t("audio_speed_slow"), val: 0.7 },
+                          { label: t("audio_speed_normal"), val: 1.0 },
+                          { label: t("audio_speed_fast"), val: 1.3 },
+                          { label: t("audio_speed_very_fast"), val: 1.7 },
+                        ].map((preset) => {
+                          const active = Math.abs(speechRate - preset.val) < 0.05;
+                          return (
+                            <button
+                              key={preset.val}
+                              type="button"
+                              onClick={() => handleChangeSpeechRate(preset.val)}
+                              className="flex-1 h-8 px-1.5 rounded-full text-[11px] font-extrabold whitespace-nowrap transition-all active:scale-95 cursor-pointer"
+                              style={{
+                                backgroundColor: active ? CN.ink : CN.surface,
+                                color: active ? CN.inkInverse : CN.secondary,
+                                fontFamily: CN.fontRounded,
+                              }}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-[11px] font-bold" style={{ color: CN.secondary, fontFamily: CN.fontRounded }}>
+                          <span>{t("audio_speed_slow")}</span>
+                          <span>{t("audio_speed_label")}</span>
+                          <span>{t("audio_speed_fast")}</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={SPEECH_RATE_MIN}
+                          max={SPEECH_RATE_MAX}
+                          step={SPEECH_RATE_STEP}
+                          value={speechRate}
+                          onChange={(e) => handleChangeSpeechRate(parseFloat(e.target.value))}
+                          className="w-full h-2 rounded-full cursor-pointer"
+                          style={{ accentColor: CN.accent }}
+                          aria-label={t("audio_speed_label")}
+                        />
+                      </div>
+
+                      <div className="flex justify-end">
+                        <button
+                          type="button"
+                          onClick={handleTestSpeechRate}
+                          className="h-8 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[11.5px] font-extrabold transition-transform active:scale-95 cursor-pointer"
+                          style={{ backgroundColor: CN.accent, color: "#FFFFFF", fontFamily: CN.fontRounded }}
+                        >
+                          <IcoVolumeOn className="w-3.5 h-3.5" />
+                          {t("audio_test_btn")}
+                        </button>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               <div className="space-y-2 mb-3 shrink-0">
                 {/* Owner picker */}
@@ -4816,7 +5183,7 @@ function HaiKhoanTotals() {
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
                   style={{ backgroundColor: showReconcileOwnerPicker ? CN.well : CN.canvas }}
                 >
-                  <OwnerAvatarIcon size={34} onWell={showReconcileOwnerPicker} />
+                  <OwnerAvatarIcon size={34} onWell={showReconcileOwnerPicker} ownerId={reconcileOwnerId} />
                   <div className="flex-1 text-left min-w-0">
                     <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>
                       {t("garden_label")}
@@ -4848,7 +5215,7 @@ function HaiKhoanTotals() {
                                 fontFamily: CN.fontRounded,
                               }}
                             >
-                              <OwnerAvatarIcon size={26} onWell={active} />
+                              <OwnerAvatarIcon size={26} onWell={active} ownerId={g.id} />
                               <span className="flex-1 truncate">{g.name}</span>
                               {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
                             </button>
@@ -4866,7 +5233,7 @@ function HaiKhoanTotals() {
                   className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
                   style={{ backgroundColor: showReconcileWorkerPicker ? CN.well : CN.canvas }}
                 >
-                  <WorkerAvatarIcon size={34} />
+                  <WorkerAvatarIcon size={34} workerId={reconcileWorkerId} />
                   <div className="flex-1 text-left min-w-0">
                     <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>
                       {t("worker_picker")}
@@ -4898,7 +5265,7 @@ function HaiKhoanTotals() {
                                 fontFamily: CN.fontRounded,
                               }}
                             >
-                              <WorkerAvatarIcon size={26} inverted={active} />
+                              <WorkerAvatarIcon size={26} inverted={active} workerId={w.id} />
                               <span className="flex-1 truncate">{w.name}</span>
                               {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
                             </button>
@@ -4975,32 +5342,75 @@ function HaiKhoanTotals() {
                       const colSums = r.columns.map((col: number[]) => col.reduce((s: number, v: number) => s + (v || 0), 0));
                       const recBags = getRecordTotalBags(r);
                       const hasMultipleCols = colSums.length > 1;
+                      const isReadingThis = readingRecordId === r.id;
                       return (
                         <div
                           key={r.id}
-                          className="flex items-center justify-between gap-2 px-4 py-3.5 rounded-[20px]"
-                          style={{ backgroundColor: CN.canvas }}
+                          className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-[20px] transition-all"
+                          style={{
+                            backgroundColor: CN.canvas,
+                            boxShadow: isReadingThis ? `0 0 0 1.5px ${CN.accent}` : "none",
+                          }}
                         >
-                          <span className="text-[13.5px] font-bold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                          <span className="text-[13.5px] font-bold tabular-nums shrink-0" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                             {format(parseISO(r.date), "dd/MM/yyyy")}
                           </span>
-                          <span className="font-extrabold text-[14px] text-right tabular-nums flex items-center flex-wrap justify-end gap-1.5" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
-                            <span>
+                          <div className="flex items-center gap-1.5 min-w-0 justify-end flex-wrap">
+                            <span
+                              className="font-extrabold text-[13.5px] text-right tabular-nums px-1.5 py-0.5 rounded-[8px] transition-colors"
+                              style={{
+                                color: activeSpeechToken === `${r.id}-kg-total` ? CN.accent : CN.ink,
+                                backgroundColor: activeSpeechToken === `${r.id}-kg-total` ? CN.accentSoft : "transparent",
+                                fontFamily: CN.fontRounded,
+                              }}
+                            >
                               {hasMultipleCols
-                                ? colSums.map((s: number, i: number) => (
-                                    <span key={i}>{i > 0 && <span className="font-normal mx-1" style={{ color: CN.tertiary }}>|</span>}{s} kg</span>
-                                  ))
+                                ? colSums.map((s: number, i: number) => {
+                                    const tokActive = activeSpeechToken === `${r.id}-kg-c${i}`;
+                                    return (
+                                      <span key={i}>
+                                        {i > 0 && <span className="font-normal mx-1" style={{ color: CN.tertiary }}>|</span>}
+                                        <span
+                                          className={tokActive ? "px-1 py-0.5 rounded-[6px]" : undefined}
+                                          style={tokActive ? { backgroundColor: CN.accentSoft, color: CN.accent } : undefined}
+                                        >
+                                          {s} kg
+                                        </span>
+                                      </span>
+                                    );
+                                  })
                                 : <>{r.totalKg} kg</>}
                             </span>
                             {recBags > 0 && (
                               <span
-                                className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
-                                style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                                className="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full tabular-nums shrink-0"
+                                style={{
+                                  backgroundColor: activeSpeechToken === `${r.id}-bags` ? CN.accent : CN.accentSoft,
+                                  color: activeSpeechToken === `${r.id}-bags` ? "#FFFFFF" : CN.accent,
+                                  fontFamily: CN.fontRounded,
+                                }}
                               >
                                 {formatBagCount(recBags)} {t("bao_unit")}
                               </span>
                             )}
-                          </span>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleReadDay(r, "kg")}
+                              aria-label={isReadingThis ? t("read_stop_btn") : t("read_day_btn")}
+                              title={isReadingThis ? t("read_stop_btn") : t("read_day_btn")}
+                              className="h-7 w-7 rounded-full inline-flex items-center justify-center shrink-0 active:scale-95 transition-all cursor-pointer"
+                              style={{
+                                backgroundColor: isReadingThis ? CN.accent : CN.surface,
+                                color: isReadingThis ? "#FFFFFF" : CN.ink,
+                              }}
+                            >
+                              {isReadingThis ? (
+                                <IcoStopSquare className="w-3 h-3" />
+                              ) : (
+                                <IcoVolumeOn className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </div>
                         </div>
                       );
                     })}
@@ -5028,39 +5438,96 @@ function HaiKhoanTotals() {
                           sum + col.reduce((s: number, v: number) => s + (v || 0), 0),
                         0
                       );
+                      const recBags = getRecordTotalBags(r);
+                      const isReadingThis = readingRecordId === r.id;
                       return (
-                        <div key={r.id} className="rounded-[22px] overflow-hidden" style={{ backgroundColor: CN.canvas }}>
-                          <div className="px-4 py-2.5 flex items-center justify-between" style={{ borderBottom: `1px solid ${CN.hairline}` }}>
+                        <div
+                          key={r.id}
+                          className="rounded-[22px] overflow-hidden transition-all"
+                          style={{
+                            backgroundColor: CN.canvas,
+                            boxShadow: isReadingThis ? `0 0 0 1.5px ${CN.accent}` : "none",
+                          }}
+                        >
+                          <div className="px-4 py-2.5 flex items-center justify-between gap-2" style={{ borderBottom: `1px solid ${CN.hairline}` }}>
                             <span className="text-[13.5px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                               {format(parseISO(r.date), "dd/MM/yyyy")}
                             </span>
-                            {getRecordTotalBags(r) > 0 && (
-                              <span
-                                className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
-                                style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => handleToggleReadDay(r, "columns")}
+                                aria-label={isReadingThis ? t("read_stop_btn") : t("read_day_btn")}
+                                title={isReadingThis ? t("read_stop_btn") : t("read_day_btn")}
+                                className="h-6 px-2.5 rounded-full inline-flex items-center justify-center gap-1 text-[10.5px] font-extrabold whitespace-nowrap active:scale-95 transition-all cursor-pointer"
+                                style={{
+                                  backgroundColor: isReadingThis ? CN.accent : CN.surface,
+                                  color: isReadingThis ? "#FFFFFF" : CN.ink,
+                                  fontFamily: CN.fontRounded,
+                                }}
                               >
-                                {formatBagCount(getRecordTotalBags(r))} {t("bao_unit")}
-                              </span>
-                            )}
+                                {isReadingThis ? (
+                                  <IcoStopSquare className="w-2.5 h-2.5 shrink-0" />
+                                ) : (
+                                  <IcoVolumeOn className="w-3 h-3 shrink-0" />
+                                )}
+                                <span>{isReadingThis ? t("read_stop_btn") : t("read_day_btn")}</span>
+                              </button>
+                              {recBags > 0 && (
+                                <span
+                                  className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums transition-colors"
+                                  style={{
+                                    backgroundColor: activeSpeechToken === `${r.id}-bags` ? CN.accent : CN.accentSoft,
+                                    color: activeSpeechToken === `${r.id}-bags` ? "#FFFFFF" : CN.accent,
+                                    fontFamily: CN.fontRounded,
+                                  }}
+                                >
+                                  {formatBagCount(recBags)} {t("bao_unit")}
+                                </span>
+                              )}
+                            </div>
                           </div>
                           <div className="px-4 py-2.5 space-y-1.5">
                             {r.columns.map((col: number[], colIdx: number) => {
                               const cells = col.filter((v: number) => v != null && v !== 0);
                               const colSum = cells.reduce((s: number, v: number) => s + v, 0);
                               const colBag = normalizeBagValue((r as any).colBags?.[colIdx]);
+                              const lblActive = activeSpeechToken === `${r.id}-c${colIdx}-lbl`;
+                              const sumActive = activeSpeechToken === `${r.id}-c${colIdx}-sum`;
                               return (
                                 <div key={colIdx} className="flex items-start gap-2">
-                                  <span className="text-[12px] font-semibold w-14 shrink-0 pt-0.5" style={{ color: CN.secondary }}>
+                                  <span
+                                    className="text-[12px] font-semibold w-14 shrink-0 pt-0.5 transition-colors"
+                                    style={{ color: lblActive ? CN.accent : CN.secondary }}
+                                  >
                                     {t("col_label")} {colIdx + 1}:
                                   </span>
-                                  <span className="text-[13.5px] font-bold flex flex-wrap gap-x-1 items-center tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                                  <span className="text-[13.5px] font-bold flex flex-wrap gap-x-1 gap-y-0.5 items-center tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                                     {cells.length > 0
                                       ? <>
-                                          {cells.map((v: number, vi: number) => (
-                                            <span key={vi}>{vi > 0 && <span className="font-normal mr-1" style={{ color: CN.tertiary }}>|</span>}{v}</span>
-                                          ))}
+                                          {cells.map((v: number, vi: number) => {
+                                            const vActive = activeSpeechToken === `${r.id}-c${colIdx}-v${vi}`;
+                                            return (
+                                              <span key={vi} className="inline-flex items-center">
+                                                {vi > 0 && <span className="font-normal mr-1" style={{ color: CN.tertiary }}>|</span>}
+                                                <span
+                                                  className="rounded-[6px] transition-colors"
+                                                  style={vActive ? { backgroundColor: CN.accent, color: "#FFFFFF", padding: "0 4px" } : undefined}
+                                                >
+                                                  {v}
+                                                </span>
+                                              </span>
+                                            );
+                                          })}
                                           <span className="font-normal mx-0.5" style={{ color: CN.tertiary }}>=</span>
-                                          <span className="font-extrabold" style={{ color: CN.accent }}>{colSum}</span>
+                                          <span
+                                            className="font-extrabold rounded-[6px] transition-colors"
+                                            style={sumActive
+                                              ? { backgroundColor: CN.accent, color: "#FFFFFF", padding: "0 5px" }
+                                              : { color: CN.accent }}
+                                          >
+                                            {colSum}
+                                          </span>
                                         </>
                                       : <span className="font-normal" style={{ color: CN.tertiary }}>—</span>}
                                     {colBag > 0 && (
@@ -5076,9 +5543,12 @@ function HaiKhoanTotals() {
                               );
                             })}
                           </div>
-                          <div className="px-4 py-2 flex items-center justify-end gap-1.5" style={{ backgroundColor: CN.well }}>
-                            <span className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>{t("reconcile_total")}:</span>
-                            <span className="text-[13.5px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{dayKg} kg</span>
+                          <div
+                            className="px-4 py-2 flex items-center justify-end gap-1.5 transition-colors"
+                            style={{ backgroundColor: activeSpeechToken === `${r.id}-day-total` ? CN.accentSoft : CN.well }}
+                          >
+                            <span className="text-[11.5px] font-semibold" style={{ color: activeSpeechToken === `${r.id}-day-total` ? CN.accent : CN.secondary }}>{t("reconcile_total")}:</span>
+                            <span className="text-[13.5px] font-extrabold tabular-nums" style={{ color: activeSpeechToken === `${r.id}-day-total` ? CN.accent : CN.ink, fontFamily: CN.fontRounded }}>{dayKg} kg</span>
                           </div>
                         </div>
                       );
@@ -5523,9 +5993,16 @@ function HaiKhoanTotals() {
           const ct = isCustomJob && record.jobType ? _getCalcTypeForJob(record.jobType) : undefined;
           const khoanExtra = (ct === "sao_hecta" || _isHoLike(ct)) && record.jobType && record.workerId && record.gardenOwnerId
             ? _loadKhoanExtra(record.jobType, record.workerId, record.gardenOwnerId, record.date, ct) : {} as _KhoanExtra;
+          const dayPrice = getRecordPrice(record, price);
+          const coopPartnerIds = getRecordPartnerIds(record);
+          const coopCount = getRecordCoopCount(record);
+          const coopPartnerNames = coopPartnerIds
+            .map(id => (workers as any[])?.find((w: any) => w.id === id)?.name)
+            .filter(Boolean) as string[];
+          const grossKgDayIncome = (ct === "sao_hecta" || _isHoLike(ct)) ? 0 : record.totalKg * dayPrice * 1000;
           const dayIncome = (ct === "sao_hecta" || _isHoLike(ct))
             ? _calcKhoanIncome(khoanExtra, ct, price)
-            : record.totalKg * price * 1000;
+            : Math.round(grossKgDayIncome / coopCount);
           const hoWC = _isHoLike(ct) ? ((khoanExtra as any).workerIds?.length || khoanExtra.workerCount || 1) : 1;
           const saoWC = ct === "sao_hecta" ? (khoanExtra.workerCount || 1) : 1;
           const secJob = secJobByDate.get(dateStr);
@@ -5565,8 +6042,17 @@ function HaiKhoanTotals() {
                   <p className="text-[12.5px] font-medium capitalize mt-0.5" style={{ color: CN.secondary }}>
                     {getDayName(dateObj, t)}
                   </p>
-                  {((isCustomJob && record.jobType) || (isCustomJob && ct) || secDayIncome > 0 || (isCustomJob && ct === "ho" && hoWC > 1)) && (
+                  {((isCustomJob && record.jobType) || (isCustomJob && ct) || secDayIncome > 0 || (isCustomJob && ct === "ho" && hoWC > 1) || coopCount > 1) && (
                     <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
+                      {coopCount > 1 && (
+                        <span
+                          className="text-[10.5px] font-extrabold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
+                          style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                        >
+                          <IcoHopTac className="w-3 h-3 shrink-0" />
+                          <span>{t("coop_badge")}{coopPartnerNames.length > 0 ? `: ${coopPartnerNames.join(", ")}` : ""} (÷{coopCount})</span>
+                        </span>
+                      )}
                       {isCustomJob && record.jobType && (
                         <span
                           className="text-[10.5px] font-bold px-2 py-0.5 rounded-full"
@@ -5678,6 +6164,11 @@ function HaiKhoanTotals() {
                       {dayIncome > 0 && (
                         <p className="text-[13.5px] font-extrabold whitespace-nowrap tabular-nums mt-1" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                           {Math.round(dayIncome).toLocaleString("vi-VN")} đ
+                        </p>
+                      )}
+                      {coopCount > 1 && grossKgDayIncome > 0 && (
+                        <p className="text-[10.5px] font-medium whitespace-nowrap tabular-nums" style={{ color: CN.tertiary }}>
+                          {t("coop_gross_label")}: {Math.round(grossKgDayIncome).toLocaleString("vi-VN")} đ
                         </p>
                       )}
                     </>)}
@@ -5818,7 +6309,7 @@ function HaiKhoanTotals() {
                               </div>
                             );
                           })}
-                          {price > 0 && (
+                          {dayPrice > 0 && (
                             <div
                               className="flex justify-between items-center rounded-[16px] px-3.5 py-2.5"
                               style={{ backgroundColor: CN.canvas }}
@@ -5830,7 +6321,27 @@ function HaiKhoanTotals() {
                                 className="font-extrabold text-[14px] tabular-nums"
                                 style={{ color: CN.ink, fontFamily: CN.fontRounded }}
                               >
-                                {record.totalKg} kg × {price}k/kg
+                                {record.totalKg} kg × {dayPrice}k/kg
+                              </span>
+                            </div>
+                          )}
+                          {coopCount > 1 && (
+                            <div
+                              className="flex justify-between items-center gap-2 rounded-[16px] px-3.5 py-2.5"
+                              style={{ backgroundColor: CN.accentSoft }}
+                            >
+                              <span
+                                className="font-bold text-[12.5px] flex items-center gap-1.5 min-w-0"
+                                style={{ color: CN.accent, fontFamily: CN.fontRounded }}
+                              >
+                                <IcoHopTac className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate">{t("coop_with_label")} {coopPartnerNames.join(", ")}</span>
+                              </span>
+                              <span
+                                className="font-extrabold text-[12.5px] tabular-nums shrink-0"
+                                style={{ color: CN.accent, fontFamily: CN.fontRounded }}
+                              >
+                                {Math.round(grossKgDayIncome).toLocaleString("vi-VN")} đ ÷ {coopCount}
                               </span>
                             </div>
                           )}
@@ -5842,7 +6353,7 @@ function HaiKhoanTotals() {
                               className="font-semibold text-[13px]"
                               style={{ color: hasSecSummary ? CN.secondary : CN.cardInkMuted, fontFamily: CN.fontRounded }}
                             >
-                              {t("day_income_label")}
+                              {coopCount > 1 ? t("per_person_label") : t("day_income_label")}
                             </span>
                             <span
                               className="font-extrabold text-[15.5px] tabular-nums"
@@ -6067,7 +6578,7 @@ function HaiKhoanTotals() {
                     className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
                     style={{ backgroundColor: showWorkerPicker ? CN.well : CN.canvas }}
                   >
-                    <WorkerAvatarIcon size={34} />
+                    <WorkerAvatarIcon size={34} workerId={printWorkerId} />
                     <div className="flex-1 text-left min-w-0">
                       <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>
                         {_isHoLike(calcType) ? t("doi_label") : calcType === "sao_hecta" ? t("doi_lam_label") : t(isCustomJob ? "worker_label_khoan" : "worker_label")}
@@ -6100,7 +6611,7 @@ function HaiKhoanTotals() {
                                   fontFamily: CN.fontRounded,
                                 }}
                               >
-                                <WorkerAvatarIcon size={26} inverted={active} />
+                                <WorkerAvatarIcon size={26} inverted={active} workerId={w.id} />
                                 <span className="flex-1 truncate">{w.name}</span>
                                 {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
                               </button>
@@ -6117,7 +6628,7 @@ function HaiKhoanTotals() {
                     className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-[22px] transition-transform active:scale-[0.98] cursor-pointer"
                     style={{ backgroundColor: showOwnerPicker ? CN.well : CN.canvas }}
                   >
-                    <OwnerAvatarIcon size={34} onWell={showOwnerPicker} />
+                    <OwnerAvatarIcon size={34} onWell={showOwnerPicker} ownerId={printOwnerId} />
                     <div className="flex-1 text-left min-w-0">
                       <p className="text-[11.5px] font-semibold" style={{ color: CN.secondary }}>
                         {_isHoLike(calcType) ? t("garden_label_lc") : calcType === "sao_hecta" ? t("lc_owner_fallback") : t("garden_label")}
@@ -6150,7 +6661,7 @@ function HaiKhoanTotals() {
                                   fontFamily: CN.fontRounded,
                                 }}
                               >
-                                <OwnerAvatarIcon size={26} onWell={active} />
+                                <OwnerAvatarIcon size={26} onWell={active} ownerId={g.id} />
                                 <span className="flex-1 truncate">{g.name}</span>
                                 {active && <Check className="w-4 h-4 shrink-0" strokeWidth={2.8} />}
                               </button>
@@ -6191,7 +6702,7 @@ function HaiKhoanTotals() {
                     <div className="flex justify-between items-center gap-2">
                       <span className="font-medium" style={{ color: CN.secondary }}>{t("price_unit")}</span>
                       <span className="font-bold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
-                        {price} {t("price_unit")}
+                        {kgPriceDisplay} {t("price_unit")}
                       </span>
                     </div>
                   )}

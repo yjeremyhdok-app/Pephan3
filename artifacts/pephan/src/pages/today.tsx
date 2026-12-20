@@ -10,7 +10,7 @@ import { useGetRecords, useCreateRecord, useUpdateRecord, useDeleteRecord, getGe
 import { format, parseISO } from "date-fns";
 import { getDayName } from "@/lib/day-utils";
 import { Plus, Minus, CheckCircle, ChevronDown, ChevronRight, X, Divide, Trash2, Hash, Check } from "lucide-react";
-import { IcoDollar, IcoAlertCircle, IcoLeaf, IcoBox, IcoEraser, IcoGear, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoXoa, IcoPlus, IcoClose, IcoCaPheLogo, IcoTieuLogo, IcoKetHop } from "@/components/icons/AppIcons";
+import { IcoDollar, IcoAlertCircle, IcoLeaf, IcoBox, IcoEraser, IcoGear, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoXoa, IcoPlus, IcoClose, IcoCaPheLogo, IcoTieuLogo, IcoKetHop, IcoHopTac, IcoVolumeOn, IcoVolumeOff } from "@/components/icons/AppIcons";
 import { IconLich, IconHomNay, IconNguoi } from "@/components/icons";
 import { getSecondaryJob, setSecondaryJob, clearSecondaryJob, calcSecondaryTotal, getLatestSecondaryJob, type SecondaryJobData } from "@/lib/secondary-job";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,8 +24,9 @@ import { useHarvestNotifications } from "@/hooks/use-harvest-notifications";
 import { workerKeys } from "@/lib/storage-keys";
 import { KhoanPeriodControls } from "@/components/KhoanPeriodControls";
 import { CN } from "@/theme/cornerNook";
-import { normalizeColBags, computeTotalBags, normalizeColCellBags, computeColBagsFromCells, normalizeBagValue, formatBagCount } from "@/lib/local-db";
+import { normalizeColBags, computeTotalBags, normalizeColCellBags, computeColBagsFromCells, normalizeBagValue, formatBagCount, getRecordPrice, getRecordCoopCount, getRecordPartnerIds } from "@/lib/local-db";
 import { CornerNookDatePicker } from "@/components/ui/CornerNookDatePicker";
+import { speakSingle, stopSpeaking, isSpeechSupported, formatNumberForSpeech } from "@/lib/speech-reader";
 
 const SHOW_TODAY_BAG_BADGE = false;
 
@@ -667,7 +668,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     [jobType, isCustomJob, _calcTypeVersion]
   );
 
-  const { upsertRecord } = useLocalData();
+  const { upsertRecord, snapshotLegacyRecordPrices, setDayCoopWorkers } = useLocalData();
   const { data: workers, isFetched: workersFetched } = useGetWorkers();
   const { data: gardenOwners, isFetched: gardensFetched } = useGetGardenOwners();
 
@@ -714,6 +715,89 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
 
   // Advanced menu
   const [showAdvMenu, setShowAdvMenu] = useState(false);
+  const [readNumbersMode, setReadNumbersMode] = useState(false);
+  const [speakingCellKey, setSpeakingCellKey] = useState<string | null>(null);
+  const speakFlashTimerRef = useRef<number | null>(null);
+  const speakDebounceTimerRef = useRef<number | null>(null);
+  const pendingSpeakCellRef = useRef<{ key: string; value: number } | null>(null);
+
+  const clearPendingSpeak = useCallback(() => {
+    if (speakDebounceTimerRef.current !== null) {
+      window.clearTimeout(speakDebounceTimerRef.current);
+      speakDebounceTimerRef.current = null;
+    }
+    pendingSpeakCellRef.current = null;
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (speakFlashTimerRef.current !== null) {
+        window.clearTimeout(speakFlashTimerRef.current);
+      }
+      clearPendingSpeak();
+      stopSpeaking();
+    };
+  }, [clearPendingSpeak]);
+
+  const flashSpeakingKey = useCallback((key: string, durationMs = 750) => {
+    setSpeakingCellKey(key);
+    if (speakFlashTimerRef.current !== null) {
+      window.clearTimeout(speakFlashTimerRef.current);
+    }
+    speakFlashTimerRef.current = window.setTimeout(() => {
+      setSpeakingCellKey(prev => (prev === key ? null : prev));
+    }, durationMs);
+  }, []);
+
+  const speakValueNow = useCallback((key: string, val: number) => {
+    if (!val || val <= 0) return;
+    flashSpeakingKey(key, 1100);
+    speakSingle(formatNumberForSpeech(val), undefined, () => {
+      setSpeakingCellKey(prev => (prev === key ? null : prev));
+    });
+  }, [flashSpeakingKey]);
+
+  const flushPendingSpeak = useCallback((onlyKey?: string) => {
+    const pending = pendingSpeakCellRef.current;
+    if (!pending) return;
+    if (onlyKey && pending.key !== onlyKey) return;
+    clearPendingSpeak();
+    if (readNumbersMode && pending.value > 0) {
+      speakValueNow(pending.key, pending.value);
+    }
+  }, [clearPendingSpeak, readNumbersMode, speakValueNow]);
+
+  const scheduleSpeakOnInput = useCallback((cIdx: number, rIdx: number, val: number) => {
+    if (!readNumbersMode) return;
+    const key = `${cIdx}-${rIdx}`;
+    clearPendingSpeak();
+    if (!val || val <= 0) return;
+    pendingSpeakCellRef.current = { key, value: val };
+    speakDebounceTimerRef.current = window.setTimeout(() => {
+      const current = pendingSpeakCellRef.current;
+      clearPendingSpeak();
+      if (current && current.key === key && current.value > 0) {
+        speakValueNow(key, current.value);
+      }
+    }, 450);
+  }, [clearPendingSpeak, readNumbersMode, speakValueNow]);
+
+  const handleToggleReadNumbers = useCallback(() => {
+    if (!readNumbersMode && !isSpeechSupported()) {
+      setValidationMsg(t("read_unsupported"));
+      return;
+    }
+    haptics.light();
+    setReadNumbersMode(prev => {
+      const next = !prev;
+      if (!next) {
+        clearPendingSpeak();
+        stopSpeaking();
+        setSpeakingCellKey(null);
+      }
+      return next;
+    });
+  }, [clearPendingSpeak, readNumbersMode, t]);
   const [showCalcTypeDialog, setShowCalcTypeDialog] = useState(false);
   const [holeCount, setHoleCount] = useState(0);
   const [pricePerHole, setPricePerHole] = useState(0);
@@ -899,7 +983,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   const hoLastTap = useRef<{ id: number; time: number } | null>(null);
   const [hoToast, setHoToast] = useState<string | null>(null);
   const [autoSaveStatus, setAutoSaveStatus] = useState<"idle" | "saving" | "saved">("idle");
-  const latestSaveParams = useRef({ workerId, gardenOwnerId, selectedDate, jobType, calcType, todayRecord: undefined as typeof todayRecord, columns, colBags, colCellBags, allWorkerRecords: undefined as any[] | undefined });
+  const latestSaveParams = useRef({ workerId, gardenOwnerId, selectedDate, jobType, calcType, todayRecord: undefined as typeof todayRecord, columns, colBags, colCellBags, pricePerKg: null as number | null, allWorkerRecords: undefined as any[] | undefined });
   const latestSaoParams = useRef({ workerId, gardenOwnerId, selectedDate, jobType, calcType, todayRecord: undefined as typeof todayRecord, areaValue, areaUnit, pricePerArea, workerCount, allWorkerRecords: undefined as any[] | undefined });
   const latestHoParams = useRef({ workerId, gardenOwnerId, selectedDate, jobType, calcType, todayRecord: undefined as typeof todayRecord, holeCount, pricePerHole, workerCount, hoWorkerIds, lamChung: false, allWorkerRecords: undefined as any[] | undefined });
 
@@ -959,9 +1043,14 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   }, [allWorkerRecords, selectedDate, jobType, workerId, gardenOwnerId]);
 
   // Keep refs with the freshest values so debounce callbacks never read stale closures
+  const isKgBasedMode = !(isCustomJob && (calcType === "ho" || calcType === "bao" || calcType === "san_luong_kg" || calcType === "sao_hecta"));
+  const activeDayPrice: number | null = isKgBasedMode && todayRecord?.pricePerKg && todayRecord.pricePerKg > 0
+    ? todayRecord.pricePerKg
+    : selectedPrice;
+
   useEffect(() => {
     const allRecs = allWorkerRecords as any[] | undefined;
-    latestSaveParams.current = { workerId, gardenOwnerId, selectedDate, jobType, calcType, todayRecord, columns, colBags, colCellBags, allWorkerRecords: allRecs };
+    latestSaveParams.current = { workerId, gardenOwnerId, selectedDate, jobType, calcType, todayRecord, columns, colBags, colCellBags, pricePerKg: activeDayPrice, allWorkerRecords: allRecs };
     latestSaoParams.current = { workerId, gardenOwnerId, selectedDate, jobType, calcType, todayRecord, areaValue, areaUnit, pricePerArea, workerCount, allWorkerRecords: allRecs };
     latestHoParams.current = { workerId, gardenOwnerId, selectedDate, jobType, calcType, todayRecord, holeCount, pricePerHole, workerCount, hoWorkerIds, lamChung, allWorkerRecords: allRecs };
   });
@@ -993,13 +1082,18 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     if (autoSaveTimer.current) clearTimeout(autoSaveTimer.current);
     setAutoSaveStatus("saving");
     autoSaveTimer.current = setTimeout(async () => {
-      const { workerId: wid, gardenOwnerId: gid, selectedDate: date, jobType: jt, calcType: ct, todayRecord: rec, columns: cols, colCellBags: cellBags, allWorkerRecords: allRecs } = latestSaveParams.current;
+      const { workerId: wid, gardenOwnerId: gid, selectedDate: date, jobType: jt, calcType: ct, todayRecord: rec, columns: cols, colCellBags: cellBags, pricePerKg: priceSnap, allWorkerRecords: allRecs } = latestSaveParams.current;
       if (!wid || !gid) { setAutoSaveStatus("idle"); return; }
       const normalizedCellBags = normalizeColCellBags(cols, cellBags);
       const computedBags = computeColBagsFromCells(cols, normalizedCellBags);
+      const pricePayload = priceSnap && priceSnap > 0 ? priceSnap : undefined;
       try {
         if (rec) {
-          await updateMutation.mutateAsync({ id: rec.id, data: { workerId: wid, gardenOwnerId: gid, date, columns: cols, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jt ?? undefined, calcType: ct ?? undefined } });
+          await updateMutation.mutateAsync({ id: rec.id, data: { workerId: wid, gardenOwnerId: gid, date, columns: cols, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jt ?? undefined, calcType: ct ?? undefined, pricePerKg: pricePayload } });
+          const existingPartners = getRecordPartnerIds(rec);
+          if (existingPartners.length > 0) {
+            setDayCoopWorkers({ workerId: wid, gardenOwnerId: gid, date, jobType: jt ?? undefined, calcType: ct ?? undefined, partnerIds: existingPartners, fallbackPricePerKg: pricePayload });
+          }
         } else {
           const total = cols.flat().reduce((s: number, v: number) => s + (v || 0), 0);
           if (total === 0) { setAutoSaveStatus("idle"); return; }
@@ -1009,7 +1103,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
             const jobLabel = getCustomJobList().find((j: any) => j.key === cjt)?.label
               ?? (cjt === "lam_cong" ? t("job_lam_cong") : cjt === "hai_tieu" ? t("job_hai_tieu") : t("job_hai_ca_phe"));
             setDupWarn({ dateStr: date, jobLabel, pendingFn: async () => {
-              await createMutation.mutateAsync({ data: { workerId: wid, gardenOwnerId: gid, date, columns: cols, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jt ?? undefined, calcType: ct ?? undefined } });
+              await createMutation.mutateAsync({ data: { workerId: wid, gardenOwnerId: gid, date, columns: cols, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jt ?? undefined, calcType: ct ?? undefined, pricePerKg: pricePayload } });
               queryClient.invalidateQueries({ queryKey: getGetRecordsQueryKey() });
               setAutoSaveStatus("saved");
               setTimeout(() => setAutoSaveStatus("idle"), 2000);
@@ -1017,7 +1111,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
             setAutoSaveStatus("idle");
             return;
           }
-          await createMutation.mutateAsync({ data: { workerId: wid, gardenOwnerId: gid, date, columns: cols, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jt ?? undefined, calcType: ct ?? undefined } });
+          await createMutation.mutateAsync({ data: { workerId: wid, gardenOwnerId: gid, date, columns: cols, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jt ?? undefined, calcType: ct ?? undefined, pricePerKg: pricePayload } });
         }
         queryClient.invalidateQueries({ queryKey: getGetRecordsQueryKey() });
         setAutoSaveStatus("saved");
@@ -1066,7 +1160,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
         setAutoSaveStatus("idle");
       }
     }, 800);
-  }, [areaValue, areaUnit, selectedPrice, workerCount]);
+  }, [areaValue, areaUnit, pricePerArea, workerCount]);
 
   // Auto-save for ho / bao / san_luong_kg modes
   useEffect(() => {
@@ -1260,8 +1354,67 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     if (!workerId || !activeWorker)           { showValidation(isCustomJob ? t("val_need_worker_khoan") : t("val_need_worker_hai")); return false; }
     if (!gardenOwnerId || !activeGarden)      { showValidation(t("val_need_garden")); return false; }
     if (isCustomJob && (calcType === "ho" || calcType === "bao" || calcType === "san_luong_kg" || calcType === "sao_hecta")) return true;
-    if (!selectedPrice)                        { showValidation(t("val_need_price")); return false; }
+    if (!activeDayPrice)                       { showValidation(t("val_need_price")); return false; }
     return true;
+  };
+
+  const handleSelectPrice = async (newPrice: number) => {
+    const todayStr = format(new Date(), "yyyy-MM-dd");
+    const isEditingPastRecord = Boolean(todayRecord && selectedDate < todayStr);
+
+    if (workerId && selectedPrice && selectedPrice > 0 && selectedPrice !== newPrice) {
+      snapshotLegacyRecordPrices(workerId, selectedPrice, todayRecord?.id);
+    }
+
+    if (isEditingPastRecord && todayRecord && isKgBasedMode) {
+      const normalizedCellBags = normalizeColCellBags(todayRecord.columns, todayRecord.colCellBags);
+      const computedBags = computeColBagsFromCells(todayRecord.columns, normalizedCellBags);
+      await updateMutation.mutateAsync({
+        id: todayRecord.id,
+        data: {
+          workerId: todayRecord.workerId,
+          gardenOwnerId: todayRecord.gardenOwnerId,
+          date: todayRecord.date,
+          columns: todayRecord.columns,
+          colBags: computedBags,
+          colCellBags: normalizedCellBags,
+          jobType: todayRecord.jobType ?? undefined,
+          calcType: todayRecord.calcType ?? undefined,
+          pricePerKg: newPrice,
+        },
+      });
+      const pastPartners = getRecordPartnerIds(todayRecord);
+      if (pastPartners.length > 0) {
+        setDayCoopWorkers({ workerId: todayRecord.workerId, gardenOwnerId: todayRecord.gardenOwnerId, date: todayRecord.date, jobType: todayRecord.jobType ?? undefined, calcType: todayRecord.calcType ?? undefined, partnerIds: pastPartners, fallbackPricePerKg: newPrice });
+      }
+      queryClient.invalidateQueries({ queryKey: getGetRecordsQueryKey() });
+      return;
+    }
+
+    setSelectedPrice(newPrice);
+    if (todayRecord && isKgBasedMode) {
+      const normalizedCellBags = normalizeColCellBags(todayRecord.columns, todayRecord.colCellBags);
+      const computedBags = computeColBagsFromCells(todayRecord.columns, normalizedCellBags);
+      await updateMutation.mutateAsync({
+        id: todayRecord.id,
+        data: {
+          workerId: todayRecord.workerId,
+          gardenOwnerId: todayRecord.gardenOwnerId,
+          date: todayRecord.date,
+          columns: todayRecord.columns,
+          colBags: computedBags,
+          colCellBags: normalizedCellBags,
+          jobType: todayRecord.jobType ?? undefined,
+          calcType: todayRecord.calcType ?? undefined,
+          pricePerKg: newPrice,
+        },
+      });
+      const curPartners = getRecordPartnerIds(todayRecord);
+      if (curPartners.length > 0) {
+        setDayCoopWorkers({ workerId: todayRecord.workerId, gardenOwnerId: todayRecord.gardenOwnerId, date: todayRecord.date, jobType: todayRecord.jobType ?? undefined, calcType: todayRecord.calcType ?? undefined, partnerIds: curPartners, fallbackPricePerKg: newPrice });
+      }
+      queryClient.invalidateQueries({ queryKey: getGetRecordsQueryKey() });
+    }
   };
 
   const handleSelectCalcType = (type: KhoanCalcType) => {
@@ -1317,10 +1470,15 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     try {
       const normalizedCellBags = normalizeColCellBags(columns, colCellBags);
       const computedBags = computeColBagsFromCells(columns, normalizedCellBags);
+      const pricePayload = activeDayPrice && activeDayPrice > 0 ? activeDayPrice : undefined;
       if (todayRecord) {
-        await updateMutation.mutateAsync({ id: todayRecord.id, data: { workerId: workerId!, gardenOwnerId: gardenOwnerId!, date: selectedDate, columns, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jobType ?? undefined, calcType: calcType ?? undefined } });
+        await updateMutation.mutateAsync({ id: todayRecord.id, data: { workerId: workerId!, gardenOwnerId: gardenOwnerId!, date: selectedDate, columns, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jobType ?? undefined, calcType: calcType ?? undefined, pricePerKg: pricePayload } });
+        const existingPartners = getRecordPartnerIds(todayRecord);
+        if (existingPartners.length > 0) {
+          setDayCoopWorkers({ workerId: workerId!, gardenOwnerId: gardenOwnerId!, date: selectedDate, jobType: jobType ?? undefined, calcType: calcType ?? undefined, partnerIds: existingPartners, fallbackPricePerKg: pricePayload });
+        }
       } else {
-        await createMutation.mutateAsync({ data: { workerId: workerId!, gardenOwnerId: gardenOwnerId!, date: selectedDate, columns, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jobType ?? undefined, calcType: calcType ?? undefined } });
+        await createMutation.mutateAsync({ data: { workerId: workerId!, gardenOwnerId: gardenOwnerId!, date: selectedDate, columns, colBags: computedBags, colCellBags: normalizedCellBags, jobType: jobType ?? undefined, calcType: calcType ?? undefined, pricePerKg: pricePayload } });
       }
       queryClient.invalidateQueries({ queryKey: getGetRecordsQueryKey() });
       window.dispatchEvent(new Event("pephan:records-changed"));
@@ -1366,7 +1524,13 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     : PRICES_CUSTOM;
   const secTotalKg = secondaryJobData ? calcSecondaryTotal(secondaryJobData.columns) : 0;
   const secIncome = secondaryJobData && secondaryJobData.price !== null ? secTotalKg * (secondaryJobData.price ?? 0) * 1000 : 0;
-  const rawIncome = dailyTotal * (selectedPrice ?? 0) * 1000;
+  const coopPartnerIds = todayRecord ? getRecordPartnerIds(todayRecord) : [];
+  const coopCount = todayRecord ? getRecordCoopCount(todayRecord) : 1;
+  const coopPartnerNames = coopPartnerIds
+    .map(id => (workers as any[])?.find((w: any) => w.id === id)?.name)
+    .filter(Boolean) as string[];
+  const grossRawIncome = dailyTotal * getRecordPrice(todayRecord, selectedPrice) * 1000;
+  const rawIncome = Math.round(grossRawIncome / coopCount);
   const combinedIncome = rawIncome + secIncome;
   const displayIncome = divideBy ? Math.round(combinedIncome / divideBy) : combinedIncome;
   const jobInfo = getJobLabel(jobType, t);
@@ -1432,16 +1596,16 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
           <button onClick={() => setShowPriceDialog(true)}
             className={cn(
               "flex items-center gap-1.5 px-4 py-2.5 rounded-full text-[13px] font-bold tabular-nums transition-all active:scale-95 ml-auto",
-              selectedPrice === null && "animate-pulse"
+              activeDayPrice === null && "animate-pulse"
             )}
             style={{
-              background: selectedPrice === null ? CN.accentSoft : CN.ink,
-              color: selectedPrice === null ? CN.accent : CN.surface,
+              background: activeDayPrice === null ? CN.accentSoft : CN.ink,
+              color: activeDayPrice === null ? CN.accent : CN.surface,
               fontFamily: CN.fontRounded,
             }}
           >
             <IcoDollar className="w-3.5 h-3.5" />
-            {selectedPrice === null ? t("price_placeholder") : `${selectedPrice} ${t("price_unit")}`}
+            {activeDayPrice === null ? t("price_placeholder") : `${activeDayPrice} ${t("price_unit")}`}
             <ChevronDown className="w-3 h-3" />
           </button>
         )}
@@ -1552,7 +1716,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
       {/* Price Dialog */}
       <AnimatePresence>
         {showPriceDialog && (
-          <PriceDialog prices={priceOptions} selected={selectedPrice} onSelect={setSelectedPrice} onClose={() => setShowPriceDialog(false)} t={t} jobType={jobType ?? "custom"} />
+          <PriceDialog prices={priceOptions} selected={activeDayPrice} onSelect={handleSelectPrice} onClose={() => setShowPriceDialog(false)} t={t} jobType={jobType ?? "custom"} />
         )}
       </AnimatePresence>
 
@@ -1690,6 +1854,29 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                   {formatBagCount(displayDailyTotalBags)} {t("bao_unit")}
                 </span>
               )}
+              {(!isCustomJob || calcType === "kg") && (
+                <button
+                  type="button"
+                  onClick={handleToggleReadNumbers}
+                  aria-pressed={readNumbersMode}
+                  aria-label={t("read_nums_btn")}
+                  title={readNumbersMode ? t("read_stop_btn") : t("read_nums_btn")}
+                  className="h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-extrabold whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+                  style={{
+                    background: readNumbersMode ? CN.accent : CN.well,
+                    color: readNumbersMode ? "#FFFFFF" : CN.secondary,
+                    fontFamily: CN.fontRounded,
+                    boxShadow: readNumbersMode ? `0 0 0 2px ${CN.accentSoft}` : "none",
+                  }}
+                >
+                  {readNumbersMode ? (
+                    <IcoVolumeOn className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <IcoVolumeOff className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>{t("read_nums_btn")}</span>
+                </button>
+              )}
             </div>
             <div className="flex items-center gap-1 shrink-0">
               {isCustomJob && !calcType && (
@@ -1783,12 +1970,23 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
 
           {(!isCustomJob || calcType === "kg") && (
             <div className="px-3.5 pb-2.5 flex flex-col items-start gap-1">
-              <span
-                className="text-[10.5px] font-bold leading-none pl-1"
-                style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
-              >
-                {t("bag_preset_group_label")}
-              </span>
+              <div className="w-full flex items-center justify-between gap-2 pl-1">
+                <span
+                  className="text-[10.5px] font-bold leading-none"
+                  style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+                >
+                  {t("bag_preset_group_label")}
+                </span>
+                {readNumbersMode && (
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-bold leading-none truncate"
+                    style={{ color: CN.accent, fontFamily: CN.fontRounded }}
+                  >
+                    <IcoVolumeOn className="w-3 h-3 shrink-0" />
+                    <span className="truncate">{t("read_nums_on_hint")}</span>
+                  </span>
+                )}
+              </div>
               <div
                 className="inline-flex items-center gap-1 max-w-full overflow-x-auto hide-scrollbar rounded-full p-1"
                 style={{
@@ -1904,7 +2102,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                           fontFamily: CN.fontRounded,
                         }}
                       >
-                        <OwnerAvatarIcon size={22} onWell={gardenOwnerId === g.id} />
+                        <OwnerAvatarIcon size={22} onWell={gardenOwnerId === g.id} ownerId={g.id} />
                         {g.name}
                       </button>
                     ))}
@@ -1974,7 +2172,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                             fontFamily: CN.fontRounded,
                           }}
                         >
-                          <WorkerAvatarIcon size={22} inverted={sel} />
+                          <WorkerAvatarIcon size={22} inverted={sel} workerId={w.id} />
                           <span>{w.name}</span>
                           {sel && <Check className="w-3.5 h-3.5 shrink-0" strokeWidth={2.6} />}
                         </button>
@@ -2253,6 +2451,8 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                         {col.map((val, rIdx) => {
                           const cellWeight = normalizeBagValue(colCellBags[cIdx]?.[rIdx]) || 1;
                           const isPendingCell = hasPendingInCol && pendingTarget?.r === rIdx;
+                          const cellKey = `${cIdx}-${rIdx}`;
+                          const isSpeakingThis = speakingCellKey === cellKey;
                           const badgeWeight = val > 0 && cellWeight !== 1
                             ? cellWeight
                             : isPendingCell && pendingBagWeight !== null
@@ -2268,12 +2468,17 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                                 value={val || ''}
                                 onChange={(e) => {
                                   const digits = e.target.value.replace(/\D/g, "");
-                                  updateCell(cIdx, rIdx, digits ? Number(digits) : 0);
+                                  const nextNum = digits ? Number(digits) : 0;
+                                  updateCell(cIdx, rIdx, nextNum);
+                                  if (readNumbersMode) {
+                                    scheduleSpeakOnInput(cIdx, rIdx, nextNum);
+                                  }
                                 }}
                                 data-col={cIdx} data-row={rIdx}
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
                                     e.preventDefault();
+                                    flushPendingSpeak(cellKey);
                                     const isLastRow = rIdx === col.length - 1;
                                     const isLastCol = cIdx === columns.length - 1;
                                     if (isLastRow && isLastCol) {
@@ -2293,16 +2498,23 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                                 }}
                                 className="w-full h-9 text-center text-[15px] font-bold tabular-nums rounded-[11px] outline-none transition-all"
                                 style={{
-                                  background: CN.surface,
-                                  color: CN.ink,
+                                  background: isSpeakingThis ? CN.accentSoft : CN.surface,
+                                  color: isSpeakingThis ? CN.accent : CN.ink,
                                   fontFamily: CN.fontRounded,
-                                  boxShadow: isPendingCell ? `0 0 0 1.5px ${CN.accent}` : "none",
+                                  boxShadow: isSpeakingThis
+                                    ? `0 0 0 2px ${CN.accent}`
+                                    : isPendingCell
+                                      ? `0 0 0 1.5px ${CN.accent}`
+                                      : "none",
                                 }}
                                 onFocus={e => {
+                                  flushPendingSpeak();
                                   setFocusedCell({ c: cIdx, r: rIdx });
                                   e.target.style.boxShadow = `0 0 0 2px ${isPendingCell ? CN.accent : CN.ink}`;
                                 }}
                                 onBlur={e => {
+                                  flushPendingSpeak(cellKey);
+                                  if (isSpeakingThis) return;
                                   e.target.style.boxShadow = isPendingCell ? `0 0 0 1.5px ${CN.accent}` : "none";
                                 }}
                                 placeholder="—"
@@ -2379,6 +2591,17 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                 </div>
               )}
             </div>
+            {coopCount > 1 && (
+              <div className="mt-2.5 flex justify-center">
+                <span
+                  className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold"
+                  style={{ background: "rgba(255,255,255,0.12)", color: CN.cardInkFg, fontFamily: CN.fontRounded }}
+                >
+                  <IcoHopTac className="w-3.5 h-3.5 shrink-0" style={{ color: CN.accent }} />
+                  <span>{t("coop_with_label")} {coopPartnerNames.join(", ")} (÷{coopCount})</span>
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Income Calculator */}
@@ -2397,21 +2620,27 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
             </button>
 
             <AnimatePresence>
-              {showIncome && selectedPrice && (
+              {showIncome && activeDayPrice && (
                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }}
                   className="rounded-[24px] p-4 overflow-hidden space-y-3"
                   style={{ background: CN.canvas }}
                 >
                   <div className="text-center">
                     <p className="text-[13px] font-medium tabular-nums mb-1" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>
-                      {dailyTotal} kg × {selectedPrice} {t("price_unit")}
+                      {dailyTotal} kg × {activeDayPrice} {t("price_unit")}
                     </p>
+                    {coopCount > 1 && (
+                      <p className="text-[12px] font-semibold tabular-nums mb-1 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full" style={{ background: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}>
+                        <IcoHopTac className="w-3 h-3 shrink-0" />
+                        <span>{t("coop_gross_label")}: {Math.round(grossRawIncome).toLocaleString("vi-VN")} đ ÷ {coopCount}</span>
+                      </p>
+                    )}
                     {secondaryJobData && secTotalKg > 0 && secIncome > 0 && (
                       <p className="text-[12px] tabular-nums mb-1" style={{ color: CN.secondary }}>
                         + {secTotalKg} kg × {secondaryJobData.price} {t("price_unit")} ({secondaryJobData.name || t("secondary_job_label")})
                       </p>
                     )}
-                    <p className="text-[12px] font-semibold mb-1" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>{t("today_income")}</p>
+                    <p className="text-[12px] font-semibold mb-1" style={{ color: CN.secondary, fontFamily: CN.fontBody }}>{coopCount > 1 ? t("per_person_label") : t("today_income")}</p>
                     <p className="text-[30px] font-extrabold tabular-nums tracking-[-0.02em]" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                       {displayIncome.toLocaleString("vi-VN")} đ
                     </p>
@@ -2510,7 +2739,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
           activeWorkerId={workerId}
           activeGardenOwnerId={gardenOwnerId}
           liveDailyTotalKg={dailyTotal}
-          activeSelectedPrice={selectedPrice}
+          activeSelectedPrice={activeDayPrice}
         />
       )}
 

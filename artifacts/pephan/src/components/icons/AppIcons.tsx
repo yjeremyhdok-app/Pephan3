@@ -965,3 +965,78 @@ export function IcoCheck({ className = "w-5 h-5", style, size }: SvgProps) {
     </svg>
   );
 }
+
+export function IcoHopTac({ className = "w-5 h-5", style, size }: SvgProps) {
+  const maskOuter = useId();
+  const maskBadge = useId();
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <mask id={maskOuter}>
+          <rect width="24" height="24" fill="white" />
+          <circle cx="12" cy="16" r="4.15" fill="black" />
+        </mask>
+        <mask id={maskBadge}>
+          <rect width="24" height="24" fill="white" />
+          <path d="M10.45 16h3.1M12 14.45v3.1" stroke="black" strokeWidth="1.65" strokeLinecap="round" />
+        </mask>
+      </defs>
+      <g mask={`url(#${maskOuter})`}>
+        <circle cx="7.4" cy="7.8" r="3.45" fill="currentColor" />
+        <path d="M2.1 19.6C2.1 16.05 4.45 13.45 7.4 13.45C9.45 13.45 11.2 14.7 12 16.55C12.8 14.7 14.55 13.45 16.6 13.45C19.55 13.45 21.9 16.05 21.9 19.6C21.9 20.1 21.5 20.5 21 20.5H3C2.5 20.5 2.1 20.1 2.1 19.6Z" fill="currentColor" />
+        <circle cx="16.6" cy="7.8" r="3.45" fill="currentColor" fillOpacity={0.76} />
+      </g>
+      <circle cx="12" cy="16" r="3.2" fill="currentColor" mask={`url(#${maskBadge})`} />
+    </svg>
+  );
+}
+
+export function IcoVolumeOn({ className = "w-5 h-5", style, size }: SvgProps) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path
+        d="M11.6 5.2C11.6 4.35 10.6 3.9 9.95 4.46L6.4 7.5H3.8C2.92 7.5 2.2 8.22 2.2 9.1V14.9C2.2 15.78 2.92 16.5 3.8 16.5H6.4L9.95 19.54C10.6 20.1 11.6 19.65 11.6 18.8V5.2Z"
+        fill="currentColor"
+      />
+      <path
+        d="M15.1 8.8C16.25 9.75 16.95 10.8 16.95 12C16.95 13.2 16.25 14.25 15.1 15.2"
+        stroke="currentColor"
+        strokeWidth="2.35"
+        strokeLinecap="round"
+      />
+      <path
+        d="M18 6C19.95 7.6 21.1 9.65 21.1 12C21.1 14.35 19.95 16.4 18 18"
+        stroke="currentColor"
+        strokeWidth="2.35"
+        strokeLinecap="round"
+        strokeOpacity={0.78}
+      />
+    </svg>
+  );
+}
+
+export function IcoVolumeOff({ className = "w-5 h-5", style, size }: SvgProps) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path
+        d="M11.6 5.2C11.6 4.35 10.6 3.9 9.95 4.46L6.4 7.5H3.8C2.92 7.5 2.2 8.22 2.2 9.1V14.9C2.2 15.78 2.92 16.5 3.8 16.5H6.4L9.95 19.54C10.6 20.1 11.6 19.65 11.6 18.8V5.2Z"
+        fill="currentColor"
+      />
+      <path
+        d="M15.2 9.4L20.4 14.6M20.4 9.4L15.2 14.6"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+export function IcoStopSquare({ className = "w-4 h-4", style, size }: SvgProps) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} className={className} style={style} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="5" y="5" width="14" height="14" rx="3.4" fill="currentColor" />
+    </svg>
+  );
+}
+

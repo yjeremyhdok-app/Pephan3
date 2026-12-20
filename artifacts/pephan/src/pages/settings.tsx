@@ -14,6 +14,15 @@ import { useAppState } from "@/hooks/use-app-state";
 import { useT } from "@/hooks/use-language";
 import { useLamCong } from "@/hooks/use-lam-cong";
 import { WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
+import {
+  compressImageToAvatar,
+  setWorkerAvatar,
+  removeWorkerAvatar,
+  setOwnerAvatar,
+  removeOwnerAvatar,
+  useWorkerAvatar,
+  useOwnerAvatar,
+} from "@/lib/avatars";
 
 const CUSTOM_JOBS_KEY = "pephan_custom_hai_khoans";
 type CalcType = "ho" | "sao_hecta" | "kg" | "bao" | "san_luong_kg";
@@ -37,6 +46,94 @@ function loadCustomJobs(): CustomJob[] {
 }
 function saveCustomJobs(jobs: CustomJob[]) {
   localStorage.setItem(CUSTOM_JOBS_KEY, JSON.stringify(jobs));
+}
+
+function WorkerAvatarPickerButton({
+  workerId,
+  name,
+  onPick,
+}: {
+  workerId: number;
+  name: string;
+  onPick: () => void;
+}) {
+  const avatarSrc = useWorkerAvatar(workerId);
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={onPick}
+        aria-label={`Chọn ảnh đại diện cho ${name}`}
+        title="Bấm để chọn ảnh từ thư viện"
+        className="block rounded-full cursor-pointer active:scale-90 transition-transform"
+      >
+        <WorkerAvatarIcon size={36} workerId={workerId} src={avatarSrc} />
+      </button>
+      {avatarSrc && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            removeWorkerAvatar(workerId);
+          }}
+          aria-label="Xóa ảnh đại diện"
+          title="Xóa ảnh đại diện"
+          className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+          style={{
+            backgroundColor: "var(--cn-ink)",
+            color: "var(--cn-ink-inverse)",
+            boxShadow: "0 0 0 1.5px var(--cn-canvas)",
+          }}
+        >
+          <IcoClose className="w-2.5 h-2.5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function OwnerAvatarPickerButton({
+  ownerId,
+  name,
+  onPick,
+}: {
+  ownerId: number;
+  name: string;
+  onPick: () => void;
+}) {
+  const avatarSrc = useOwnerAvatar(ownerId);
+  return (
+    <div className="relative shrink-0">
+      <button
+        type="button"
+        onClick={onPick}
+        aria-label={`Chọn ảnh đại diện cho ${name}`}
+        title="Bấm để chọn ảnh từ thư viện"
+        className="block rounded-full cursor-pointer active:scale-90 transition-transform"
+      >
+        <OwnerAvatarIcon size={36} ownerId={ownerId} src={avatarSrc} />
+      </button>
+      {avatarSrc && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            removeOwnerAvatar(ownerId);
+          }}
+          aria-label="Xóa ảnh đại diện"
+          title="Xóa ảnh đại diện"
+          className="absolute -top-1 -right-1 w-4 h-4 rounded-full flex items-center justify-center cursor-pointer active:scale-90 transition-transform"
+          style={{
+            backgroundColor: "var(--cn-ink)",
+            color: "var(--cn-ink-inverse)",
+            boxShadow: "0 0 0 1.5px var(--cn-canvas)",
+          }}
+        >
+          <IcoClose className="w-2.5 h-2.5" />
+        </button>
+      )}
+    </div>
+  );
 }
 
 
@@ -69,6 +166,48 @@ export default function SettingsPage() {
   const [editWorkerName, setEditWorkerName] = useState("");
   const [editingGardenId, setEditingGardenId] = useState<number | null>(null);
   const [editGardenName, setEditGardenName] = useState("");
+  const workerAvatarInputRef = useRef<HTMLInputElement>(null);
+  const ownerAvatarInputRef = useRef<HTMLInputElement>(null);
+  const avatarTargetWorkerIdRef = useRef<number | null>(null);
+  const avatarTargetOwnerIdRef = useRef<number | null>(null);
+
+  const handlePickWorkerAvatar = (id: number) => {
+    avatarTargetWorkerIdRef.current = id;
+    if (workerAvatarInputRef.current) {
+      workerAvatarInputRef.current.value = "";
+      workerAvatarInputRef.current.click();
+    }
+  };
+
+  const handlePickOwnerAvatar = (id: number) => {
+    avatarTargetOwnerIdRef.current = id;
+    if (ownerAvatarInputRef.current) {
+      ownerAvatarInputRef.current.value = "";
+      ownerAvatarInputRef.current.click();
+    }
+  };
+
+  const handleWorkerAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetId = avatarTargetWorkerIdRef.current;
+    e.target.value = "";
+    if (!file || !targetId) return;
+    try {
+      const dataUrl = await compressImageToAvatar(file, 256);
+      setWorkerAvatar(targetId, dataUrl);
+    } catch {}
+  };
+
+  const handleOwnerAvatarFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    const targetId = avatarTargetOwnerIdRef.current;
+    e.target.value = "";
+    if (!file || !targetId) return;
+    try {
+      const dataUrl = await compressImageToAvatar(file, 256);
+      setOwnerAvatar(targetId, dataUrl);
+    } catch {}
+  };
 
   const handleStartEditWorker = (w: { id: number; name: string }) => {
     setEditingWorkerId(w.id);
@@ -184,6 +323,7 @@ export default function SettingsPage() {
   const confirmDeleteWorker = async () => {
     if (!pendingDeleteWorker) return;
     await deleteWorkerMut.mutateAsync({ id: pendingDeleteWorker.id });
+    removeWorkerAvatar(pendingDeleteWorker.id);
     if (workerId === pendingDeleteWorker.id) {
       setWorkerId(null);
       resetAll();
@@ -199,6 +339,7 @@ export default function SettingsPage() {
   const confirmDeleteGarden = async () => {
     if (!pendingDeleteGarden) return;
     await deleteGardenMut.mutateAsync({ id: pendingDeleteGarden.id });
+    removeOwnerAvatar(pendingDeleteGarden.id);
     if (gardenOwnerId === pendingDeleteGarden.id) {
       setGardenOwnerId(null);
       resetAll();
@@ -601,7 +742,11 @@ export default function SettingsPage() {
                 </div>
               ) : (
                 <div className="flex items-center px-3 py-2.5 gap-2.5">
-                  <WorkerAvatarIcon size={36} />
+                  <WorkerAvatarPickerButton
+                    workerId={w.id}
+                    name={w.name}
+                    onPick={() => handlePickWorkerAvatar(w.id)}
+                  />
                   <span className="font-bold text-[14.5px] flex-1 min-w-0 truncate" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{w.name}</span>
                   <button
                     type="button"
@@ -696,7 +841,11 @@ export default function SettingsPage() {
                 </div>
               ) : (
                 <div className="flex items-center px-3 py-2.5 gap-2.5">
-                  <OwnerAvatarIcon size={36} />
+                  <OwnerAvatarPickerButton
+                    ownerId={g.id}
+                    name={g.name}
+                    onPick={() => handlePickOwnerAvatar(g.id)}
+                  />
                   <span className="font-bold text-[14.5px] flex-1 min-w-0 truncate" style={{ color: "var(--cn-ink)", fontFamily: "var(--font-display)" }}>{g.name}</span>
                   <button
                     type="button"
@@ -723,6 +872,21 @@ export default function SettingsPage() {
           )}
         </div>
       </section>
+
+      <input
+        ref={workerAvatarInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleWorkerAvatarFileChange}
+      />
+      <input
+        ref={ownerAvatarInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={handleOwnerAvatarFileChange}
+      />
     </div>
 
     {/* ── Xác nhận xoá người làm ───────────────────────── */}

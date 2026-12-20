@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useId } from "react";
 import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
 import { Plus, Trash2, X, Pencil } from "lucide-react";
-import { IcoNguoi, IcoPrint, IcoWallet, IcoCart, IcoAlertCircle, IcoPlus } from "@/components/icons/AppIcons";
+import { IcoNguoi, IcoPrint, IcoWallet, IcoCart, IcoAlertCircle, IcoPlus, IcoCheck } from "@/components/icons/AppIcons";
 import { IconKhoan, IconThemChu } from "@/components/icons";
 import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -10,9 +10,26 @@ import { useAppState } from "@/hooks/use-app-state";
 import { useT } from "@/hooks/use-language";
 import { useUITheme } from "@/hooks/use-ui-theme";
 import { CN } from "@/theme/cornerNook";
+import { useWorkerAvatar, useOwnerAvatar } from "@/lib/avatars";
 
-function WorkerFabIcon({ size = 20, onDark = false }: { size?: number; onDark?: boolean }) {
+function WorkerFabIcon({ size = 20, onDark = false, workerId }: { size?: number; onDark?: boolean; workerId?: number | null }) {
+  const src = useWorkerAvatar(workerId);
   const iconSize = Math.max(10, Math.round(size * 0.58));
+  if (src) {
+    return (
+      <span
+        className="rounded-full overflow-hidden inline-flex items-center justify-center shrink-0"
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: onDark ? CN.surface : CN.ink,
+          boxShadow: onDark ? `0 0 0 1px ${CN.surface}` : `0 0 0 1px ${CN.hairline}`,
+        }}
+      >
+        <img src={src} alt="" className="w-full h-full object-cover" draggable={false} />
+      </span>
+    );
+  }
   return (
     <span
       className="rounded-full inline-flex items-center justify-center shrink-0"
@@ -31,8 +48,24 @@ function WorkerFabIcon({ size = 20, onDark = false }: { size?: number; onDark?: 
   );
 }
 
-function OwnerFabIcon({ size = 20, onDark = false }: { size?: number; onDark?: boolean }) {
+function OwnerFabIcon({ size = 20, onDark = false, ownerId }: { size?: number; onDark?: boolean; ownerId?: number | null }) {
+  const src = useOwnerAvatar(ownerId);
   const iconSize = Math.max(10, Math.round(size * 0.58));
+  if (src) {
+    return (
+      <span
+        className="rounded-full overflow-hidden inline-flex items-center justify-center shrink-0"
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: onDark ? CN.surface : CN.well,
+          boxShadow: `0 0 0 1px ${onDark ? CN.surface : CN.accentSoft}`,
+        }}
+      >
+        <img src={src} alt="" className="w-full h-full object-cover" draggable={false} />
+      </span>
+    );
+  }
   return (
     <span
       className="rounded-full inline-flex items-center justify-center shrink-0"
@@ -123,6 +156,8 @@ type AdvanceItem = {
   date: string;
   sharedWorkerIds?: number[];
   sharedWorkerCounts?: Record<number, number>;
+  paid?: boolean;
+  paidAt?: string;
 };
 
 type AdvanceEntry = {
@@ -237,6 +272,7 @@ export default function AdvancesPage() {
   const [addSharedCounts, setAddSharedCounts] = useState<Record<number, number>>({});
   const [editSharedCounts, setEditSharedCounts] = useState<Record<number, number>>({});
   const [headcountSheet, setHeadcountSheet] = useState<{ mode: "add" | "edit"; workerId: number; workerName: string } | null>(null);
+  const [confirmPaidEntry, setConfirmPaidEntry] = useState<AdvanceEntry | null>(null);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressFiredRef = useRef(false);
 
@@ -364,6 +400,23 @@ export default function AdvancesPage() {
 
   const handleDelete = (entry: AdvanceEntry) => requirePin(() => doDelete(entry));
 
+  const applyTogglePaid = (entry: AdvanceEntry) => {
+    const nextPaid = !entry.item.paid;
+    const paidAt = nextPaid ? new Date().toLocaleDateString("vi-VN") : undefined;
+    const targetIds = Array.from(new Set([...entry.participantIds, entry.workerId]));
+    for (const wid of targetIds) {
+      const key = buildKey(entry.ownerId, wid);
+      const existing = loadItems(key);
+      const updated = existing.map(i =>
+        i.id === entry.item.id ? { ...i, paid: nextPaid, paidAt } : i
+      );
+      saveItems(key, updated);
+    }
+    window.dispatchEvent(new CustomEvent("pephan:advances-changed"));
+    refreshEntries();
+    setConfirmPaidEntry(null);
+  };
+
   const openEdit = (entry: AdvanceEntry) => {
     setEditingEntry(entry);
     setEditOwnerId(entry.ownerId);
@@ -435,10 +488,12 @@ export default function AdvancesPage() {
 
   const workerSummaries = allWorkerIds.map(wid => {
     const entries = individualEntries.filter(e => e.workerId === wid);
-    const individualTotal = entries.reduce((sum, e) => sum + e.item.price, 0);
-    const sharedCount = sharedEntries.filter(e => e.participantIds.includes(wid)).length;
+    const unpaidEntries = entries.filter(e => !e.item.paid);
+    const paidCount = entries.length - unpaidEntries.length;
+    const individualTotal = unpaidEntries.reduce((sum, e) => sum + e.item.price, 0);
+    const sharedCount = sharedEntries.filter(e => !e.item.paid && e.participantIds.includes(wid)).length;
     const sharedShareTotal = sharedEntries.reduce((sum, e) => {
-      if (!e.participantIds.includes(wid)) return sum;
+      if (e.item.paid || !e.participantIds.includes(wid)) return sum;
       return sum + computeAdvanceShare(e.item, wid).shareAmt;
     }, 0);
     return {
@@ -446,6 +501,8 @@ export default function AdvancesPage() {
       name: getWorkerName(wid),
       entries,
       individualCount: entries.length,
+      unpaidCount: unpaidEntries.length,
+      paidCount,
       individualTotal,
       sharedCount,
       sharedShareTotal,
@@ -454,8 +511,11 @@ export default function AdvancesPage() {
 
   const workerGroupsWithItems = workerSummaries.filter(g => g.individualCount > 0);
   const sharedCount = sharedEntries.length;
-  const sharedTotal = sharedEntries.reduce((sum, e) => sum + e.item.price, 0);
-  const grandTotalAll = allEntries.reduce((sum, e) => sum + e.item.price, 0);
+  const sharedPaidCount = sharedEntries.filter(e => e.item.paid).length;
+  const sharedUnpaidCount = sharedCount - sharedPaidCount;
+  const sharedTotal = sharedEntries.filter(e => !e.item.paid).reduce((sum, e) => sum + e.item.price, 0);
+  const grandTotalAll = allEntries.filter(e => !e.item.paid).reduce((sum, e) => sum + e.item.price, 0);
+  const totalPaidCount = allEntries.filter(e => e.item.paid).length;
   const totalItemCount = allEntries.length;
 
   const getSharedMeta = (item: AdvanceItem, participantIds: number[]) => {
@@ -481,8 +541,9 @@ export default function AdvancesPage() {
     const timeStr = now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" });
 
     const renderSection = (title: string, subtitle: string, entries: AdvanceEntry[], isSharedSection: boolean) => {
-      const sectionTotal = entries.reduce((s, e) => s + e.item.price, 0);
+      const sectionTotal = entries.filter(e => !e.item.paid).reduce((s, e) => s + e.item.price, 0);
       const rows = entries.map((entry, idx) => {
+        const isPaid = Boolean(entry.item.paid);
         const metaHtml = isSharedSection
           ? (() => {
               const meta = getSharedMeta(entry.item, entry.participantIds);
@@ -492,12 +553,13 @@ export default function AdvancesPage() {
               return `<div style="font-size:10.5px;color:#7c3aed;font-weight:600;margin-top:2px">Ứng chung · ${meta.totalPeople} người — ${detail}</div>`;
             })()
           : "";
+        const paidTag = isPaid ? ` <span style="font-size:10px;color:#15803d;font-weight:700">[Đã trả${entry.item.paidAt ? ` ${entry.item.paidAt}` : ""}]</span>` : "";
         return `
-      <tr>
+      <tr style="${isPaid ? "opacity:0.55;" : ""}">
         <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;vertical-align:top;">${idx + 1}</td>
-        <td style="padding:7px 6px;border-bottom:1px solid #f0f0f0;font-weight:600;">${entry.item.name}${showOwnerTag ? ` <span style="font-size:10px;color:#6b7280;font-weight:500">(${getOwnerName(entry.ownerId)})</span>` : ""}${metaHtml}</td>
+        <td style="padding:7px 6px;border-bottom:1px solid #f0f0f0;font-weight:600;">${entry.item.name}${showOwnerTag ? ` <span style="font-size:10px;color:#6b7280;font-weight:500">(${getOwnerName(entry.ownerId)})</span>` : ""}${paidTag}${metaHtml}</td>
         <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;vertical-align:top;">${entry.item.quantity}</td>
-        <td style="text-align:right;padding:7px 6px;border-bottom:1px solid #f0f0f0;color:#e11d48;font-weight:700;vertical-align:top;">${fullMoney(entry.item.price)}</td>
+        <td style="text-align:right;padding:7px 6px;border-bottom:1px solid #f0f0f0;color:${isPaid ? "#6b7280" : "#e11d48"};font-weight:700;vertical-align:top;${isPaid ? "text-decoration:line-through;" : ""}">${fullMoney(entry.item.price)}</td>
         <td style="text-align:center;padding:7px 6px;border-bottom:1px solid #f0f0f0;color:#9ca3af;font-size:11px;vertical-align:top;">${entry.item.date}</td>
       </tr>
     `;
@@ -661,7 +723,7 @@ export default function AdvancesPage() {
               style={{ backgroundColor: CN.surface }}
             >
               <div className="flex items-center gap-2 min-w-0">
-                <WorkerFabIcon size={28} />
+                <WorkerFabIcon size={28} workerId={g.id} />
                 <span
                   className="text-[14px] font-extrabold truncate"
                   style={{ color: CN.ink, fontFamily: CN.fontRounded }}
@@ -677,7 +739,8 @@ export default function AdvancesPage() {
                   {shortMoney(g.individualTotal)}
                 </p>
                 <p className="text-[12px] font-semibold mt-1" style={{ color: CN.secondary }}>
-                  {g.individualCount} {t("adv_items_count")}
+                  {g.unpaidCount} {t("adv_items_count")}
+                  {g.paidCount > 0 ? ` · ${g.paidCount} ${t("adv_paid_count_label")}` : ""}
                 </p>
                 {g.sharedCount > 0 && (
                   <p className="text-[11px] font-bold mt-0.5 tabular-nums" style={{ color: CN.accent }}>
@@ -702,8 +765,10 @@ export default function AdvancesPage() {
                   {t("adv_shared_title")}
                 </p>
                 <p className="text-[12.5px] font-medium mt-0.5" style={{ color: CN.cardInkMuted }}>
-                  {sharedCount} {t("adv_items_count")}
+                  {sharedUnpaidCount} {t("adv_items_count")}
+                  {sharedPaidCount > 0 ? ` · ${sharedPaidCount} ${t("adv_paid_count_label")}` : ""}
                   {totalItemCount > 0 ? ` · ${t("tong_label")}: ${shortMoney(grandTotalAll)}` : ""}
+                  {totalPaidCount > 0 && sharedPaidCount === 0 ? ` (${totalPaidCount} ${t("adv_paid_count_label")})` : ""}
                 </p>
               </div>
             </div>
@@ -758,7 +823,7 @@ export default function AdvancesPage() {
         <div key={group.id} className="space-y-2.5">
           <div className="flex items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-2 min-w-0">
-              <WorkerFabIcon size={26} />
+              <WorkerFabIcon size={26} workerId={group.id} />
               <p
                 className="text-[17px] font-extrabold truncate"
                 style={{ color: CN.ink, fontFamily: CN.fontRounded }}
@@ -771,58 +836,90 @@ export default function AdvancesPage() {
             </p>
           </div>
           <AnimatePresence>
-            {group.entries.map((entry, i) => (
+            {group.entries.map((entry, i) => {
+              const isPaid = Boolean(entry.item.paid);
+              return (
               <motion.div
                 key={`${entry.ownerId}-${entry.workerId}-${entry.item.id}`}
                 initial={{ opacity: 0, y: 12 }}
-                animate={{ opacity: 1, y: 0 }}
+                animate={{ opacity: isPaid ? 0.72 : 1, y: 0 }}
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ delay: i * 0.02 }}
-                className="rounded-[26px] p-4 flex items-center justify-between gap-3"
+                className="rounded-[26px] p-4 flex flex-col gap-3"
                 style={{ backgroundColor: CN.surface }}
               >
-                <WorkerFabIcon size={40} />
-                <div className="flex-1 min-w-0">
-                  <p
-                    className="font-bold truncate text-[15px] leading-snug"
-                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-                  >
-                    {entry.item.name}
-                  </p>
-                  <p className="text-[12.5px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
-                    {entry.item.date}
-                    {entry.item.quantity !== "" && entry.item.quantity !== 0 && entry.item.quantity !== "0" ? ` · ${entry.item.quantity}` : ""}
-                    {showOwnerTag ? ` · ${getOwnerName(entry.ownerId)}` : ""}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <p
-                    className="font-extrabold text-[16px] whitespace-nowrap tabular-nums"
-                    style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-                  >
-                    {shortMoney(entry.item.price)}
-                  </p>
-                  <div className="flex flex-col gap-1">
-                    <button
-                      onClick={() => openEdit(entry)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-95"
-                      style={{ backgroundColor: CN.canvas, color: CN.ink }}
-                      aria-label={t("adv_edit_title")}
+                <div className="flex items-center justify-between gap-3">
+                  <WorkerFabIcon size={40} workerId={entry.workerId} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p
+                        className={cn("font-bold truncate text-[15px] leading-snug", isPaid && "line-through")}
+                        style={{ color: isPaid ? CN.secondary : CN.ink, fontFamily: CN.fontRounded }}
+                      >
+                        {entry.item.name}
+                      </p>
+                      {isPaid && (
+                        <span
+                          className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10.5px] font-extrabold shrink-0"
+                          style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                        >
+                          <IcoCheck className="w-2.5 h-2.5" />
+                          <span>{t("adv_paid_badge")}</span>
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[12.5px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
+                      {entry.item.date}
+                      {entry.item.quantity !== "" && entry.item.quantity !== 0 && entry.item.quantity !== "0" ? ` · ${entry.item.quantity}` : ""}
+                      {showOwnerTag ? ` · ${getOwnerName(entry.ownerId)}` : ""}
+                      {isPaid && entry.item.paidAt ? ` · ${t("adv_paid_badge")} ${entry.item.paidAt}` : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <p
+                      className={cn("font-extrabold text-[16px] whitespace-nowrap tabular-nums", isPaid && "line-through")}
+                      style={{ color: isPaid ? CN.tertiary : CN.ink, fontFamily: CN.fontRounded }}
                     >
-                      <Pencil className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleDelete(entry)}
-                      className="w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-95"
-                      style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
-                      aria-label="Xóa"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
+                      {shortMoney(entry.item.price)}
+                    </p>
+                    <div className="flex flex-col gap-1">
+                      <button
+                        onClick={() => openEdit(entry)}
+                        className="w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-95"
+                        style={{ backgroundColor: CN.canvas, color: CN.ink }}
+                        aria-label={t("adv_edit_title")}
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        onClick={() => handleDelete(entry)}
+                        className="w-8 h-8 rounded-full flex items-center justify-center transition-transform active:scale-95"
+                        style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                        aria-label="Xóa"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                 </div>
+                <div className="flex justify-end pt-2" style={{ borderTop: `1px solid ${CN.hairline}` }}>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPaidEntry(entry)}
+                    className="h-8 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-transform active:scale-95 cursor-pointer"
+                    style={
+                      isPaid
+                        ? { backgroundColor: CN.well, color: CN.secondary, fontFamily: CN.fontRounded }
+                        : { backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }
+                    }
+                  >
+                    <IcoCheck className="w-3 h-3" />
+                    <span>{isPaid ? t("adv_undo_paid_btn") : t("adv_mark_paid_btn")}</span>
+                  </button>
+                </div>
               </motion.div>
-            ))}
+              );
+            })}
           </AnimatePresence>
         </div>
       ))}
@@ -847,11 +944,12 @@ export default function AdvancesPage() {
           <AnimatePresence>
             {sharedEntries.map((entry, i) => {
               const meta = getSharedMeta(entry.item, entry.participantIds);
+              const isPaid = Boolean(entry.item.paid);
               return (
                 <motion.div
                   key={`shared-${entry.ownerId}-${entry.item.id}`}
                   initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
+                  animate={{ opacity: isPaid ? 0.72 : 1, y: 0 }}
                   exit={{ opacity: 0, x: -16 }}
                   transition={{ delay: i * 0.02 }}
                   className="rounded-[26px] p-4 space-y-2.5"
@@ -860,22 +958,34 @@ export default function AdvancesPage() {
                   <div className="flex items-center justify-between gap-3">
                     <SharedFabIcon size={40} variant="soft" />
                     <div className="flex-1 min-w-0">
-                      <p
-                        className="font-bold truncate text-[15px] leading-snug"
-                        style={{ color: CN.ink, fontFamily: CN.fontRounded }}
-                      >
-                        {entry.item.name}
-                      </p>
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <p
+                          className={cn("font-bold truncate text-[15px] leading-snug", isPaid && "line-through")}
+                          style={{ color: isPaid ? CN.secondary : CN.ink, fontFamily: CN.fontRounded }}
+                        >
+                          {entry.item.name}
+                        </p>
+                        {isPaid && (
+                          <span
+                            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full text-[10.5px] font-extrabold shrink-0"
+                            style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                          >
+                            <IcoCheck className="w-2.5 h-2.5" />
+                            <span>{t("adv_paid_badge")}</span>
+                          </span>
+                        )}
+                      </div>
                       <p className="text-[12.5px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
                         {entry.item.date}
                         {entry.item.quantity !== "" && entry.item.quantity !== 0 && entry.item.quantity !== "0" ? ` · ${entry.item.quantity}` : ""}
                         {showOwnerTag ? ` · ${getOwnerName(entry.ownerId)}` : ""}
+                        {isPaid && entry.item.paidAt ? ` · ${t("adv_paid_badge")} ${entry.item.paidAt}` : ""}
                       </p>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
                       <p
-                        className="font-extrabold text-[16px] whitespace-nowrap tabular-nums"
-                        style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                        className={cn("font-extrabold text-[16px] whitespace-nowrap tabular-nums", isPaid && "line-through")}
+                        style={{ color: isPaid ? CN.tertiary : CN.ink, fontFamily: CN.fontRounded }}
                       >
                         {shortMoney(entry.item.price)}
                       </p>
@@ -918,12 +1028,28 @@ export default function AdvancesPage() {
                           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11.5px] font-bold tabular-nums"
                           style={{ backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded }}
                         >
-                          <WorkerFabIcon size={18} />
+                          <WorkerFabIcon size={18} workerId={p.id} />
                           <span>{p.name}{meta.hasWeights ? ` (${p.count})` : ""}:</span>
-                          <span style={{ color: CN.accent }}>{shortMoney(p.shareAmt)}</span>
+                          <span style={{ color: isPaid ? CN.tertiary : CN.accent }}>{shortMoney(p.shareAmt)}</span>
                         </span>
                       ))}
                     </div>
+                  </div>
+
+                  <div className="flex justify-end pt-2" style={{ borderTop: `1px solid ${CN.hairline}` }}>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmPaidEntry(entry)}
+                      className="h-8 px-3.5 rounded-full inline-flex items-center gap-1.5 text-[12px] font-extrabold transition-transform active:scale-95 cursor-pointer"
+                      style={
+                        isPaid
+                          ? { backgroundColor: CN.well, color: CN.secondary, fontFamily: CN.fontRounded }
+                          : { backgroundColor: CN.ink, color: CN.inkInverse, fontFamily: CN.fontRounded }
+                      }
+                    >
+                      <IcoCheck className="w-3 h-3" />
+                      <span>{isPaid ? t("adv_undo_paid_btn") : t("adv_mark_paid_btn")}</span>
+                    </button>
                   </div>
                 </motion.div>
               );
@@ -1031,7 +1157,7 @@ export default function AdvancesPage() {
                               fontFamily: CN.fontRounded,
                             }}
                           >
-                            <OwnerFabIcon size={20} onDark={selected} />
+                            <OwnerFabIcon size={20} onDark={selected} ownerId={g.id} />
                             <span>{g.name}</span>
                           </button>
                         );
@@ -1079,7 +1205,7 @@ export default function AdvancesPage() {
                               fontFamily: CN.fontRounded,
                             }}
                           >
-                            <WorkerFabIcon size={20} onDark={selected} />
+                            <WorkerFabIcon size={20} onDark={selected} workerId={w.id} />
                             <span>{w.name}</span>
                             <span
                               className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums"
@@ -1215,7 +1341,7 @@ export default function AdvancesPage() {
                               fontFamily: CN.fontRounded,
                             }}
                           >
-                            <OwnerFabIcon size={20} onDark={selected} />
+                            <OwnerFabIcon size={20} onDark={selected} ownerId={g.id} />
                             <span>{g.name}</span>
                           </button>
                         );
@@ -1263,7 +1389,7 @@ export default function AdvancesPage() {
                               fontFamily: CN.fontRounded,
                             }}
                           >
-                            <WorkerFabIcon size={20} onDark={selected} />
+                            <WorkerFabIcon size={20} onDark={selected} workerId={w.id} />
                             <span>{w.name}</span>
                             <span
                               className="min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold inline-flex items-center justify-center tabular-nums"
@@ -1355,7 +1481,7 @@ export default function AdvancesPage() {
                             fontFamily: CN.fontRounded,
                           }}
                         >
-                          <WorkerFabIcon size={38} onDark={workerId === w.id} />
+                          <WorkerFabIcon size={38} onDark={workerId === w.id} workerId={w.id} />
                           <span className="truncate">{w.name}</span>
                         </button>
                       ))
@@ -1374,7 +1500,7 @@ export default function AdvancesPage() {
                             fontFamily: CN.fontRounded,
                           }}
                         >
-                          <OwnerFabIcon size={38} onDark={gardenOwnerId === g.id} />
+                          <OwnerFabIcon size={38} onDark={gardenOwnerId === g.id} ownerId={g.id} />
                           <span className="truncate">{g.name}</span>
                         </button>
                       ))
@@ -1408,7 +1534,7 @@ export default function AdvancesPage() {
               </div>
               <div className="flex items-center justify-between gap-3 mb-4">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <WorkerFabIcon size={36} />
+                  <WorkerFabIcon size={36} workerId={workerId} />
                   <div className="min-w-0">
                     <h3 className="font-extrabold text-[17px] truncate leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                       Số người · {headcountSheet.workerName}
@@ -1452,6 +1578,96 @@ export default function AdvancesPage() {
           </>
         )}
       </AnimatePresence>
+      {/* Confirm Mark Paid / Unpaid Bottom Sheet */}
+      <AnimatePresence>
+        {confirmPaidEntry && (() => {
+          const isCurrentlyPaid = Boolean(confirmPaidEntry.item.paid);
+          return (
+            <>
+              <motion.div
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+                onClick={() => setConfirmPaidEntry(null)}
+                className="fixed inset-0 z-[60]"
+                style={{ backgroundColor: "rgba(21,23,28,0.45)" }}
+              />
+              <motion.div
+                initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
+                transition={{ type: "spring", damping: 30, stiffness: 360 }}
+                className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-[70] p-5 pb-10 space-y-4"
+                style={{ backgroundColor: CN.surface }}
+              >
+                <div className="flex justify-center">
+                  <div className="w-10 h-1.5 rounded-full" style={{ backgroundColor: CN.well }} />
+                </div>
+                <div className="flex items-start gap-3">
+                  <div
+                    className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
+                    style={{
+                      backgroundColor: isCurrentlyPaid ? CN.well : CN.accentSoft,
+                      color: isCurrentlyPaid ? CN.ink : CN.accent,
+                    }}
+                  >
+                    <IcoCheck className="w-5 h-5" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3
+                      className="font-extrabold text-[18px] leading-tight"
+                      style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                    >
+                      {isCurrentlyPaid ? t("adv_unpaid_confirm_title") : t("adv_paid_confirm_title")}
+                    </h3>
+                    <p className="text-[13px] font-medium mt-1 leading-snug" style={{ color: CN.secondary }}>
+                      {isCurrentlyPaid ? t("adv_unpaid_confirm_body") : t("adv_paid_confirm_body")}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  className="rounded-[20px] px-4 py-3 flex items-center justify-between gap-3"
+                  style={{ backgroundColor: CN.canvas }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-[14.5px] font-bold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                      {confirmPaidEntry.item.name}
+                    </p>
+                    <p className="text-[12px] font-medium mt-0.5 truncate" style={{ color: CN.secondary }}>
+                      {confirmPaidEntry.item.date}
+                      {confirmPaidEntry.isShared
+                        ? ` · ${t("adv_shared_badge")} (${confirmPaidEntry.participantIds.map(id => getWorkerName(id)).join(", ")})`
+                        : ` · ${getWorkerName(confirmPaidEntry.workerId)}`}
+                    </p>
+                  </div>
+                  <p className="text-[16px] font-extrabold tabular-nums shrink-0" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
+                    {shortMoney(confirmPaidEntry.item.price)}
+                  </p>
+                </div>
+                <div className="flex gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPaidEntry(null)}
+                    className="flex-1 h-12 rounded-full text-[14.5px] font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                    style={{ backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
+                  >
+                    {t("cancel_btn")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => applyTogglePaid(confirmPaidEntry)}
+                    className="flex-1 h-12 rounded-full text-[14.5px] font-bold transition-transform active:scale-[0.98] cursor-pointer"
+                    style={{
+                      backgroundColor: isCurrentlyPaid ? CN.ink : CN.accent,
+                      color: isCurrentlyPaid ? CN.inkInverse : "#FFFFFF",
+                      fontFamily: CN.fontRounded,
+                    }}
+                  >
+                    {isCurrentlyPaid ? t("adv_unpaid_confirm_ok") : t("adv_paid_confirm_ok")}
+                  </button>
+                </div>
+              </motion.div>
+            </>
+          );
+        })()}
+      </AnimatePresence>
+
       {showPinVerify && (
         <PinDialog
           flow="verify"

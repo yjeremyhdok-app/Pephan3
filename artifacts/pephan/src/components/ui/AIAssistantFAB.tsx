@@ -9,6 +9,7 @@ import { useUITheme } from "@/hooks/use-ui-theme";
 import { format, parseISO, isThisMonth, isThisWeek, isToday } from "date-fns";
 import { cn } from "@/lib/utils";
 import { CN } from "@/theme/cornerNook";
+import { getRecordPrice, getRecordCoopCount } from "@/lib/local-db";
 
 // ── Data helpers ──────────────────────────────────────────────────────────────
 function uid() { return localStorage.getItem("pephan_current_uid") || "guest"; }
@@ -18,8 +19,9 @@ function readLS<T>(key: string, fallback: T): T {
   catch { return fallback; }
 }
 
-function getAdvances(gid: number, wid: number): { amount: number; note?: string; date?: string }[] {
-  return readLS(`pephan_advances_${gid}_${wid}`, []);
+function getAdvances(gid: number, wid: number): { amount: number; note?: string; date?: string; paid?: boolean }[] {
+  const items: { amount: number; note?: string; date?: string; paid?: boolean }[] = readLS(`pephan_advances_${gid}_${wid}`, []);
+  return items.filter(i => !i?.paid);
 }
 
 function getAdminSalary(wid: number): number {
@@ -203,7 +205,7 @@ function buildBrain(
     ws.recordCount++;
     ws.totalKg += r.totalKg || 0;
     const calcType = customJobs.find(j => j.key === r.jobType)?.calcType;
-    const price = getWorkerPrice(r.workerId) || (selectedPrice || 0);
+    const price = getRecordPrice(r, getWorkerPrice(r.workerId) || (selectedPrice || 0));
     if (calcType === "ho" || calcType === "bao" || calcType === "san_luong_kg") {
       const ex = getKhoanExtraWithCalcType(r.jobType, r.workerId, r.gardenOwnerId, r.date, calcType);
       const storedWc = (ex as any).workerCount || 1;
@@ -214,7 +216,7 @@ function buildBrain(
       const ex = getKhoanExtraWithCalcType(r.jobType, r.workerId, r.gardenOwnerId, r.date, "sao_hecta");
       ws.income += (ex.pricePerArea || 0) * 1000;
     } else {
-      ws.income += (r.totalKg || 0) * price * 1000;
+      ws.income += Math.round(((r.totalKg || 0) * price * 1000) / getRecordCoopCount(r));
     }
   });
 
@@ -599,8 +601,8 @@ function answerMonth(b: Brain): Reply {
 
   monthRecords.forEach((r: any) => {
     const n = workers.find((w: any) => w.id === r.workerId)?.name ?? "?";
-    const price = getWorkerPrice(r.workerId) || (b.currentPrice || 0);
-    const income = (r.totalKg || 0) * price * 1000;
+    const price = getRecordPrice(r, getWorkerPrice(r.workerId) || (b.currentPrice || 0));
+    const income = Math.round(((r.totalKg || 0) * price * 1000) / getRecordCoopCount(r));
     const cur = workerGroups.get(n) ?? { kg: 0, income: 0 };
     workerGroups.set(n, { kg: cur.kg + (r.totalKg || 0), income: cur.income + income });
   });

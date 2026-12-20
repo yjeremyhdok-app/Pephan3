@@ -12,8 +12,10 @@ type LocalDataCtx = {
   createGardenOwner: (name: string) => LocalGardenOwner;
   updateGardenOwner: (id: number, name: string) => void;
   deleteGardenOwner: (id: number) => void;
-  upsertRecord: (input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null }) => LocalRecordWithRelations;
-  updateRecord: (id: number, input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null }) => LocalRecordWithRelations | null;
+  upsertRecord: (input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null; pricePerKg?: number; coopWorkerIds?: number[] | null }) => LocalRecordWithRelations;
+  updateRecord: (id: number, input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null; pricePerKg?: number; coopWorkerIds?: number[] | null }) => LocalRecordWithRelations | null;
+  snapshotLegacyRecordPrices: (workerId: number, price: number, excludeRecordId?: number) => boolean;
+  setDayCoopWorkers: (params: { workerId: number; gardenOwnerId: number; date: string; jobType?: string | null; calcType?: string | null; partnerIds: number[]; fallbackPricePerKg?: number | null }) => { updated: boolean; coopWorkerIds: number[] | undefined };
   deleteRecord: (id: number) => void;
   reloadAll: () => void;
 };
@@ -63,16 +65,28 @@ export function LocalDataProvider({ children }: { children: ReactNode }) {
     setGardenOwners(db.getGardenOwners());
   }, []);
 
-  const upsertRecord = useCallback((input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null }) => {
+  const upsertRecord = useCallback((input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null; pricePerKg?: number; coopWorkerIds?: number[] | null }) => {
     const r = db.upsertRecord(input);
     setAllRecords(db.getAllRecords());
     return r;
   }, []);
 
-  const updateRecord = useCallback((id: number, input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null }) => {
+  const updateRecord = useCallback((id: number, input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null; pricePerKg?: number; coopWorkerIds?: number[] | null }) => {
     const r = db.updateRecord(id, input);
     setAllRecords(db.getAllRecords());
     return r;
+  }, []);
+
+  const snapshotLegacyRecordPrices = useCallback((workerId: number, price: number, excludeRecordId?: number) => {
+    const changed = db.snapshotLegacyRecordPrices(workerId, price, excludeRecordId);
+    if (changed) setAllRecords(db.getAllRecords());
+    return changed;
+  }, []);
+
+  const setDayCoopWorkers = useCallback((params: { workerId: number; gardenOwnerId: number; date: string; jobType?: string | null; calcType?: string | null; partnerIds: number[]; fallbackPricePerKg?: number | null }) => {
+    const res = db.setDayCoopWorkers(params);
+    if (res.updated) setAllRecords(db.getAllRecords());
+    return res;
   }, []);
 
   const deleteRecord = useCallback((id: number) => {
@@ -85,7 +99,7 @@ export function LocalDataProvider({ children }: { children: ReactNode }) {
       workers, gardenOwners, allRecords,
       createWorker, updateWorker, deleteWorker,
       createGardenOwner, updateGardenOwner, deleteGardenOwner,
-      upsertRecord, updateRecord, deleteRecord,
+      upsertRecord, updateRecord, snapshotLegacyRecordPrices, setDayCoopWorkers, deleteRecord,
       reloadAll,
     }}>
       {children}

@@ -4,7 +4,7 @@ import { useLocalData } from "@/hooks/use-local-data";
 import { format, parseISO, addMonths } from "date-fns";
 import { getDayName } from "@/lib/day-utils";
 import { Edit2, Trash2, CheckCircle, Check, X, Plus, Minus, ChevronLeft, ChevronRight, ChevronDown, ArrowUp, ArrowDown, FileText, Copy, Users, User, Layers } from "lucide-react";
-import { IcoTrendingUp, IcoInbox, IcoCaPheLogo, IcoTieuLogo } from "@/components/icons/AppIcons";
+import { IcoTrendingUp, IcoInbox, IcoCaPheLogo, IcoTieuLogo, IcoHopTac } from "@/components/icons/AppIcons";
 import { IconLich, IconLichSu, IconNguoi, IconKhoan } from "@/components/icons";
 import { JobTypeBadge } from "@/components/JobTypeBadge";
 import { getSecondaryJob, setSecondaryJob, calcSecondaryTotal, getAllSecondaryJobs, type SecondaryJobData } from "@/lib/secondary-job";
@@ -23,10 +23,28 @@ import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CN } from "@/theme/cornerNook";
+import { getRecordPrice, getRecordCoopCount, getRecordPartnerIds } from "@/lib/local-db";
 import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
+import { useWorkerAvatar, useOwnerAvatar } from "@/lib/avatars";
 
-function WorkerFabIcon({ size = 20 }: { size?: number }) {
+function WorkerFabIcon({ size = 20, workerId }: { size?: number; workerId?: number | null }) {
+  const src = useWorkerAvatar(workerId);
   const iconSize = Math.max(11, Math.round(size * 0.56));
+  if (src) {
+    return (
+      <span
+        className="rounded-full overflow-hidden inline-flex items-center justify-center shrink-0"
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: CN.ink,
+          boxShadow: `0 0 0 1px ${CN.hairline}`,
+        }}
+      >
+        <img src={src} alt="" className="w-full h-full object-cover" draggable={false} />
+      </span>
+    );
+  }
   return (
     <span
       className="rounded-full inline-flex items-center justify-center shrink-0"
@@ -45,8 +63,24 @@ function WorkerFabIcon({ size = 20 }: { size?: number }) {
   );
 }
 
-function OwnerFabIcon({ size = 20, onWell = false }: { size?: number; onWell?: boolean }) {
+function OwnerFabIcon({ size = 20, onWell = false, ownerId }: { size?: number; onWell?: boolean; ownerId?: number | null }) {
+  const src = useOwnerAvatar(ownerId);
   const iconSize = Math.max(11, Math.round(size * 0.56));
+  if (src) {
+    return (
+      <span
+        className="rounded-full overflow-hidden inline-flex items-center justify-center shrink-0"
+        style={{
+          width: size,
+          height: size,
+          backgroundColor: onWell ? CN.surface : CN.well,
+          boxShadow: `0 0 0 1px ${onWell ? CN.surface : CN.accentSoft}`,
+        }}
+      >
+        <img src={src} alt="" className="w-full h-full object-cover" draggable={false} />
+      </span>
+    );
+  }
   return (
     <span
       className="rounded-full inline-flex items-center justify-center shrink-0"
@@ -258,8 +292,9 @@ function MonthlySummaryCard({
             const extra = (jobType && workerId != null && gardenOwnerId != null)
               ? loadKhoanExtra(jobType, workerId!, gardenOwnerId!, e.date, ct) : {};
             income += calcKhoanIncome(extra, ct, selectedPrice ?? null);
-          } else if (selectedPrice && (e.record?.totalKg ?? 0) > 0) {
-            income += (e.record?.totalKg ?? 0) * selectedPrice * 1000;
+          } else if ((e.record?.totalKg ?? 0) > 0) {
+            const p = getRecordPrice(e.record, selectedPrice);
+            if (p > 0) income += Math.round(((e.record?.totalKg ?? 0) * p * 1000) / getRecordCoopCount(e.record));
           }
           income += (e as any).secIncome ?? 0;
         } else if (e.type === "ngay") {
@@ -309,9 +344,11 @@ function MonthlySummaryCard({
             income = calcKhoanIncome(extra, ct, selectedPrice ?? null);
             valueStr = `${wc} ${t("worker_unit_person")}`;
           } else {
-            income = selectedPrice ? (e.record?.totalKg ?? 0) * selectedPrice * 1000 : 0;
+            const p = getRecordPrice(e.record, selectedPrice);
+            const coopCount = getRecordCoopCount(e.record);
+            income = p > 0 ? Math.round(((e.record?.totalKg ?? 0) * p * 1000) / coopCount) : 0;
             const bags = getRecordTotalBags(e.record);
-            valueStr = `${e.record?.totalKg ?? 0} kg${bags > 0 ? ` · ${formatBagCount(bags)} ${t("bao_unit")}` : ""}`;
+            valueStr = `${e.record?.totalKg ?? 0} kg${bags > 0 ? ` · ${formatBagCount(bags)} ${t("bao_unit")}` : ""}${coopCount > 1 ? ` · ÷${coopCount}` : ""}`;
           }
           income += (e as any).secIncome ?? 0;
           return { date: e.date, valueStr, income, type: "khoan" as const };
@@ -817,9 +854,16 @@ function HarvestPeriodEntryPreview({
       : calcType === "bao"
         ? t("bao_unit")
         : calcType === "san_luong_kg" ? "kg" : "kg";
+  const dayPrice = getRecordPrice(record, selectedPrice);
+  const coopPartnerIds = getRecordPartnerIds(record);
+  const coopCount = getRecordCoopCount(record);
+  const coopPartnerNames = coopPartnerIds
+    .map(id => (workers as any[])?.find((w: any) => w.id === id)?.name)
+    .filter(Boolean) as string[];
+  const grossIncome = dayPrice > 0 && displayValue > 0 ? displayValue * dayPrice * 1000 : 0;
   const income = isCustomJob && calcType
     ? calcKhoanIncome(extra, calcType, selectedPrice)
-    : selectedPrice && displayValue > 0 ? displayValue * selectedPrice * 1000 : 0;
+    : Math.round(grossIncome / coopCount);
 
   return (
     <div className="p-3.5 rounded-[20px]" style={{ backgroundColor: CN.well }}>
@@ -829,14 +873,23 @@ function HarvestPeriodEntryPreview({
           <p className="text-xs tabular-nums" style={{ color: CN.secondary }}>{format(dateObj, "dd/MM/yyyy")}</p>
           {workerName && (
             <p className="text-xs mt-1 truncate flex items-center gap-1.5" style={{ color: CN.secondary }}>
-              <WorkerFabIcon size={18} />
+              <WorkerFabIcon size={18} workerId={workerId} />
               <strong style={{ color: CN.ink }}>{workerName}</strong>
             </p>
           )}
           <p className="text-xs mt-1 truncate flex items-center gap-1.5" style={{ color: CN.secondary }}>
-            <OwnerFabIcon size={18} onWell />
+            <OwnerFabIcon size={18} onWell ownerId={gardenOwnerId} />
             <strong style={{ color: CN.ink }}>{gardenName}</strong>
           </p>
+          {coopCount > 1 && (
+            <span
+              className="inline-flex items-center gap-1 mt-1.5 text-[10.5px] font-extrabold px-2 py-0.5 rounded-full max-w-full truncate"
+              style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+            >
+              <IcoHopTac className="w-3 h-3 shrink-0" />
+              <span className="truncate">{t("coop_badge")}{coopPartnerNames.length > 0 ? `: ${coopPartnerNames.join(", ")}` : ""} (÷{coopCount})</span>
+            </span>
+          )}
         </div>
         <div className="text-right shrink-0">
           <span
@@ -855,6 +908,11 @@ function HarvestPeriodEntryPreview({
             >
               {formatBagCount(getRecordTotalBags(record))} {t("bao_unit")}
             </span>
+          )}
+          {coopCount > 1 && grossIncome > 0 && (
+            <p className="text-[10.5px] font-medium tabular-nums" style={{ color: CN.tertiary }}>
+              {t("coop_gross_label")}: {Math.round(grossIncome).toLocaleString("vi-VN")} đ
+            </p>
           )}
           {income > 0 && <p className="text-xs font-bold tabular-nums" style={{ color: CN.secondary }}>{Math.round(income).toLocaleString("vi-VN")} đ</p>}
         </div>
@@ -1060,11 +1118,11 @@ function LamCongHistory() {
               >
                 <div className="flex flex-col gap-1.5 min-w-0">
                   <p className="text-xs flex items-center gap-2 truncate" style={{ color: CN.secondary }}>
-                    <WorkerFabIcon size={20} />
+                    <WorkerFabIcon size={20} workerId={workerId} />
                     <strong style={{ color: CN.ink }} className="truncate">{workerName}</strong>
                   </p>
                   <p className="text-xs flex items-center gap-2 truncate" style={{ color: CN.secondary }}>
-                    <OwnerFabIcon size={20} onWell />
+                    <OwnerFabIcon size={20} onWell ownerId={gardenOwnerId} />
                     <strong style={{ color: CN.ink }} className="truncate">{employerName}</strong>
                   </p>
                 </div>
@@ -1171,8 +1229,8 @@ function CombineHistory() {
           } else {
             const kg = r.totalKg ?? 0;
             const bags = getRecordTotalBags(r);
-            const price = selectedPrice ?? 0;
-            inc = price ? kg * price * 1000 : 0;
+            const price = getRecordPrice(r, selectedPrice);
+            inc = price ? Math.round((kg * price * 1000) / getRecordCoopCount(r)) : 0;
             entry.totalKg = kg;
             if (bags > 0) entry.totalBags = bags;
             entry.pricePerKg = price;
@@ -1216,9 +1274,9 @@ function CombineHistory() {
     return (
       <div className="space-y-3">
         <div className="flex items-center gap-2 text-xs font-semibold px-1 flex-wrap" style={{ color: CN.secondary }}>
-          <span className="inline-flex items-center gap-1.5"><WorkerFabIcon size={20} />{workerName}</span>
+          <span className="inline-flex items-center gap-1.5"><WorkerFabIcon size={20} workerId={workerId} />{workerName}</span>
           <span>·</span>
-          <span className="inline-flex items-center gap-1.5"><OwnerFabIcon size={20} />{gardenName}</span>
+          <span className="inline-flex items-center gap-1.5"><OwnerFabIcon size={20} ownerId={gardenOwnerId} />{gardenName}</span>
         </div>
         <div className="rounded-[30px] p-8 text-center" style={{ backgroundColor: CN.surface }}>
           <div className="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center" style={{ backgroundColor: CN.well }}>
@@ -1233,9 +1291,9 @@ function CombineHistory() {
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2 text-xs font-semibold px-1 flex-wrap" style={{ color: CN.secondary }}>
-        <span className="inline-flex items-center gap-1.5"><WorkerFabIcon size={20} />{workerName}</span>
+        <span className="inline-flex items-center gap-1.5"><WorkerFabIcon size={20} workerId={workerId} />{workerName}</span>
         <span>·</span>
-        <span className="inline-flex items-center gap-1.5"><OwnerFabIcon size={20} />{gardenName}</span>
+        <span className="inline-flex items-center gap-1.5"><OwnerFabIcon size={20} ownerId={gardenOwnerId} />{gardenName}</span>
       </div>
       {entries.map((entry, idx) => {
         const dateObj = parseISO(entry.date);
@@ -1324,8 +1382,8 @@ function loadAdvancesTotal(ownerId: number | null, workerId: number | null): num
   try {
     const key = `pephan_advances_${ownerId ?? 0}_${workerId ?? 0}`;
     const saved = localStorage.getItem(key);
-    const items: { price: number }[] = saved ? JSON.parse(saved) : [];
-    return items.reduce((s, i) => s + i.price, 0);
+    const items: { price: number; paid?: boolean }[] = saved ? JSON.parse(saved) : [];
+    return items.filter(i => !i.paid).reduce((s, i) => s + i.price, 0);
   } catch { return 0; }
 }
 
@@ -1353,6 +1411,7 @@ export default function HistoryPage() {
   const { data: workers } = useGetWorkers();
   const deleteMutation = useDeleteRecord();
   const updateMutation = useUpdateRecord();
+  const { setDayCoopWorkers } = useLocalData();
 
   const [editingId, setEditingId] = useState<number | null>(null);
   const [draftColumns, setDraftColumns] = useState<number[][]>([]);
@@ -1520,7 +1579,7 @@ export default function HistoryPage() {
     setDraftColBags([]);
   };
 
-  const handleUpdate = async (record: { id: number; workerId: number; gardenOwnerId: number; date: string; jobType?: string | null }) => {
+  const handleUpdate = async (record: { id: number; workerId: number; gardenOwnerId: number; date: string; jobType?: string | null; calcType?: string | null; coopWorkerIds?: number[] }) => {
     await updateMutation.mutateAsync({
       id: record.id,
       data: {
@@ -1532,6 +1591,18 @@ export default function HistoryPage() {
         jobType: record.jobType ?? null,
       },
     });
+    const partners = getRecordPartnerIds(record);
+    if (partners.length > 0) {
+      setDayCoopWorkers({
+        workerId: record.workerId,
+        gardenOwnerId: record.gardenOwnerId,
+        date: record.date,
+        jobType: record.jobType ?? null,
+        calcType: record.calcType ?? null,
+        partnerIds: partners,
+        fallbackPricePerKg: selectedPrice,
+      });
+    }
     queryClient.invalidateQueries({ queryKey: getGetRecordsQueryKey() });
     setEditingId(null);
     setDraftColumns([]);
@@ -1607,9 +1678,14 @@ export default function HistoryPage() {
             extraLine = `   Tổng: ${grossStr}k đ · Mỗi người: ${perStr}k đ`;
           }
         } else {
-          dayIncome = selectedPrice ? rec.totalKg * selectedPrice * 1000 : 0;
+          const dayPrice = getRecordPrice(rec, selectedPrice);
+          const coopCount = getRecordCoopCount(rec);
+          const coopPartnerNames = getRecordPartnerIds(rec)
+            .map(id => (workers as any[])?.find((w: any) => w.id === id)?.name)
+            .filter(Boolean) as string[];
+          dayIncome = dayPrice > 0 ? Math.round((rec.totalKg * dayPrice * 1000) / coopCount) : 0;
           const recBags = getRecordTotalBags(rec);
-          valueStr = `${rec.totalKg} kg${recBags > 0 ? ` (${formatBagCount(recBags)} ${t("bao_unit")})` : ""}`;
+          valueStr = `${rec.totalKg} kg${recBags > 0 ? ` (${formatBagCount(recBags)} ${t("bao_unit")})` : ""}${coopCount > 1 ? ` · Hợp tác${coopPartnerNames.length > 0 ? ` cùng ${coopPartnerNames.join(", ")}` : ""} (÷${coopCount})` : ""}`;
           totalValue += rec.totalKg;
           totalBagsExport += recBags;
         }
@@ -1964,13 +2040,13 @@ export default function HistoryPage() {
                       <div className="flex flex-col gap-1.5 min-w-0">
                         {entry.workerName && (
                           <p className="text-xs flex items-center gap-2 truncate" style={{ color: CN.secondary }}>
-                            <WorkerFabIcon size={20} />
+                            <WorkerFabIcon size={20} workerId={workerId} />
                             <strong style={{ color: CN.ink }} className="truncate">{entry.workerName}</strong>
                           </p>
                         )}
                         {entry.gardenOwnerName && (
                           <p className="text-xs flex items-center gap-2 truncate" style={{ color: CN.secondary }}>
-                            <OwnerFabIcon size={20} onWell />
+                            <OwnerFabIcon size={20} onWell ownerId={gardenOwnerId} />
                             <strong style={{ color: CN.ink }} className="truncate">{entry.gardenOwnerName}</strong>
                           </p>
                         )}
@@ -2023,6 +2099,15 @@ export default function HistoryPage() {
                       {getDayName(dateObj, t)}
                     </h3>
                     <p className="text-xs font-semibold tabular-nums mt-0.5" style={{ color: CN.secondary }}>{format(dateObj, "dd/MM/yyyy")}</p>
+                    {getRecordCoopCount(record) > 1 && (
+                      <span
+                        className="inline-flex items-center gap-1 mt-1.5 text-[10.5px] font-extrabold px-2.5 py-0.5 rounded-full"
+                        style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                      >
+                        <IcoHopTac className="w-3 h-3 shrink-0" />
+                        <span>{t("coop_badge")} · ÷{getRecordCoopCount(record)}</span>
+                      </span>
+                    )}
                   </div>
                   <div className="text-right flex flex-col items-end gap-1">
                     <span
@@ -2061,7 +2146,10 @@ export default function HistoryPage() {
                         }
                       }
                       const extra = (isCustomJob || ct) && record.jobType ? loadKhoanExtra(record.jobType, record.workerId, record.gardenOwnerId, record.date, ct) : {};
-                      const income = isCustomJob && ct ? calcKhoanIncome(extra, ct, selectedPrice) : (selectedPrice ? draftTotalKg * selectedPrice * 1000 : 0);
+                      const dayPrice = getRecordPrice(record, selectedPrice);
+                      const coopCount = getRecordCoopCount(record);
+                      const grossKgIncome = dayPrice > 0 ? draftTotalKg * dayPrice * 1000 : 0;
+                      const income = isCustomJob && ct ? calcKhoanIncome(extra, ct, selectedPrice) : Math.round(grossKgIncome / coopCount);
                       let valueDisplay: React.ReactNode;
                       if (ct === "ho" || ct === "bao" || ct === "san_luong_kg") {
                         const hc = (extra as any).holeCount ?? draftTotalKg;
@@ -2129,9 +2217,14 @@ export default function HistoryPage() {
                               {t("tong_label")}: {Math.round(income * hoWorkers).toLocaleString("vi-VN")} đ
                             </p>
                           )}
+                          {(!isCustomJob || ct === "kg" || !ct) && coopCount > 1 && grossKgIncome > 0 && (
+                            <p className="text-xs tabular-nums" style={{ color: CN.tertiary }}>
+                              {t("coop_gross_label")}: {Math.round(grossKgIncome).toLocaleString("vi-VN")} đ ÷ {coopCount}
+                            </p>
+                          )}
                           {income > 0 && (
                             <p className="text-[15px] font-black tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
-                              {((ct === "sao_hecta" && saoWorkers > 1) || ((ct === "ho" || ct === "bao" || ct === "san_luong_kg") && hoWorkers > 1)) ? `${t("per_person_label")}: ` : ""}{Math.round(income).toLocaleString("vi-VN")} đ
+                              {((ct === "sao_hecta" && saoWorkers > 1) || ((ct === "ho" || ct === "bao" || ct === "san_luong_kg") && hoWorkers > 1) || ((!isCustomJob || ct === "kg" || !ct) && coopCount > 1)) ? `${t("per_person_label")}: ` : ""}{Math.round(income).toLocaleString("vi-VN")} đ
                             </p>
                           )}
                         </>
@@ -2164,9 +2257,13 @@ export default function HistoryPage() {
                         .map(id => (workers as any[])?.find((w: any) => w.id === id)?.name)
                         .filter(Boolean) as string[];
                     })();
+                    const coopPartnerIds = getRecordPartnerIds(record);
+                    const coopPartnerNames = coopPartnerIds
+                      .map(id => (workers as any[])?.find((w: any) => w.id === id)?.name)
+                      .filter(Boolean) as string[];
                     return workerName ? (
                       <div className="text-sm mb-2 flex items-center gap-2 flex-wrap" style={{ color: CN.secondary }}>
-                        <WorkerFabIcon size={24} />
+                        <WorkerFabIcon size={24} workerId={workerId} />
                         <span>{ct === "sao_hecta" ? t("doi_lam_label") : t("worker_label_lc")} <strong style={{ color: CN.ink }}>{workerName}</strong></span>
                         {lamChung && (
                           <span
@@ -2185,11 +2282,19 @@ export default function HistoryPage() {
                             <User className="w-3 h-3 shrink-0" /> {name}
                           </span>
                         ))}
+                        {coopPartnerNames.length > 0 && (
+                          <span
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                            style={{ backgroundColor: CN.accentSoft, color: CN.accent, fontFamily: CN.fontRounded }}
+                          >
+                            <IcoHopTac className="w-3 h-3 shrink-0" /> {t("coop_with_label")} {coopPartnerNames.join(", ")} (÷{coopPartnerIds.length + 1})
+                          </span>
+                        )}
                       </div>
                     ) : null;
                   })()}
                   <div className="text-sm mb-3 flex items-center gap-2" style={{ color: CN.secondary }}>
-                    <OwnerFabIcon size={24} />
+                    <OwnerFabIcon size={24} ownerId={gardenOwnerId} />
                     <span>
                       {isCustomJob && record.jobType && getCalcTypeForJob(record.jobType) !== "kg" ? `${t("lc_owner_fallback")}:` : t("garden_owner_label")}{" "}
                       <strong style={{ color: CN.ink }}>{gardenName}</strong>

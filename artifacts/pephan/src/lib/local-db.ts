@@ -38,6 +38,8 @@ export type LocalRecord = {
   totalBags?: number;
   jobType?: string | null;
   calcType?: string | null;
+  pricePerKg?: number;
+  coopWorkerIds?: number[];
   createdAt: string;
   updatedAt: string;
 };
@@ -53,6 +55,60 @@ export type LocalRecordWithRelations = LocalRecord & {
 
 function computeTotal(columns: number[][]): number {
   return columns.reduce((sum, col) => sum + col.reduce((s, v) => s + (v || 0), 0), 0);
+}
+
+export function getRecordPrice(
+  record?: { pricePerKg?: number | null } | null,
+  fallbackPrice?: number | null
+): number {
+  const saved = Number(record?.pricePerKg);
+  if (Number.isFinite(saved) && saved > 0) return saved;
+  const fb = Number(fallbackPrice);
+  return Number.isFinite(fb) && fb > 0 ? fb : 0;
+}
+
+export function normalizeCoopWorkerIds(ids?: number[] | null): number[] | undefined {
+  if (!Array.isArray(ids)) return undefined;
+  const unique = Array.from(new Set(ids.map(n => Number(n)).filter(n => Number.isFinite(n) && n > 0))).sort((a, b) => a - b);
+  return unique.length > 1 ? unique : undefined;
+}
+
+export function getRecordCoopCount(record?: { coopWorkerIds?: number[] } | null): number {
+  const normalized = normalizeCoopWorkerIds(record?.coopWorkerIds);
+  return normalized ? normalized.length : 1;
+}
+
+export function getRecordPartnerIds(record?: { workerId: number; coopWorkerIds?: number[] } | null): number[] {
+  if (!record) return [];
+  const normalized = normalizeCoopWorkerIds(record.coopWorkerIds);
+  return normalized ? normalized.filter(id => id !== record.workerId) : [];
+}
+
+const NON_KG_CALC_TYPES = new Set(["ho", "bao", "san_luong_kg", "sao_hecta"]);
+
+/**
+ * Backfills `price` onto any existing kg-based records for `workerId` that do not yet
+ * have their own `pricePerKg` snapshot, so changing the global price never retroactively
+ * alters previous days' earnings.
+ */
+export function snapshotLegacyRecordPrices(
+  workerId: number,
+  price: number,
+  excludeRecordId?: number
+): boolean {
+  if (!Number.isFinite(price) || price <= 0) return false;
+  const records = getAllRecords();
+  let changed = false;
+  const next = records.map(r => {
+    if (r.workerId !== workerId) return r;
+    if (excludeRecordId !== undefined && r.id === excludeRecordId) return r;
+    if (r.calcType && NON_KG_CALC_TYPES.has(r.calcType)) return r;
+    if (typeof r.pricePerKg === "number" && Number.isFinite(r.pricePerKg) && r.pricePerKg > 0) return r;
+    changed = true;
+    return { ...r, pricePerKg: price };
+  });
+  if (changed) save(KEYS.records, next);
+  return changed;
 }
 
 export const MAX_COL_BAGS = 5;
@@ -182,7 +238,7 @@ export function getRecords(params?: { workerId?: number; gardenOwnerId?: number;
   return records.map(r => attachRelations(r, workers, gardens));
 }
 
-export function upsertRecord(input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null }): LocalRecordWithRelations {
+export function upsertRecord(input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null; pricePerKg?: number; coopWorkerIds?: number[] | null }): LocalRecordWithRelations {
   const records = getAllRecords();
   const totalKg = computeTotal(input.columns);
   const jt = normalizeJobType(input.jobType);
@@ -194,6 +250,10 @@ export function upsertRecord(input: { workerId: number; gardenOwnerId: number; d
     normalizeJobType(r.jobType) === jt &&
     (r.calcType ?? null) === ct
   );
+  const validInputPrice =
+    typeof input.pricePerKg === "number" && Number.isFinite(input.pricePerKg) && input.pricePerKg > 0
+      ? input.pricePerKg
+      : undefined;
   if (idx >= 0) {
     const nextColCellBags = input.colCellBags !== undefined
       ? normalizeColCellBags(input.columns, input.colCellBags)
@@ -204,9 +264,16 @@ export function upsertRecord(input: { workerId: number; gardenOwnerId: number; d
         ? normalizeColBags(input.columns.length, input.colBags)
         : records[idx].colBags;
     const totalBags = computeTotalBags(nextColBags);
-    records[idx] = { ...records[idx], ...input, colBags: nextColBags, colCellBags: nextColCellBags, jobType: jt, calcType: ct, totalKg, totalBags, updatedAt: new Date().toISOString() };
+    const nextPricePerKg = validInputPrice ?? records[idx].pricePerKg;
+    const nextCoop = input.coopWorkerIds === null
+      ? undefined
+      : input.coopWorkerIds !== undefined
+        ? normalizeCoopWorkerIds(input.coopWorkerIds)
+        : records[idx].coopWorkerIds;
+    const updated: LocalRecord = { ...records[idx], ...input, colBags: nextColBags, colCellBags: nextColCellBags, jobType: jt, calcType: ct, pricePerKg: nextPricePerKg, coopWorkerIds: nextCoop, totalKg, totalBags, updatedAt: new Date().toISOString() };
+    records[idx] = updated;
     save(KEYS.records, records);
-    return attachRelations(records[idx], getWorkers(), getGardenOwners());
+    return attachRelations(updated, getWorkers(), getGardenOwners());
   }
   const nextColCellBags = input.colCellBags !== undefined
     ? normalizeColCellBags(input.columns, input.colCellBags)
@@ -217,6 +284,7 @@ export function upsertRecord(input: { workerId: number; gardenOwnerId: number; d
       ? normalizeColBags(input.columns.length, input.colBags)
       : undefined;
   const totalBags = computeTotalBags(nextColBags);
+  const nextCoop = input.coopWorkerIds === null ? undefined : normalizeCoopWorkerIds(input.coopWorkerIds);
   const r: LocalRecord = {
     id: nextId("records"),
     ...input,
@@ -224,6 +292,8 @@ export function upsertRecord(input: { workerId: number; gardenOwnerId: number; d
     colCellBags: nextColCellBags,
     jobType: jt,
     calcType: ct,
+    pricePerKg: validInputPrice,
+    coopWorkerIds: nextCoop,
     totalKg,
     totalBags,
     createdAt: new Date().toISOString(),
@@ -233,7 +303,7 @@ export function upsertRecord(input: { workerId: number; gardenOwnerId: number; d
   return attachRelations(r, getWorkers(), getGardenOwners());
 }
 
-export function updateRecord(id: number, input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null }): LocalRecordWithRelations | null {
+export function updateRecord(id: number, input: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null; pricePerKg?: number; coopWorkerIds?: number[] | null }): LocalRecordWithRelations | null {
   const records = getAllRecords();
   const idx = records.findIndex(r => r.id === id);
   if (idx === -1) return null;
@@ -248,9 +318,110 @@ export function updateRecord(id: number, input: { workerId: number; gardenOwnerI
       : records[idx].colBags;
   const totalBags = computeTotalBags(nextColBags);
   const jt = input.jobType !== undefined ? normalizeJobType(input.jobType) : records[idx].jobType;
-  records[idx] = { ...records[idx], ...input, colBags: nextColBags, colCellBags: nextColCellBags, jobType: jt, totalKg, totalBags, updatedAt: new Date().toISOString() };
+  const validInputPrice =
+    typeof input.pricePerKg === "number" && Number.isFinite(input.pricePerKg) && input.pricePerKg > 0
+      ? input.pricePerKg
+      : undefined;
+  const nextPricePerKg = validInputPrice ?? records[idx].pricePerKg;
+  const nextCoop = input.coopWorkerIds === null
+    ? undefined
+    : input.coopWorkerIds !== undefined
+      ? normalizeCoopWorkerIds(input.coopWorkerIds)
+      : records[idx].coopWorkerIds;
+  const updated: LocalRecord = { ...records[idx], ...input, colBags: nextColBags, colCellBags: nextColCellBags, jobType: jt, pricePerKg: nextPricePerKg, coopWorkerIds: nextCoop, totalKg, totalBags, updatedAt: new Date().toISOString() };
+  records[idx] = updated;
   save(KEYS.records, records);
-  return attachRelations(records[idx], getWorkers(), getGardenOwners());
+  return attachRelations(updated, getWorkers(), getGardenOwners());
+}
+
+/**
+ * Mirrors kg/bags/price/coopWorkerIds from an anchor record to all cooperating partners
+ * and removes unlinked mirror copies for partners removed from cooperation.
+ */
+export function setDayCoopWorkers(params: {
+  workerId: number;
+  gardenOwnerId: number;
+  date: string;
+  jobType?: string | null;
+  calcType?: string | null;
+  partnerIds: number[];
+  fallbackPricePerKg?: number | null;
+}): { updated: boolean; coopWorkerIds: number[] | undefined } {
+  const jt = normalizeJobType(params.jobType);
+  const ct = params.calcType ?? null;
+  const nextCoop = normalizeCoopWorkerIds([params.workerId, ...params.partnerIds]);
+  const all = getAllRecords();
+
+  const sameSlot = (r: LocalRecord) =>
+    r.gardenOwnerId === params.gardenOwnerId &&
+    r.date === params.date &&
+    normalizeJobType(r.jobType) === jt &&
+    (r.calcType ?? null) === ct;
+
+  const anchor = all.find(r => r.workerId === params.workerId && sameSlot(r));
+  if (!anchor) {
+    return { updated: false, coopWorkerIds: nextCoop };
+  }
+
+  const prevCoop = normalizeCoopWorkerIds(anchor.coopWorkerIds) ?? [params.workerId];
+  const now = new Date().toISOString();
+  const nextSet = new Set(nextCoop ?? [params.workerId]);
+  const removed = prevCoop.filter(id => id !== params.workerId && !nextSet.has(id));
+
+  let records = all.filter(r => {
+    if (!sameSlot(r)) return true;
+    if (removed.includes(r.workerId)) {
+      const rCoop = normalizeCoopWorkerIds(r.coopWorkerIds) ?? [];
+      if (rCoop.includes(params.workerId)) return false;
+    }
+    return true;
+  });
+
+  const sharedPrice =
+    typeof anchor.pricePerKg === "number" && Number.isFinite(anchor.pricePerKg) && anchor.pricePerKg > 0
+      ? anchor.pricePerKg
+      : (typeof params.fallbackPricePerKg === "number" && Number.isFinite(params.fallbackPricePerKg) && params.fallbackPricePerKg > 0
+          ? params.fallbackPricePerKg
+          : undefined);
+
+  const targetIds = nextCoop ?? [params.workerId];
+  for (const wid of targetIds) {
+    const idx = records.findIndex(r => r.workerId === wid && sameSlot(r));
+    if (idx >= 0) {
+      records[idx] = {
+        ...records[idx],
+        columns: anchor.columns.map(c => [...c]),
+        colBags: anchor.colBags ? [...anchor.colBags] : undefined,
+        colCellBags: anchor.colCellBags ? anchor.colCellBags.map(c => [...c]) : undefined,
+        totalKg: anchor.totalKg,
+        totalBags: anchor.totalBags,
+        pricePerKg: sharedPrice ?? records[idx].pricePerKg,
+        coopWorkerIds: nextCoop,
+        updatedAt: now,
+      };
+    } else {
+      records.push({
+        id: nextId("records"),
+        workerId: wid,
+        gardenOwnerId: params.gardenOwnerId,
+        date: params.date,
+        columns: anchor.columns.map(c => [...c]),
+        colBags: anchor.colBags ? [...anchor.colBags] : undefined,
+        colCellBags: anchor.colCellBags ? anchor.colCellBags.map(c => [...c]) : undefined,
+        totalKg: anchor.totalKg,
+        totalBags: anchor.totalBags,
+        jobType: jt,
+        calcType: ct,
+        pricePerKg: sharedPrice,
+        coopWorkerIds: nextCoop,
+        createdAt: now,
+        updatedAt: now,
+      });
+    }
+  }
+
+  save(KEYS.records, records);
+  return { updated: true, coopWorkerIds: nextCoop };
 }
 
 export function deleteRecord(id: number) {

@@ -339,7 +339,7 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
                     className="w-full text-left rounded-[26px] p-4 flex items-center gap-3 active:scale-[0.97] transition-transform cursor-pointer"
                     style={{ backgroundColor: CN.surface }}
                   >
-                    <WorkerAvatarIcon size={42} />
+                    <WorkerAvatarIcon size={42} workerId={item.workerId} />
                     <div className="flex-1 min-w-0">
                       <p className="font-extrabold text-[15px] capitalize leading-tight tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
                         {dayName}, {dateStr}
@@ -454,7 +454,7 @@ export default function SearchPage({ onClose }: { onClose?: () => void }) {
                       className="w-full px-3 py-3 rounded-[20px] flex items-center gap-3 text-left cursor-pointer"
                       style={{ backgroundColor: CN.canvas }}
                     >
-                      <WorkerAvatarIcon size={36} />
+                      <WorkerAvatarIcon size={36} workerId={item.workerId} />
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-[14px] font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>

@@ -6,6 +6,7 @@ import { useAppState } from "@/hooks/use-app-state";
 import { CN } from "@/theme/cornerNook";
 import { WorkerAvatarIcon } from "@/components/SwitchFAB";
 import { KEYS, userKeys } from "@/lib/storage-keys";
+import { getRecordPrice, getRecordCoopCount } from "@/lib/local-db";
 import { useT } from "@/hooks/use-language";
 
 type RankedTeam = {
@@ -147,7 +148,7 @@ function RankColumnPanel({
                           : "none",
                       }}
                     >
-                      <WorkerAvatarIcon size={24} />
+                      <WorkerAvatarIcon size={24} workerId={item.workerId} />
                     </div>
                   </div>
 
@@ -226,9 +227,11 @@ export function TeamRankingCard({
     const workerNameMap = new Map<number, string>();
     workers.forEach((w) => workerNameMap.set(w.id, w.name));
 
-    const todayMap = new Map<number, number>();
-    const totalMap = new Map<number, number>();
+    const todayMap = new Map<number, { kg: number; income: number }>();
+    const totalMap = new Map<number, { kg: number; income: number }>();
     let savedActiveTodayKg = 0;
+    let savedActiveTodayIncome = 0;
+    let activeTodayCoopCount = 1;
 
     allRecords.forEach((r) => {
       const rJob = r.jobType || "hai_ca_phe";
@@ -239,48 +242,58 @@ export function TeamRankingCard({
       const kg = Number(r.totalKg) || 0;
       if (kg <= 0) return;
 
+      const fallbackPrice = getWorkerPricePerKg(
+        uid,
+        r.workerId,
+        activeWorkerId,
+        activeSelectedPrice
+      );
+      const recPrice = getRecordPrice(r, fallbackPrice);
+      const coopCount = getRecordCoopCount(r);
+      const recIncome = Math.round((kg * recPrice * 1000) / coopCount);
+
       // Tổng hợp: sum across ALL garden owners
-      totalMap.set(r.workerId, (totalMap.get(r.workerId) ?? 0) + kg);
+      const prevTotal = totalMap.get(r.workerId) ?? { kg: 0, income: 0 };
+      totalMap.set(r.workerId, { kg: prevTotal.kg + kg, income: prevTotal.income + recIncome });
 
       // Hôm nay: keep scoped to the currently selected garden owner (if any)
       const matchesGarden = activeGardenOwnerId === null || r.gardenOwnerId === activeGardenOwnerId;
       if (r.date === selectedDate && matchesGarden) {
-        todayMap.set(r.workerId, (todayMap.get(r.workerId) ?? 0) + kg);
+        const prevToday = todayMap.get(r.workerId) ?? { kg: 0, income: 0 };
+        todayMap.set(r.workerId, { kg: prevToday.kg + kg, income: prevToday.income + recIncome });
         if (r.workerId === activeWorkerId) {
           savedActiveTodayKg += kg;
+          savedActiveTodayIncome += recIncome;
+          activeTodayCoopCount = coopCount;
         }
       }
     });
 
     // Reflect live unsaved edits for the currently selected worker & garden on Today
     if (activeWorkerId !== null && activeGardenOwnerId !== null) {
+      const livePrice = getWorkerPricePerKg(uid, activeWorkerId, activeWorkerId, activeSelectedPrice);
       const delta = liveDailyTotalKg - savedActiveTodayKg;
       const nextToday = Math.max(0, liveDailyTotalKg);
-      if (nextToday > 0) todayMap.set(activeWorkerId, nextToday);
+      const nextTodayIncome = Math.round((nextToday * livePrice * 1000) / activeTodayCoopCount);
+      if (nextToday > 0) todayMap.set(activeWorkerId, { kg: nextToday, income: nextTodayIncome });
       else todayMap.delete(activeWorkerId);
 
-      const nextTotal = Math.max(0, (totalMap.get(activeWorkerId) ?? 0) + delta);
-      if (nextTotal > 0) totalMap.set(activeWorkerId, nextTotal);
+      const prevTotal = totalMap.get(activeWorkerId) ?? { kg: 0, income: 0 };
+      const nextTotal = Math.max(0, prevTotal.kg + delta);
+      const nextTotalIncome = Math.max(0, prevTotal.income - savedActiveTodayIncome + nextTodayIncome);
+      if (nextTotal > 0) totalMap.set(activeWorkerId, { kg: nextTotal, income: nextTotalIncome });
       else totalMap.delete(activeWorkerId);
     }
 
-    const buildList = (map: Map<number, number>): RankedTeam[] =>
+    const buildList = (map: Map<number, { kg: number; income: number }>): RankedTeam[] =>
       Array.from(map.entries())
-        .filter(([, kg]) => kg > 0)
-        .map(([wId, kg]) => {
-          const price = getWorkerPricePerKg(
-            uid,
-            wId,
-            activeWorkerId,
-            activeSelectedPrice
-          );
-          return {
-            workerId: wId,
-            name: workerNameMap.get(wId) || `#${wId}`,
-            kg: Math.round(kg * 10) / 10,
-            income: kg * price * 1000,
-          };
-        })
+        .filter(([, agg]) => agg.kg > 0)
+        .map(([wId, agg]) => ({
+          workerId: wId,
+          name: workerNameMap.get(wId) || `#${wId}`,
+          kg: Math.round(agg.kg * 10) / 10,
+          income: agg.income,
+        }))
         .sort((a, b) => b.kg - a.kg || b.income - a.income);
 
     return {

@@ -113,7 +113,7 @@ export function useGetRecords(
 export function useCreateRecord() {
   const { upsertRecord } = useLocalData();
   return {
-    mutateAsync: async ({ data }: { data: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null } }) => {
+    mutateAsync: async ({ data }: { data: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null; pricePerKg?: number; coopWorkerIds?: number[] | null } }) => {
       return upsertRecord(data);
     },
     isPending: false,
@@ -123,7 +123,7 @@ export function useCreateRecord() {
 export function useUpdateRecord() {
   const { updateRecord } = useLocalData();
   return {
-    mutateAsync: async ({ id, data }: { id: number; data: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null } }) => {
+    mutateAsync: async ({ id, data }: { id: number; data: { workerId: number; gardenOwnerId: number; date: string; columns: number[][]; colBags?: number[]; colCellBags?: number[][]; jobType?: string | null; calcType?: string | null; pricePerKg?: number; coopWorkerIds?: number[] | null } }) => {
       return updateRecord(id, data);
     },
     isPending: false,
