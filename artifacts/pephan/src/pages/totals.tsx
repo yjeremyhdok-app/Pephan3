@@ -645,7 +645,7 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
             ? { backgroundColor: CN.surface, color: CN.ink, fontFamily: CN.fontRounded, boxShadow: "0 1px 2px rgba(0,0,0,0.06)" }
             : { backgroundColor: "transparent", color: CN.secondary, fontFamily: CN.fontRounded }}
         >
-          Tổng tất cả
+          {t("ranking_filter_all")}
         </button>
         <button
           type="button"
@@ -659,7 +659,7 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
           <span className="truncate">
             {dateFilter === "custom" && customDate
               ? format(parseISO(customDate), "dd/MM/yy")
-              : "Chọn ngày"}
+              : t("ranking_filter_pick_date")}
           </span>
         </button>
       </div>
@@ -675,7 +675,7 @@ function StatsDialog({ onClose, workers, gardenOwners, price, t, jobType, ngayTo
             style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
           >
             <Calendar className="w-3.5 h-3.5" style={{ color: CN.accent }} />
-            Xem ngày
+            {t("ranking_filter_view_date")}
           </span>
           <span
             className="text-sm font-extrabold tabular-nums flex items-center gap-1"

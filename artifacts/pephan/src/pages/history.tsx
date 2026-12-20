@@ -2265,7 +2265,10 @@ export default function HistoryPage() {
                     return workerName ? (
                       <div className="text-sm mb-2 flex items-center gap-2 flex-wrap" style={{ color: CN.secondary }}>
                         <WorkerFabIcon size={24} workerId={workerId} />
-                        <span>{ct === "sao_hecta" ? t("doi_lam_label") : t("worker_label_lc")} <strong style={{ color: CN.ink }}>{workerName}</strong></span>
+                        <span>
+                          {ct === "sao_hecta" ? t("doi_lam_label") : isCustomJob ? t("worker_label_khoan") : t("worker_label")}:{" "}
+                          <strong style={{ color: CN.ink }}>{workerName}</strong>
+                        </span>
                         {lamChung && (
                           <span
                             className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
