@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { haptics } from "@/lib/haptics";
 import { useT } from "@/hooks/use-language";
+import { translations } from "@/i18n/translations";
 import { useUITheme } from "@/hooks/use-ui-theme";
 import { useLocalData } from "@/hooks/use-local-data";
 import { useHarvestNotifications } from "@/hooks/use-harvest-notifications";
@@ -833,7 +834,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     }
     clearPendingSpeak();
     setSpeakingCellKey(null);
-    speakSingle(t("audio_test_phrase"), todaySpeechRate);
+    speakSingle(translations.vi.audio_test_phrase, todaySpeechRate);
   }, [clearPendingSpeak, t, todaySpeechRate]);
 
   const flushPendingSpeak = useCallback((onlyKey?: string) => {

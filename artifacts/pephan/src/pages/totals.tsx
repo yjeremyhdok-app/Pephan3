@@ -16,6 +16,7 @@ import { useLamCong, calcDayIncome, type DayRecord, type WorkPeriod } from "@/ho
 import { dayDeductKeys, workerKeys } from "@/lib/storage-keys";
 import { calcSlotsTotalIncome, getSlotBreakdown } from "@/lib/slots-utils";
 import { useT } from "@/hooks/use-language";
+import { translations } from "@/i18n/translations";
 import { useUITheme } from "@/hooks/use-ui-theme";
 import { getSecondaryJob, calcSecondaryTotal } from "@/lib/secondary-job";
 import { AnimatedCounter } from "@/components/ui/AnimatedCounter";
@@ -3029,7 +3030,7 @@ function HaiKhoanTotals() {
       return;
     }
     stopReconcileReading();
-    speakSingle(t("audio_test_phrase"), speechRate);
+    speakSingle(translations.vi.audio_test_phrase, speechRate);
   };
 
   const handleToggleReadDay = (r: any, mode: "kg" | "columns") => {
@@ -3050,25 +3051,28 @@ function HaiKhoanTotals() {
       0
     );
 
+    // Always use Vietnamese words for TTS speech even when the UI is in Êđê.
+    const viSpeech = translations.vi;
+
     if (mode === "kg") {
       const colSums = r.columns.map((col: number[]) => col.reduce((s: number, v: number) => s + (v || 0), 0));
       if (colSums.length > 1) {
         colSums.forEach((s: number, i: number) => {
           items.push({
-            text: `${t("read_col_word")} ${i + 1}: ${formatNumberForSpeech(s)} kg`,
+            text: `${viSpeech.read_col_word} ${i + 1}: ${formatNumberForSpeech(s)} kg`,
             key: `${r.id}-kg-c${i}`,
             pauseMs: 220,
           });
         });
       }
       items.push({
-        text: `${t("read_total_word")} ${formatNumberForSpeech(dayKg)} kg`,
+        text: `${viSpeech.read_total_word} ${formatNumberForSpeech(dayKg)} kg`,
         key: `${r.id}-kg-total`,
         pauseMs: 220,
       });
       if (recBags > 0) {
         items.push({
-          text: `${formatNumberForSpeech(recBags)} ${t("bao_unit")}`,
+          text: `${formatNumberForSpeech(recBags)} ${viSpeech.bao_unit}`,
           key: `${r.id}-bags`,
           pauseMs: 120,
         });
@@ -3079,7 +3083,7 @@ function HaiKhoanTotals() {
         if (cells.length === 0) return;
         const colSum = cells.reduce((s: number, v: number) => s + v, 0);
         items.push({
-          text: `${t("read_col_word")} ${colIdx + 1}`,
+          text: `${viSpeech.read_col_word} ${colIdx + 1}`,
           key: `${r.id}-c${colIdx}-lbl`,
           pauseMs: 180,
         });
@@ -3091,19 +3095,19 @@ function HaiKhoanTotals() {
           });
         });
         items.push({
-          text: `${t("read_equals_word")} ${formatNumberForSpeech(colSum)}`,
+          text: `${viSpeech.read_equals_word} ${formatNumberForSpeech(colSum)}`,
           key: `${r.id}-c${colIdx}-sum`,
           pauseMs: 260,
         });
       });
       items.push({
-        text: `${t("read_total_word")} ${formatNumberForSpeech(dayKg)} kg`,
+        text: `${viSpeech.read_total_word} ${formatNumberForSpeech(dayKg)} kg`,
         key: `${r.id}-day-total`,
         pauseMs: 220,
       });
       if (recBags > 0) {
         items.push({
-          text: `${formatNumberForSpeech(recBags)} ${t("bao_unit")}`,
+          text: `${formatNumberForSpeech(recBags)} ${viSpeech.bao_unit}`,
           key: `${r.id}-bags`,
           pauseMs: 120,
         });
