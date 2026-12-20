@@ -39,7 +39,9 @@ import {
   IcoSliders,
   IcoThongTin,
   IcoClose,
+  IcoQrScan,
 } from "@/components/icons/AppIcons";
+import { QrDataSyncModal } from "@/components/QrDataSyncModal";
 
 const EDGE_PX = 28;
 const SWIPE_MIN_PX = 72;
@@ -119,6 +121,7 @@ function useSwipeBack() {
 export function MobileLayout({ children }: { children: React.ReactNode }) {
   const [location, navigate] = useLocation();
   const [showSearchOverlay, setShowSearchOverlay] = useState(false);
+  const [showQrSyncModal, setShowQrSyncModal] = useState(false);
   const { workerId, setWorkerId, gardenOwnerId, setGardenOwnerId, jobType, workerCount } = useAppState();
   const isLamCong = jobType === "lam_cong";
   const isHai = jobType === "hai_ca_phe" || jobType === "hai_tieu";
@@ -149,6 +152,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
   }, [isHai, jobType]);
 
   const isEffectiveLamCong = isLamCong || isHaiNgayMode;
+  const canShowQrSync = !isEffectiveLamCong && (!khoanCalcType || khoanCalcType === "kg");
   const t = useT();
   const wcLabel = isLamCong && workerCount === 2
     ? t("worker_count_pair")
@@ -540,7 +544,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
         <header
           aria-hidden={isModalOpen}
           className={cn(
-            "shrink-0 px-5 pt-3 pb-2.5 flex-col no-print landscape:pt-1.5 landscape:pb-1.5 transition-colors duration-200 relative",
+            "shrink-0 px-4 sm:px-5 pt-3 pb-2.5 flex-col no-print landscape:pt-1.5 landscape:pb-1.5 transition-colors duration-200 relative",
             isModalOpen ? "hidden" : "flex z-[110]",
           )}
           style={{
@@ -550,7 +554,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
         >
           <div className="flex items-center justify-between gap-2">
             {/* Leading: back disc (sub-pages) or PEPHAN rounded wordmark */}
-            <div className="flex items-center gap-2.5 min-w-0 shrink-0">
+            <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
               {!isToday && (
                 <NookCircleButton
                   size={44}
@@ -573,7 +577,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
             </div>
 
             {/* Trailing: 44px circular white action discs */}
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <NookCircleButton
                 size={44}
                 data-tour-step="step-search"
@@ -672,6 +676,16 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                   <IcoMatTrang className="w-[19px] h-[19px]" />
                 )}
               </NookCircleButton>
+
+              {canShowQrSync && (
+                <NookCircleButton
+                  size={44}
+                  onClick={() => { haptics.select(); setShowQrSyncModal(true); }}
+                  aria-label={t("sync_qr_title")}
+                >
+                  <IcoQrScan className="w-[19px] h-[19px]" />
+                </NookCircleButton>
+              )}
             </div>
           </div>
 
@@ -1208,6 +1222,18 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
             </>
           )}
         </AnimatePresence>
+
+        {/* ── QR Data Sync & Document OCR Modal (Hái khoán only) ── */}
+        {canShowQrSync && (
+          <QrDataSyncModal
+            open={showQrSyncModal}
+            onClose={() => setShowQrSyncModal(false)}
+            jobType={jobType}
+            calcType={khoanCalcType ?? null}
+            defaultWorkerId={workerId}
+            defaultOwnerId={gardenOwnerId}
+          />
+        )}
       </div>
     </div>
   );

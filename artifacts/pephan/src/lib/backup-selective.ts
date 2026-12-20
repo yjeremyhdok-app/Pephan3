@@ -6,6 +6,11 @@ const LS_GARDENS = "pephan_local_garden_owners";
 const LS_RECORDS = "pephan_local_records";
 const LS_NEXT_ID = "pephan_local_next_id";
 const CUSTOM_JOBS_KEY = "pephan_custom_hai_khoans";
+const PIN_KEY = "pephan_delete_pin";
+
+function isAdvanceKey(key: string): boolean {
+  return key.startsWith("pephan_advances_") || key.startsWith("pephan_day_deduct_");
+}
 
 export type BackupWorkerSummary = {
   id: number;
@@ -43,6 +48,8 @@ export type ParsedBackup = {
   customJobs: { key: string; label: string; calcType?: string }[];
   legacyChamCong: any[];
   workerSummaries: BackupWorkerSummary[];
+  hasDeletePin: boolean;
+  hasAdvances: boolean;
 };
 
 export type AppliedImportSummary = {
@@ -53,6 +60,7 @@ export type AppliedImportSummary = {
   totalAdvances: number;
   totalAttendanceDays: number;
   isFullRestore: boolean;
+  importedPin: boolean;
 };
 
 function getCurrentUid(): string {
@@ -738,6 +746,15 @@ export async function parseBackupFile(file: File): Promise<{ ok: true; data: Par
     }
 
     const workerSummaries = buildWorkerSummaries(workers, gardenOwners, records, raw, legacyChamCong);
+    const rawPin = raw[PIN_KEY];
+    const hasDeletePin = typeof rawPin === "string" ? rawPin.trim().length > 0 : Boolean(rawPin && String(rawPin).trim().length > 0);
+    const hasAdvances =
+      workerSummaries.some(w => w.advanceCount > 0) ||
+      Object.entries(raw).some(([k, v]) => {
+        if (!k.startsWith("pephan_advances_")) return false;
+        const list = safeParse<any[]>(v, []);
+        return Array.isArray(list) && list.length > 0;
+      });
 
     return {
       ok: true,
@@ -751,6 +768,8 @@ export async function parseBackupFile(file: File): Promise<{ ok: true; data: Par
         customJobs,
         legacyChamCong,
         workerSummaries,
+        hasDeletePin,
+        hasAdvances,
       },
     };
   } catch {
@@ -762,21 +781,34 @@ export function applySelectiveImport(params: {
   parsed: ParsedBackup;
   selectedWorkerIds: number[];
   selectAll: boolean;
+  includePin?: boolean;
+  includeAdvances?: boolean;
 }): AppliedImportSummary {
-  const { parsed, selectedWorkerIds, selectAll } = params;
+  const { parsed, selectedWorkerIds, selectAll, includePin = false, includeAdvances = false } = params;
   const uid = getCurrentUid();
   const currentLang = localStorage.getItem("pephan_language");
   const currentLangSel = localStorage.getItem("pephan_lang_selected");
 
   const existingLocalWorkers = safeParse<LocalWorker[]>(localStorage.getItem(LS_WORKERS), []);
   const isFullRestore = selectAll && (parsed.workerSummaries.length === 0 || existingLocalWorkers.length === 0);
+  let importedPin = false;
 
   if (isFullRestore) {
     // Restore full backup safely while keeping active uid & language
+    // Never auto-import delete PIN or advances unless explicitly opted in.
     const currentUidVal = localStorage.getItem("pephan_current_uid");
     for (const [key, value] of Object.entries(parsed.raw)) {
       if (!key.startsWith("pephan_")) continue;
       if (key === "pephan_language" || key === "pephan_lang_selected" || key === "pephan_current_uid") continue;
+      if (key === PIN_KEY) {
+        if (!includePin) continue;
+        const pinStr = typeof value === "string" ? value.trim() : String(value ?? "").trim();
+        if (!pinStr) continue;
+        localStorage.setItem(PIN_KEY, pinStr);
+        importedPin = true;
+        continue;
+      }
+      if (isAdvanceKey(key) && !includeAdvances) continue;
       localStorage.setItem(key, typeof value === "string" ? value : JSON.stringify(value));
     }
 
@@ -829,6 +861,7 @@ export function applySelectiveImport(params: {
       totalAdvances,
       totalAttendanceDays,
       isFullRestore: true,
+      importedPin,
     };
   }
 
@@ -995,9 +1028,11 @@ export function applySelectiveImport(params: {
     localStorage.setItem(CUSTOM_JOBS_KEY, JSON.stringify(combinedJobs));
   }
 
-  // Remap & copy all per-worker keys (advances, prices, attendance, periods, salaries, khoan extras, secondary jobs)
+  // Remap & copy all per-worker keys (prices, attendance, periods, salaries, khoan extras, secondary jobs)
+  // Advances & day deductions are skipped unless explicitly opted in.
   for (const [key, value] of Object.entries(parsed.raw)) {
     if (DB_KEYS.has(key)) continue;
+    if (isAdvanceKey(key) && !includeAdvances) continue;
     const match = parseWorkerScopedKey(key);
     if (!match || match.workerId == null || !selectedSet.has(match.workerId)) continue;
     const newWid = workerIdMap.get(match.workerId);
@@ -1005,6 +1040,16 @@ export function applySelectiveImport(params: {
     const newGid = match.gardenOwnerId != null ? (gardenIdMap.get(match.gardenOwnerId) ?? match.gardenOwnerId) : null;
     const targetKey = match.remap(newWid, newGid, uid);
     localStorage.setItem(targetKey, typeof value === "string" ? value : JSON.stringify(value));
+  }
+
+  // Only import delete PIN if explicitly opted in
+  if (includePin && parsed.raw[PIN_KEY] !== undefined) {
+    const rawPin = parsed.raw[PIN_KEY];
+    const pinStr = typeof rawPin === "string" ? rawPin.trim() : String(rawPin ?? "").trim();
+    if (pinStr) {
+      localStorage.setItem(PIN_KEY, pinStr);
+      importedPin = true;
+    }
   }
 
   // Also preserve legacy single-map attendance entries for selected worker names
@@ -1054,5 +1099,6 @@ export function applySelectiveImport(params: {
     totalAdvances: importedWorkers.reduce((s, w) => s + w.advanceCount, 0),
     totalAttendanceDays: importedWorkers.reduce((s, w) => s + w.attendanceDays, 0),
     isFullRestore: false,
+    importedPin,
   };
 }

@@ -5146,7 +5146,7 @@ function HaiKhoanTotals() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto pr-0.5">
+              <div className="flex-1 overflow-y-auto px-1 py-1">
                 {(!reconcileOwnerId || !reconcileWorkerId) ? (
                   <div
                     className="py-9 px-4 rounded-[24px] flex flex-col items-center justify-center text-center"
@@ -5187,10 +5187,13 @@ function HaiKhoanTotals() {
                       return (
                         <div
                           key={r.id}
-                          className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-[20px] transition-all"
+                          className="flex items-center justify-between gap-2 px-3.5 py-3 rounded-[20px] border-2 transition-all"
                           style={{
                             backgroundColor: CN.canvas,
-                            boxShadow: isReadingThis ? `0 0 0 1.5px ${CN.accent}` : "none",
+                            borderColor: isReadingThis ? "var(--cn-reading)" : "transparent",
+                            boxShadow: isReadingThis
+                              ? "0 0 0 3px var(--cn-reading-glow), 0 6px 16px -6px var(--cn-reading-glow)"
+                              : "none",
                           }}
                         >
                           <span className="text-[13.5px] font-bold tabular-nums shrink-0" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
@@ -5284,10 +5287,13 @@ function HaiKhoanTotals() {
                       return (
                         <div
                           key={r.id}
-                          className="rounded-[22px] overflow-hidden transition-all"
+                          className="rounded-[22px] overflow-hidden border-2 transition-all"
                           style={{
                             backgroundColor: CN.canvas,
-                            boxShadow: isReadingThis ? `0 0 0 1.5px ${CN.accent}` : "none",
+                            borderColor: isReadingThis ? "var(--cn-reading)" : "transparent",
+                            boxShadow: isReadingThis
+                              ? "0 0 0 3px var(--cn-reading-glow), 0 6px 16px -6px var(--cn-reading-glow)"
+                              : "none",
                           }}
                         >
                           <div className="px-4 py-2.5 flex items-center justify-between gap-2" style={{ borderBottom: `1px solid ${CN.hairline}` }}>

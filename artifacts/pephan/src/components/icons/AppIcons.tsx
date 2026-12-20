@@ -1100,3 +1100,108 @@ export function IcoPaidBadge({
     </svg>
   );
 }
+
+/**
+ * Corner Nook QR scanner viewfinder icon (matches IcoSearch & IcoMatTrang visual weight).
+ */
+export function IcoQrScan({ className = "w-5 h-5", style, size }: SvgProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className={className}
+      style={style}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {/* Rounded viewfinder corner brackets */}
+      <path
+        d="M4 8.5V6.8A2.8 2.8 0 0 1 6.8 4H8.5M15.5 4h1.7A2.8 2.8 0 0 1 20 6.8v1.7M20 15.5v1.7a2.8 2.8 0 0 1-2.8 2.8h-1.7M8.5 20H6.8A2.8 2.8 0 0 1 4 17.2v-1.7"
+        stroke="currentColor"
+        strokeWidth="2.35"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      {/* Crisp rounded QR module dots inside viewfinder */}
+      <rect x="7.6" y="7.6" width="3.4" height="3.4" rx="1" fill="currentColor" />
+      <rect x="13" y="7.6" width="3.4" height="3.4" rx="1" fill="currentColor" />
+      <rect x="7.6" y="13" width="3.4" height="3.4" rx="1" fill="currentColor" />
+      <rect x="13" y="13" width="3.4" height="3.4" rx="1.7" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * Corner Nook QR code generator icon for tabs and buttons.
+ */
+export function IcoQrGenerate({ className = "w-5 h-5", style, size }: SvgProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className={className}
+      style={style}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <rect x="3.5" y="3.5" width="7" height="7" rx="2.1" fill="currentColor" fillOpacity={0.14} stroke="currentColor" strokeWidth="2" />
+      <rect x="6" y="6" width="2" height="2" rx="0.6" fill="currentColor" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="2.1" fill="currentColor" fillOpacity={0.14} stroke="currentColor" strokeWidth="2" />
+      <rect x="16" y="6" width="2" height="2" rx="0.6" fill="currentColor" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="2.1" fill="currentColor" fillOpacity={0.14} stroke="currentColor" strokeWidth="2" />
+      <rect x="6" y="16" width="2" height="2" rx="0.6" fill="currentColor" />
+      <rect x="13.2" y="13.2" width="3.1" height="3.1" rx="0.9" fill="currentColor" />
+      <rect x="17.6" y="13.2" width="2.9" height="2.9" rx="0.9" fill="currentColor" />
+      <rect x="13.2" y="17.6" width="2.9" height="2.9" rx="0.9" fill="currentColor" />
+      <circle cx="19" cy="19" r="1.75" fill="#FF5533" />
+    </svg>
+  );
+}
+
+/**
+ * Corner Nook document OCR scan icon (sheet + rounded scan brackets).
+ */
+export function IcoDocScan({ className = "w-5 h-5", style, size }: SvgProps) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      className={className}
+      style={style}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M3.6 8.2V6.6A3 3 0 0 1 6.6 3.6h1.6M15.8 3.6h1.6a3 3 0 0 1 3 3v1.6M20.4 15.8v1.6a3 3 0 0 1-3 3h-1.6M8.2 20.4H6.6a3 3 0 0 1-3-3v-1.6"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect
+        x="7.1"
+        y="6.4"
+        width="9.8"
+        height="11.2"
+        rx="2.3"
+        fill="currentColor"
+        fillOpacity={0.14}
+        stroke="currentColor"
+        strokeWidth="1.9"
+      />
+      <path
+        d="M9.6 10h4.8M9.6 12.8h4.8M9.6 15.4h2.6"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+

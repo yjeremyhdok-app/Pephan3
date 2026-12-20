@@ -25,6 +25,8 @@
   --cn-tertiary: #A3A8B2;
   --cn-accent: #FF5533;
   --cn-accent-soft: #FFE2DA;
+  --cn-reading: #2563EB;
+  --cn-reading-glow: rgba(37, 99, 235, 0.22);
 
   /* Ink hero card stays dark on light canvas */
   --cn-card-ink-bg: #15171C;
@@ -93,6 +95,8 @@ html.dark {
   --cn-tertiary: #636872;
   --cn-accent: #FF6A4A;
   --cn-accent-soft: #47211A;
+  --cn-reading: #60A5FA;
+  --cn-reading-glow: rgba(96, 165, 250, 0.28);
 
   /* Elevated dark ink hero card */
   --cn-card-ink-bg: #23272F;

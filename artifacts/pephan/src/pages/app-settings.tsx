@@ -12,7 +12,7 @@ import { useLocation } from "wouter";
 import { cn } from "@/lib/utils";
 import { AnimatePresence, motion } from "framer-motion";
 import PinDialog from "@/components/PinDialog";
-import { BackupWorkerDialog, type BackupDialogMode } from "@/components/BackupWorkerDialog";
+import { BackupWorkerDialog, type BackupDialogMode, type BackupImportOptions } from "@/components/BackupWorkerDialog";
 import {
   getCurrentWorkerSummaries,
   exportSelectedBackup,
@@ -287,14 +287,17 @@ export default function AppSettingsPage() {
     setBackupDialogOpen(true);
   };
 
-  const handleConfirmImport = (selectedIds: number[], selectAll: boolean) => {
+  const handleConfirmImport = (selectedIds: number[], selectAll: boolean, options: BackupImportOptions) => {
     if (!pendingImport) return;
     const summary = applySelectiveImport({
       parsed: pendingImport,
       selectedWorkerIds: selectedIds,
       selectAll,
+      includePin: options.includePin,
+      includeAdvances: options.includeAdvances,
     });
     reloadAll();
+    setPinHasPin(hasPin());
     if (summary.primaryWorkerId != null) setWorkerId(summary.primaryWorkerId);
     if (summary.primaryGardenOwnerId != null) setGardenOwnerId(summary.primaryGardenOwnerId);
     window.dispatchEvent(new Event("pephan:uid-changed"));
@@ -691,6 +694,8 @@ export default function AppSettingsPage() {
       fileName={pendingImport?.fileName}
       exportedAt={pendingImport?.exportedAt}
       workers={dialogWorkers}
+      hasDeletePin={pendingImport?.hasDeletePin}
+      hasAdvances={pendingImport?.hasAdvances}
       importSummary={importSummary}
       onClose={() => setBackupDialogOpen(false)}
       onConfirmExport={handleConfirmExport}

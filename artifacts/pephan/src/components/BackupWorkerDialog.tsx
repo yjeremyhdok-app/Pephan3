@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, KeyRound } from "lucide-react";
 import { CN } from "@/theme/cornerNook";
 import { NookCircleButton } from "@/components/corner-nook/CornerNookPrimitives";
 import { WorkerAvatarIcon } from "@/components/SwitchFAB";
@@ -10,16 +10,23 @@ import type { BackupWorkerSummary, AppliedImportSummary } from "@/lib/backup-sel
 
 export type BackupDialogMode = "export" | "import" | "import-summary";
 
+export type BackupImportOptions = {
+  includePin: boolean;
+  includeAdvances: boolean;
+};
+
 type BackupWorkerDialogProps = {
   open: boolean;
   mode: BackupDialogMode;
   fileName?: string;
   exportedAt?: string;
   workers: BackupWorkerSummary[];
+  hasDeletePin?: boolean;
+  hasAdvances?: boolean;
   importSummary?: AppliedImportSummary | null;
   onClose: () => void;
   onConfirmExport?: (selectedIds: number[], selectAll: boolean) => void;
-  onConfirmImport?: (selectedIds: number[], selectAll: boolean) => void;
+  onConfirmImport?: (selectedIds: number[], selectAll: boolean, options: BackupImportOptions) => void;
   onViewWorkerDetails?: (workerId: number | null, gardenOwnerId: number | null) => void;
 };
 
@@ -43,6 +50,8 @@ export function BackupWorkerDialog({
   fileName,
   exportedAt,
   workers,
+  hasDeletePin = false,
+  hasAdvances = false,
   importSummary,
   onClose,
   onConfirmExport,
@@ -53,6 +62,8 @@ export function BackupWorkerDialog({
   const isEde = language === "ede";
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [includePin, setIncludePin] = useState(false);
+  const [includeAdvances, setIncludeAdvances] = useState(false);
   const [activeSummaryIdx, setActiveSummaryIdx] = useState(0);
 
   // Reset selections cleanly each time the dialog opens or switches worker list
@@ -60,6 +71,11 @@ export function BackupWorkerDialog({
     if (!open) return;
     if (mode === "export" || mode === "import") {
       setSelectedIds(workers.map(w => w.id));
+    }
+    if (mode === "import") {
+      // Never pre-select delete PIN or advances — user must explicitly opt in
+      setIncludePin(false);
+      setIncludeAdvances(false);
     }
     if (mode === "import-summary") {
       setActiveSummaryIdx(0);
@@ -81,6 +97,22 @@ export function BackupWorkerDialog({
   };
 
   const activeWorkerSummary = importSummary?.importedWorkers[activeSummaryIdx] ?? null;
+
+  const selectedAdvanceStats = useMemo(() => {
+    let count = 0;
+    let total = 0;
+    for (const w of workers) {
+      if (!selectedIds.includes(w.id)) continue;
+      count += w.advanceCount;
+      total += w.advanceTotal;
+    }
+    return { count, total };
+  }, [workers, selectedIds]);
+
+  const showAdvancesOption =
+    mode === "import" && (selectedAdvanceStats.count > 0 || (workers.length === 0 && hasAdvances));
+  const showPinOption = mode === "import" && hasDeletePin;
+  const showExtrasSection = showAdvancesOption || showPinOption;
 
   const canConfirm = workers.length === 0 ? true : selectedIds.length > 0;
 
@@ -112,6 +144,13 @@ export function BackupWorkerDialog({
         recentAdvances: "Kbrang ư̆ng prăk",
         viewFull: "Dlăng jih kbrang",
         close: "Dŏk kĭt",
+        extrasTitle: "Ĭmpôr mơn (ruah pô)",
+        pinOptionTitle: "Mã code (mật mã xoá)",
+        pinOptionSub: "Mă mơng fĭl anei (ka ĭmpôr ôh tơdah amâo ruah)",
+        advOptionTitle: "Khoản ứng tiền",
+        advOptionSub: (n: number, total: number) =>
+          n > 0 ? `${n} khoản · ${formatMoney(total)}đ` : "Mă kbrang ư̆ng prăk hlăm fĭl",
+        pinImportedBadge: "Ĭmpôr leh mã code",
       }
     : {
         exportTitle: "Xuất dữ liệu",
@@ -140,6 +179,13 @@ export function BackupWorkerDialog({
         recentAdvances: "Khoản ứng tiền",
         viewFull: "Xem đầy đủ dữ liệu",
         close: "Đóng",
+        extrasTitle: "Chọn nhập kèm (không tự động)",
+        pinOptionTitle: "Mã code (mật mã xoá)",
+        pinOptionSub: "Chỉ nhập khi bạn tích chọn",
+        advOptionTitle: "Khoản ứng tiền",
+        advOptionSub: (n: number, total: number) =>
+          n > 0 ? `${n} khoản · ${formatMoney(total)}đ` : "Nhập kèm dữ liệu ứng tiền trong file",
+        pinImportedBadge: "Đã nhập kèm mã code",
       };
 
   const renderMetaLine = (w: BackupWorkerSummary) => {
@@ -341,6 +387,108 @@ export function BackupWorkerDialog({
                       })}
                     </div>
                   )}
+
+                  {/* Optional extras (never auto-imported) */}
+                  {showExtrasSection && (
+                    <div className="pt-2 space-y-2">
+                      <p
+                        className="px-1 text-[12px] font-bold"
+                        style={{ color: CN.secondary, fontFamily: CN.fontRounded }}
+                      >
+                        {txt.extrasTitle}
+                      </p>
+
+                      {showAdvancesOption && (
+                        <button
+                          type="button"
+                          onClick={() => setIncludeAdvances(v => !v)}
+                          className="w-full flex items-center gap-3 px-3.5 py-3 rounded-[22px] text-left transition-transform active:scale-[0.98] cursor-pointer"
+                          style={{
+                            backgroundColor: includeAdvances ? CN.accentSoft : CN.canvas,
+                          }}
+                        >
+                          <div
+                            className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: includeAdvances ? CN.accent : CN.surface,
+                              color: includeAdvances ? "#FFFFFF" : CN.ink,
+                            }}
+                          >
+                            <IcoDollar className="w-[18px] h-[18px]" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p
+                              className="font-extrabold text-[14.5px] truncate leading-tight"
+                              style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                            >
+                              {txt.advOptionTitle}
+                            </p>
+                            <p
+                              className="text-[12px] font-medium truncate mt-0.5 tabular-nums"
+                              style={{ color: includeAdvances ? CN.accent : CN.secondary }}
+                            >
+                              {txt.advOptionSub(selectedAdvanceStats.count, selectedAdvanceStats.total)}
+                            </p>
+                          </div>
+                          <span
+                            className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors"
+                            style={{
+                              backgroundColor: includeAdvances ? CN.accent : CN.surface,
+                              color: "#FFFFFF",
+                              boxShadow: includeAdvances ? "none" : `inset 0 0 0 2px ${CN.tertiary}`,
+                            }}
+                          >
+                            {includeAdvances && <Check className="w-3.5 h-3.5" strokeWidth={3.2} />}
+                          </span>
+                        </button>
+                      )}
+
+                      {showPinOption && (
+                        <button
+                          type="button"
+                          onClick={() => setIncludePin(v => !v)}
+                          className="w-full flex items-center gap-3 px-3.5 py-3 rounded-[22px] text-left transition-transform active:scale-[0.98] cursor-pointer"
+                          style={{
+                            backgroundColor: includePin ? CN.accentSoft : CN.canvas,
+                          }}
+                        >
+                          <div
+                            className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: includePin ? CN.accent : CN.surface,
+                              color: includePin ? "#FFFFFF" : CN.ink,
+                            }}
+                          >
+                            <KeyRound className="w-[18px] h-[18px]" strokeWidth={2.3} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p
+                              className="font-extrabold text-[14.5px] truncate leading-tight"
+                              style={{ color: CN.ink, fontFamily: CN.fontRounded }}
+                            >
+                              {txt.pinOptionTitle}
+                            </p>
+                            <p
+                              className="text-[12px] font-medium truncate mt-0.5"
+                              style={{ color: includePin ? CN.accent : CN.secondary }}
+                            >
+                              {txt.pinOptionSub}
+                            </p>
+                          </div>
+                          <span
+                            className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 transition-colors"
+                            style={{
+                              backgroundColor: includePin ? CN.accent : CN.surface,
+                              color: "#FFFFFF",
+                              boxShadow: includePin ? "none" : `inset 0 0 0 2px ${CN.tertiary}`,
+                            }}
+                          >
+                            {includePin && <Check className="w-3.5 h-3.5" strokeWidth={3.2} />}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 {/* Footer actions */}
@@ -365,7 +513,10 @@ export function BackupWorkerDialog({
                       if (mode === "export") {
                         onConfirmExport?.(selectedIds, workers.length === 0 || allSelected);
                       } else {
-                        onConfirmImport?.(selectedIds, allSelected);
+                        onConfirmImport?.(selectedIds, allSelected, {
+                          includePin: showPinOption && includePin,
+                          includeAdvances: showAdvancesOption && includeAdvances,
+                        });
                       }
                     }}
                     className="flex-[1.5] py-3.5 rounded-full font-extrabold text-[14.5px] transition-transform active:scale-[0.98] cursor-pointer disabled:cursor-not-allowed tabular-nums"
@@ -449,6 +600,18 @@ export function BackupWorkerDialog({
                           )}
                         </div>
                       </div>
+
+                      {importSummary.importedPin && (
+                        <div
+                          className="rounded-[18px] px-3.5 py-2.5 flex items-center gap-2"
+                          style={{ backgroundColor: CN.accentSoft, color: CN.accent }}
+                        >
+                          <KeyRound className="w-4 h-4 shrink-0" strokeWidth={2.3} />
+                          <span className="text-[12.5px] font-bold" style={{ fontFamily: CN.fontRounded }}>
+                            {txt.pinImportedBadge}
+                          </span>
+                        </div>
+                      )}
 
                       {/* Stat tiles */}
                       <div className="grid grid-cols-3 gap-2">
