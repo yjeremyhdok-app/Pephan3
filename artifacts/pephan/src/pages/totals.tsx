@@ -1130,8 +1130,7 @@ function LamCongTotals() {
   const [printOwnerId, setPrintOwnerId] = useState<number | null>(gardenOwnerId);
   const [showWorkerPicker, setShowWorkerPicker] = useState(false);
   const [showOwnerPicker, setShowOwnerPicker] = useState(false);
-  const [showPageWorkerPicker, setShowPageWorkerPicker] = useState(false);
-  const [showPageOwnerPicker, setShowPageOwnerPicker] = useState(false);
+
   const [validationMsg, setValidationMsg] = useState<string | null>(null);
 
   // ── New feature states ───────────────────────────────────
@@ -1491,11 +1490,10 @@ function LamCongTotals() {
         </div>
       )}
 
-      {/* Inline worker / owner selectors */}
+      {/* Inline worker / owner display */}
       <div className="grid grid-cols-2 gap-3">
-        <button
-          onClick={() => setShowPageWorkerPicker(true)}
-          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
+        <div
+          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left"
           style={{ backgroundColor: CN.surface }}
         >
           <WorkerFabIcon active={Boolean(workerId)} workerId={workerId} />
@@ -1503,10 +1501,9 @@ function LamCongTotals() {
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("worker_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getWorkerName(workerId)}</p>
           </div>
-        </button>
-        <button
-          onClick={() => setShowPageOwnerPicker(true)}
-          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
+        </div>
+        <div
+          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left"
           style={{ backgroundColor: CN.surface }}
         >
           <OwnerFabIcon active={Boolean(gardenOwnerId)} ownerId={gardenOwnerId} />
@@ -1514,72 +1511,8 @@ function LamCongTotals() {
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("owner_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getOwnerName(gardenOwnerId)}</p>
           </div>
-        </button>
+        </div>
       </div>
-
-      {/* Page-level worker picker */}
-      <AnimatePresence>
-        {showPageWorkerPicker && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowPageWorkerPicker(false)} className="fixed inset-0 bg-black/40 z-40" />
-            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
-              style={{ backgroundColor: CN.surface, boxShadow: CN.dockShadow }}
-            >
-              <div className="w-10 h-1 rounded-full mx-auto mb-3" style={{ backgroundColor: CN.well }} />
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-black text-lg" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("pick_worker")}</h3>
-                <button onClick={() => setShowPageWorkerPicker(false)} className="w-9 h-9 rounded-full flex items-center justify-center" style={{ backgroundColor: CN.well, color: CN.text }}><X className="w-4 h-4" /></button>
-              </div>
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {(workers as any[])?.map((w: any) => (
-                  <button key={w.id} onClick={() => { setWorkerId(w.id); setShowPageWorkerPicker(false); }}
-                    className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
-                    style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
-                  >
-                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} workerId={w.id} />
-                    <span className="truncate">{w.name}</span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Page-level owner picker */}
-      <AnimatePresence>
-        {showPageOwnerPicker && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowPageOwnerPicker(false)} className="fixed inset-0 bg-black/40 z-40" />
-            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
-              style={{ backgroundColor: CN.surface, boxShadow: CN.dockShadow }}
-            >
-              <div className="w-10 h-1 rounded-full mx-auto mb-3" style={{ backgroundColor: CN.well }} />
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-black text-lg" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("pick_garden")}</h3>
-                <button onClick={() => setShowPageOwnerPicker(false)} className="w-9 h-9 rounded-full flex items-center justify-center" style={{ backgroundColor: CN.well, color: CN.text }}><X className="w-4 h-4" /></button>
-              </div>
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {(gardenOwners as any[])?.map((g: any) => (
-                  <button key={g.id} onClick={() => { setGardenOwnerId(g.id); setShowPageOwnerPicker(false); }}
-                    className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
-                    style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
-                  >
-                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} ownerId={g.id} />
-                    <span className="truncate">{g.name}</span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
 
       {/* Corner Nook Ink Hero Card — Worked Days */}
       <motion.div
@@ -2809,8 +2742,7 @@ function CombineTotals() {
     return () => window.removeEventListener("pephan:combine-changed", h);
   }, []);
 
-  const [showPageWorkerPicker, setShowPageWorkerPicker] = useState(false);
-  const [showPageOwnerPicker, setShowPageOwnerPicker] = useState(false);
+
 
   const getWorkerName = (id: number | null) =>
     (workers as any[])?.find((w: any) => w.id === id)?.name || (id ? `#${id}` : t("not_selected"));
@@ -2888,11 +2820,10 @@ function CombineTotals() {
         <h2 className="text-[28px] font-black tracking-tight leading-tight" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("combine_section")}</h2>
       </div>
 
-      {/* Worker / Garden selectors */}
+      {/* Worker / Garden display */}
       <div className="grid grid-cols-2 gap-3">
-        <button
-          onClick={() => setShowPageWorkerPicker(true)}
-          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
+        <div
+          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left"
           style={{ backgroundColor: CN.surface }}
         >
           <WorkerFabIcon active={Boolean(workerId)} workerId={workerId} />
@@ -2900,10 +2831,9 @@ function CombineTotals() {
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("worker_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getWorkerName(workerId)}</p>
           </div>
-        </button>
-        <button
-          onClick={() => setShowPageOwnerPicker(true)}
-          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
+        </div>
+        <div
+          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left"
           style={{ backgroundColor: CN.surface }}
         >
           <OwnerFabIcon active={Boolean(gardenOwnerId)} ownerId={gardenOwnerId} />
@@ -2911,72 +2841,8 @@ function CombineTotals() {
             <p className="text-[11px] font-semibold leading-none mb-1" style={{ color: CN.secondary }}>{t("owner_picker")}</p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getOwnerName(gardenOwnerId)}</p>
           </div>
-        </button>
+        </div>
       </div>
-
-      {/* Worker picker sheet */}
-      <AnimatePresence>
-        {showPageWorkerPicker && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowPageWorkerPicker(false)} className="fixed inset-0 bg-black/40 z-40" />
-            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
-              style={{ backgroundColor: CN.surface, boxShadow: CN.dockShadow }}
-            >
-              <div className="w-10 h-1 rounded-full mx-auto mb-3" style={{ backgroundColor: CN.well }} />
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-black text-lg" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("pick_worker")}</h3>
-                <button onClick={() => setShowPageWorkerPicker(false)} className="w-9 h-9 rounded-full flex items-center justify-center" style={{ backgroundColor: CN.well, color: CN.text }}><X className="w-4 h-4" /></button>
-              </div>
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {(workers as any[])?.map((w: any) => (
-                  <button key={w.id} onClick={() => { setWorkerId(w.id); setShowPageWorkerPicker(false); }}
-                    className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
-                    style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
-                  >
-                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} workerId={w.id} />
-                    <span className="truncate">{w.name}</span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Garden picker sheet */}
-      <AnimatePresence>
-        {showPageOwnerPicker && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowPageOwnerPicker(false)} className="fixed inset-0 bg-black/40 z-40" />
-            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
-              style={{ backgroundColor: CN.surface, boxShadow: CN.dockShadow }}
-            >
-              <div className="w-10 h-1 rounded-full mx-auto mb-3" style={{ backgroundColor: CN.well }} />
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-black text-lg" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("pick_garden")}</h3>
-                <button onClick={() => setShowPageOwnerPicker(false)} className="w-9 h-9 rounded-full flex items-center justify-center" style={{ backgroundColor: CN.well, color: CN.text }}><X className="w-4 h-4" /></button>
-              </div>
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {(gardenOwners as any[])?.map((g: any) => (
-                  <button key={g.id} onClick={() => { setGardenOwnerId(g.id); setShowPageOwnerPicker(false); }}
-                    className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
-                    style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
-                  >
-                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} ownerId={g.id} />
-                    <span className="truncate">{g.name}</span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
 
       {/* Total income hero — Corner Nook Ink card */}
       <motion.div
@@ -3088,8 +2954,7 @@ function HaiKhoanTotals() {
   const [printOwnerId, setPrintOwnerId] = useState<number | null>(gardenOwnerId);
   const [showWorkerPicker, setShowWorkerPicker] = useState(false);
   const [showOwnerPicker, setShowOwnerPicker] = useState(false);
-  const [showPageWorkerPicker, setShowPageWorkerPicker] = useState(false);
-  const [showPageOwnerPicker, setShowPageOwnerPicker] = useState(false);
+
   const [validationMsg, setValidationMsg] = useState<string | null>(null);
   const [showStatsDialog, setShowStatsDialog] = useState(false);
   const [showHistoryDialog, setShowHistoryDialog] = useState(false);
@@ -4229,11 +4094,10 @@ function HaiKhoanTotals() {
         </div>
       )}
 
-      {/* Inline worker / garden selectors */}
+      {/* Inline worker / garden display */}
       <div className="grid grid-cols-2 gap-3">
-        <button
-          onClick={() => setShowPageWorkerPicker(true)}
-          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
+        <div
+          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left"
           style={{ backgroundColor: CN.surface }}
         >
           <WorkerFabIcon active={Boolean(workerId)} workerId={workerId} />
@@ -4243,10 +4107,9 @@ function HaiKhoanTotals() {
             </p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getWorkerName(workerId)}</p>
           </div>
-        </button>
-        <button
-          onClick={() => setShowPageOwnerPicker(true)}
-          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left active:scale-[0.98] transition-transform"
+        </div>
+        <div
+          className="flex items-center gap-2.5 rounded-[24px] px-3.5 py-3 text-left"
           style={{ backgroundColor: CN.surface }}
         >
           <OwnerFabIcon active={Boolean(gardenOwnerId)} ownerId={gardenOwnerId} />
@@ -4256,72 +4119,8 @@ function HaiKhoanTotals() {
             </p>
             <p className="text-sm font-extrabold truncate" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{getOwnerName(gardenOwnerId)}</p>
           </div>
-        </button>
+        </div>
       </div>
-
-      {/* Page-level worker picker */}
-      <AnimatePresence>
-        {showPageWorkerPicker && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowPageWorkerPicker(false)} className="fixed inset-0 bg-black/40 z-40" />
-            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
-              style={{ backgroundColor: CN.surface, boxShadow: CN.dockShadow }}
-            >
-              <div className="w-10 h-1 rounded-full mx-auto mb-3" style={{ backgroundColor: CN.well }} />
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-black text-lg" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("pick_worker")}</h3>
-                <button onClick={() => setShowPageWorkerPicker(false)} className="w-9 h-9 rounded-full flex items-center justify-center" style={{ backgroundColor: CN.well, color: CN.text }}><X className="w-4 h-4" /></button>
-              </div>
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {(workers as any[])?.map((w: any) => (
-                  <button key={w.id} onClick={() => { setWorkerId(w.id); setShowPageWorkerPicker(false); }}
-                    className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
-                    style={workerId === w.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
-                  >
-                    <WorkerAvatarIcon size={28} inverted={workerId === w.id} workerId={w.id} />
-                    <span className="truncate">{w.name}</span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
-
-      {/* Page-level garden owner picker */}
-      <AnimatePresence>
-        {showPageOwnerPicker && (
-          <>
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              onClick={() => setShowPageOwnerPicker(false)} className="fixed inset-0 bg-black/40 z-40" />
-            <motion.div initial={{ y: "100%" }} animate={{ y: 0 }} exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md rounded-t-[30px] z-50 p-5 pb-8"
-              style={{ backgroundColor: CN.surface, boxShadow: CN.dockShadow }}
-            >
-              <div className="w-10 h-1 rounded-full mx-auto mb-3" style={{ backgroundColor: CN.well }} />
-              <div className="flex justify-between items-center mb-4">
-                <h3 className="font-black text-lg" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>{t("pick_garden")}</h3>
-                <button onClick={() => setShowPageOwnerPicker(false)} className="w-9 h-9 rounded-full flex items-center justify-center" style={{ backgroundColor: CN.well, color: CN.text }}><X className="w-4 h-4" /></button>
-              </div>
-              <div className="space-y-2 max-h-72 overflow-y-auto">
-                {(gardenOwners as any[])?.map((g: any) => (
-                  <button key={g.id} onClick={() => { setGardenOwnerId(g.id); setShowPageOwnerPicker(false); }}
-                    className="w-full flex items-center gap-3 text-left px-4 py-3 rounded-[20px] font-bold transition-colors"
-                    style={gardenOwnerId === g.id ? { backgroundColor: CN.ink, color: CN.surface, fontFamily: CN.fontRounded } : { backgroundColor: CN.well, color: CN.ink, fontFamily: CN.fontRounded }}
-                  >
-                    <OwnerAvatarIcon size={28} onWell={gardenOwnerId === g.id} ownerId={g.id} />
-                    <span className="truncate">{g.name}</span>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
 
       {(!workerId || !gardenOwnerId) ? (
         <div className="rounded-[30px] p-10 text-center" style={{ backgroundColor: CN.surface }}>

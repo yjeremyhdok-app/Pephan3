@@ -377,6 +377,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
       for (let i = 0; i < backdrops.length; i++) {
         const el = backdrops[i] as HTMLElement;
         if (el.classList.contains("pointer-events-none")) continue;
+        if (el.hasAttribute("data-popover-backdrop")) continue;
         if (getZFromClass(el) >= 30) {
           hasReal = true;
           break;
@@ -537,8 +538,10 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
 
         {/* ── Corner Nook Top Bar (flat mist canvas + 44px white discs) ── */}
         <header
+          aria-hidden={isModalOpen}
           className={cn(
-            "shrink-0 px-5 pt-3 pb-2.5 z-[110] flex flex-col no-print landscape:pt-1.5 landscape:pb-1.5 transition-colors duration-200 relative",
+            "shrink-0 px-5 pt-3 pb-2.5 flex-col no-print landscape:pt-1.5 landscape:pb-1.5 transition-colors duration-200 relative",
+            isModalOpen ? "hidden" : "flex z-[110]",
           )}
           style={{
             backgroundColor: CN.canvas,
@@ -1024,7 +1027,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                         <img
                           src={profileAvatar}
                           alt=""
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover pointer-events-none select-none"
                           draggable={false}
                         />
                       ) : (
@@ -1053,7 +1056,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                               if (e.key === "Escape") setIsEditingName(false);
                             }}
                             placeholder={t("profile_name_ph")}
-                            className="flex-1 rounded-full px-3.5 py-1.5 text-[14px] font-bold min-w-0"
+                            className="flex-1 rounded-full px-3.5 py-1.5 text-[16px] font-bold min-w-0"
                             style={{ backgroundColor: "rgba(255,255,255,0.14)", color: "#FFFFFF" }}
                           />
                           <button

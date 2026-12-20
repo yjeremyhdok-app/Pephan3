@@ -2012,6 +2012,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
                         onClick={() => setShowAdvMenu(false)}
+                        data-popover-backdrop="true"
                         className="fixed inset-0 z-40"
                       />
                       <motion.div

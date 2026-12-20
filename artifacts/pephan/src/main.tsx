@@ -30,6 +30,26 @@ if (!isAndroid) {
       if (!isEditableTarget(e.target)) e.preventDefault();
     }, { passive: false });
   }
+
+  let lastTouchEnd = 0;
+  let lastTouchX = 0;
+  let lastTouchY = 0;
+  document.addEventListener("touchend", (e) => {
+    if (e.touches.length > 0 || e.changedTouches.length !== 1) return;
+    const touch = e.changedTouches[0];
+    const now = Date.now();
+    const isInteractive = e.target instanceof HTMLElement &&
+      Boolean(e.target.closest('button, a, input, textarea, select, label, [role="button"], [contenteditable="true"], [contenteditable=""]'));
+    const sameSpot =
+      Math.abs(touch.clientX - lastTouchX) < 28 &&
+      Math.abs(touch.clientY - lastTouchY) < 28;
+    if (!isInteractive && sameSpot && now - lastTouchEnd <= 320 && e.cancelable) {
+      e.preventDefault();
+    }
+    lastTouchEnd = now;
+    lastTouchX = touch.clientX;
+    lastTouchY = touch.clientY;
+  }, { passive: false });
 }
 
 createRoot(document.getElementById("root")!).render(<App />);
