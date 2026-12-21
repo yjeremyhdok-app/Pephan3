@@ -5,3 +5,8 @@ const config: CapacitorConfig = {
   appName: "PEPHAN",
   webDir: "www",
   server: {
+    androidScheme: "https",
+  },
+};
+
+export default config;

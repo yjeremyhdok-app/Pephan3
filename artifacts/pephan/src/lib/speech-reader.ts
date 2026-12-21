@@ -57,7 +57,14 @@ const NativeTTS = registerPlugin<NativeTtsPlugin>("NativeTTS");
 
 function hasNativeTTS(): boolean {
   try {
-    return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("NativeTTS");
+    if (Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("NativeTTS")) {
+      return true;
+    }
+    const cap = typeof window !== "undefined" ? (window as any).Capacitor : null;
+    if (cap?.PluginHeaders?.some?.((h: any) => h?.name === "NativeTTS")) {
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
