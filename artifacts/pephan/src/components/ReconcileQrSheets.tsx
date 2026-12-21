@@ -710,14 +710,6 @@ export function ReconcileQrScannerModal({
       setShowLocalWorkerPicker(false);
       setResultFilter("all");
       setStep("workers");
-
-      if (navigator.vibrate) {
-        try {
-          navigator.vibrate(40);
-        } catch {
-          // ignore
-        }
-      }
       return true;
     },
     [t, stopCamera, gardenOwners, defaultOwnerId]

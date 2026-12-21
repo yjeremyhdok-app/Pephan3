@@ -14,7 +14,6 @@ import { useGetWorkers, useGetGardenOwners } from "@/lib/local-api-hooks";
 import { useTheme } from "@/hooks/use-theme";
 import { useT } from "@/hooks/use-language";
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
-import { haptics } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDynamicIsland } from "@/components/ui/DynamicIsland";
@@ -99,7 +98,6 @@ function useSwipeBack() {
       const dt = Math.max(Date.now() - startT.current, 1);
       const vx = Math.abs(dx) / dt;
       if (dy < Math.abs(dx) && (Math.abs(dx) >= SWIPE_MIN_PX || vx >= SWIPE_MIN_VX)) {
-        haptics.light();
         window.history.back();
       }
       reset();
@@ -206,7 +204,6 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
         toast.error(t("avatar_save_error"));
         return;
       }
-      haptics.light();
       toast.success(t("avatar_saved"));
     } catch {
       toast.error(t("avatar_save_error"));
@@ -586,7 +583,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
               <NookCircleButton
                 size={44}
                 data-tour-step="step-search"
-                onClick={() => { haptics.select(); setShowSearchOverlay(true); }}
+                onClick={() => setShowSearchOverlay(true)}
                 aria-label={t("search_placeholder")}
               >
                 <IcoSearch className="w-[19px] h-[19px]" />
@@ -685,7 +682,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
               {canShowQrSync && (
                 <NookCircleButton
                   size={44}
-                  onClick={() => { haptics.select(); setShowQrSyncModal(true); }}
+                  onClick={() => setShowQrSyncModal(true)}
                   aria-label={t("sync_qr_title")}
                 >
                   <IcoQrScan className="w-[19px] h-[19px]" />
@@ -812,7 +809,6 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                     key={path}
                     href={path}
                     {...(tour ? { "data-tour-step": tour } : {})}
-                    onClick={() => haptics.select()}
                     className="pephan-dock-tab flex-1 h-[52px] rounded-full flex flex-col items-center justify-center gap-[3px] transition-all active:scale-[0.95] whitespace-nowrap min-w-0 px-1"
                     style={{
                       backgroundColor: isActive ? CN.canvas : "transparent",
@@ -833,7 +829,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
 
             {/* Detached 64px Ink Circular Disc (Menu) + Tomato Dot */}
             <button
-              onClick={() => { haptics.select(); setIsMenuSheetOpen(true); }}
+              onClick={() => setIsMenuSheetOpen(true)}
               className="pephan-dock-menu-btn relative rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-[0.95]"
               style={{
                 width: 64,
@@ -1013,7 +1009,6 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                       type="button"
                       onClick={() => {
                         sound.tap();
-                        haptics.light();
                         profileAvatarInputRef.current?.click();
                       }}
                       aria-label={t("avatar_pick_photo")}
@@ -1113,7 +1108,6 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                       <button
                         key={item.path}
                         onClick={() => {
-                          haptics.select();
                           setIsMenuSheetOpen(false);
                           setTimeout(() => navigate(item.path), 140);
                         }}

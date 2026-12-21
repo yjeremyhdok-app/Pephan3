@@ -288,7 +288,6 @@ export default function AdvancesPage() {
     longPressFiredRef.current = false;
     longPressTimerRef.current = setTimeout(() => {
       longPressFiredRef.current = true;
-      try { navigator.vibrate?.(15); } catch { /* ignore */ }
       setHeadcountSheet({ mode, workerId: w.id, workerName: w.name });
     }, 450);
   }, [clearLongPress]);

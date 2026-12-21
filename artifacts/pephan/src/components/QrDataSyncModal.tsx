@@ -27,7 +27,6 @@ import { CN } from "@/theme/cornerNook";
 import { useT } from "@/hooks/use-language";
 import { useTheme } from "@/hooks/use-theme";
 import { useLocalData } from "@/hooks/use-local-data";
-import { haptics } from "@/lib/haptics";
 import { sound } from "@/lib/sound";
 import { WorkerAvatarIcon, OwnerAvatarIcon } from "@/components/SwitchFAB";
 import { IcoQrScan, IcoQrGenerate, IcoDocScan } from "@/components/icons/AppIcons";
@@ -199,7 +198,6 @@ export function QrDataSyncModal({
 
       setScanError(null);
       stopScanCamera();
-      haptics.medium();
       sound.success();
 
       // Immediately import missing hái khoán records
@@ -224,7 +222,6 @@ export function QrDataSyncModal({
 
   const handleOverwriteConflicts = useCallback(() => {
     if (!lastScannedPayload) return;
-    haptics.medium();
     sound.success();
     const summary = importSyncPayloadIntoLocalDb(lastScannedPayload, {
       overwriteConflicts: true,
@@ -433,7 +430,6 @@ export function QrDataSyncModal({
       toast.error(t("sync_qr_no_data_for_selection"));
       return;
     }
-    haptics.medium();
     setGeneratedPayload(payload);
   };
 
@@ -570,7 +566,6 @@ export function QrDataSyncModal({
         setDocOwnerId(parsed.matchedOwnerId ?? defaultOwnerId ?? gardenOwners[0]?.id ?? null);
         setDocColumns(parsed.columns);
         setDocStage("review");
-        haptics.medium();
       } catch {
         setDocError(t("sync_qr_doc_ocr_failed"));
         setDocStage("capture");
@@ -582,7 +577,6 @@ export function QrDataSyncModal({
   const handleCaptureDocFrame = () => {
     const v = docVideoRef.current;
     if (!v || v.videoWidth <= 0) return;
-    haptics.light();
     const canvas = document.createElement("canvas");
     canvas.width = v.videoWidth;
     canvas.height = v.videoHeight;
@@ -672,7 +666,6 @@ export function QrDataSyncModal({
       calcType: safeJobType === "hai_ca_phe" || safeJobType === "hai_tieu" ? null : calcType,
     });
 
-    haptics.medium();
     sound.success();
     syncAppData();
     toast.success(`${t("sync_qr_doc_saved")} · ${computeColumnsTotalKg(numericCols)} kg`);
@@ -795,7 +788,6 @@ export function QrDataSyncModal({
                     key={id}
                     type="button"
                     onClick={() => {
-                      haptics.select();
                       setActiveTab(id);
                       setScanError(null);
                       setDocError(null);
@@ -1179,7 +1171,6 @@ export function QrDataSyncModal({
                                   key={g.id}
                                   type="button"
                                   onClick={() => {
-                                    haptics.select();
                                     setGenOwnerId(g.id);
                                   }}
                                   className="h-9 pl-1.5 pr-3 rounded-full inline-flex items-center gap-2 text-[12.5px] font-extrabold active:scale-95 transition-all cursor-pointer"
@@ -1214,7 +1205,6 @@ export function QrDataSyncModal({
                                   key={w.id}
                                   type="button"
                                   onClick={() => {
-                                    haptics.select();
                                     setGenWorkerId(w.id);
                                   }}
                                   className="h-9 pl-1.5 pr-3 rounded-full inline-flex items-center gap-2 text-[12.5px] font-extrabold active:scale-95 transition-all cursor-pointer"
@@ -1249,7 +1239,6 @@ export function QrDataSyncModal({
                           <button
                             type="button"
                             onClick={() => {
-                              haptics.select();
                               setGenAllDates(true);
                             }}
                             className="h-8 px-3 rounded-full text-[12px] font-extrabold active:scale-95 transition-all cursor-pointer"
@@ -1269,7 +1258,6 @@ export function QrDataSyncModal({
                                 key={d}
                                 type="button"
                                 onClick={() => {
-                                  haptics.select();
                                   setGenAllDates(false);
                                   setGenSelectedDate(d);
                                 }}

@@ -16,7 +16,6 @@ import { getSecondaryJob, setSecondaryJob, clearSecondaryJob, calcSecondaryTotal
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
-import { haptics } from "@/lib/haptics";
 import { useT } from "@/hooks/use-language";
 import { translations } from "@/i18n/translations";
 import { useUITheme } from "@/hooks/use-ui-theme";
@@ -867,7 +866,6 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
       setValidationMsg(t("read_unsupported"));
       return;
     }
-    haptics.light();
     setReadNumbersMode(prev => {
       const next = !prev;
       if (!next) {
@@ -1308,7 +1306,6 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
 
   const toggleNextBagWeight = (weight: number) => {
     if (!workerId || !gardenOwnerId) { showValidation(t(!workerId ? (isCustomJob ? "val_need_worker_khoan" : "val_need_worker_hai") : "val_need_garden")); return; }
-    haptics.light();
     if (pendingBagWeight === weight) {
       setPendingBagWeight(null);
       return;
@@ -1325,7 +1322,6 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   };
 
   const handleOpenAddBagDialog = () => {
-    haptics.light();
     setNewBagDraft("");
     setBagPresetError(null);
     setShowAddBagDialog(true);
@@ -1353,7 +1349,6 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     setBagPresetError(null);
     setNewBagDraft("");
     setShowAddBagDialog(false);
-    haptics.light();
     if (workerId && gardenOwnerId) {
       setPendingBagWeight(rounded);
       const target = getNextEmptyCell(columns, focusedCell?.c ?? null);
@@ -1368,7 +1363,6 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   };
 
   const handleRemoveCustomBagPreset = (value: number) => {
-    haptics.light();
     const next = customBagPresets.filter((p) => p !== value);
     setCustomBagPresets(next);
     saveCustomBagPresets(next);
@@ -1693,7 +1687,6 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
           <button
             type="button"
             onClick={() => {
-              haptics.select();
               setShowDatePicker(true);
             }}
             className="flex items-center gap-1.5 px-4 py-2.5 rounded-full ml-auto active:scale-95 transition-transform"
@@ -1770,7 +1763,6 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
         <button
           type="button"
           onClick={() => {
-            haptics.select();
             setShowDatePicker(true);
           }}
           className="w-full flex items-center px-4 py-3.5 rounded-[24px] cursor-pointer text-left active:scale-[0.985] transition-transform"
@@ -3396,7 +3388,6 @@ export default function TodayPage() {
 
   const toggleHaiMode = () => {
     if (!isHarvestJob) return;
-    haptics.medium();
     const newMode: "khoan" | "ngay" = haiMode === "khoan" ? "ngay" : "khoan";
     setHaiModeState(newMode);
     try { localStorage.setItem(getHaiModeKey(jobType), newMode); } catch {}

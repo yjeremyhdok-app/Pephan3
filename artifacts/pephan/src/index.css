@@ -713,17 +713,17 @@ html.is-android .transition-all {
 
 html.is-android .pephan-dock-capsule,
 html.is-android .pephan-dock-menu-btn,
-html.is-android .pephan-fab,
-html.is-android .pephan-fab-garden,
-html.is-android .pephan-fab-left {
+html.is-android .pephan-fab > button,
+html.is-android .pephan-fab-garden > button,
+html.is-android .pephan-fab-left > button {
   box-shadow: 0 6px 14px rgba(21, 23, 28, 0.14) !important;
 }
 
 html.is-android.dark .pephan-dock-capsule,
 html.is-android.dark .pephan-dock-menu-btn,
-html.is-android.dark .pephan-fab,
-html.is-android.dark .pephan-fab-garden,
-html.is-android.dark .pephan-fab-left {
+html.is-android.dark .pephan-fab > button,
+html.is-android.dark .pephan-fab-garden > button,
+html.is-android.dark .pephan-fab-left > button {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45) !important;
 }
 

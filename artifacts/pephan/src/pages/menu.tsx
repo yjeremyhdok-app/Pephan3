@@ -5,7 +5,6 @@ import { useLocation } from "wouter";
 import { IcoCaiDat, IcoThongTin, IcoSliders } from "@/components/icons/AppIcons";
 import { motion } from "framer-motion";
 import { sound } from "@/lib/sound";
-import { haptics } from "@/lib/haptics";
 import { CN } from "@/theme/cornerNook";
 import { WorkerAvatarIcon } from "@/components/SwitchFAB";
 import { useProfileAvatar, setProfileAvatar, compressImageToAvatar } from "@/lib/avatars";
@@ -37,7 +36,6 @@ export default function MenuPage() {
         toast.error(t("avatar_save_error"));
         return;
       }
-      haptics.light();
       toast.success(t("avatar_saved"));
     } catch {
       toast.error(t("avatar_save_error"));
@@ -90,14 +88,12 @@ export default function MenuPage() {
           whileTap={{ scale: 0.97, transition: { type: "spring", stiffness: 420 } }}
           onClick={() => {
             sound.tap();
-            haptics.light();
             navigate("/settings");
           }}
           onKeyDown={(e) => {
             if (e.key === "Enter" || e.key === " ") {
               e.preventDefault();
               sound.tap();
-              haptics.light();
               navigate("/settings");
             }
           }}
@@ -119,7 +115,6 @@ export default function MenuPage() {
             onClick={(e) => {
               e.stopPropagation();
               sound.tap();
-              haptics.light();
               avatarInputRef.current?.click();
             }}
             aria-label={t("avatar_pick_photo")}
@@ -175,7 +170,6 @@ export default function MenuPage() {
             whileTap={{ scale: 0.97, transition: { type: "spring", stiffness: 420 } }}
             onClick={() => {
               sound.tap();
-              haptics.light();
               navigate(item.path);
             }}
             className="w-full text-left rounded-[26px] p-4 flex items-center gap-3.5 cursor-pointer"

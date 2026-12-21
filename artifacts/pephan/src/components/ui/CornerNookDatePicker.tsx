@@ -4,7 +4,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { CN } from "@/theme/cornerNook";
 import { useT } from "@/hooks/use-language";
-import { haptics } from "@/lib/haptics";
 
 export function getLocalTodayYmd(): string {
   const now = new Date();
@@ -105,7 +104,6 @@ export function CornerNookDatePicker({
   );
 
   const goPrevMonth = () => {
-    haptics.select();
     setDirection(-1);
     if (viewMonth === 0) {
       setViewMonth(11);
@@ -116,7 +114,6 @@ export function CornerNookDatePicker({
   };
 
   const goNextMonth = () => {
-    haptics.select();
     setDirection(1);
     if (viewMonth === 11) {
       setViewMonth(0);
@@ -127,21 +124,18 @@ export function CornerNookDatePicker({
   };
 
   const handleSelectDay = (day: number) => {
-    haptics.select();
     const ymd = formatYmd(viewYear, viewMonth, day);
     onChange(ymd);
     onClose();
   };
 
   const handleJumpToday = () => {
-    haptics.select();
     const today = getLocalTodayYmd();
     onChange(today);
     onClose();
   };
 
   const handleSelectMonth = (monthIdx: number) => {
-    haptics.select();
     setViewMonth(monthIdx);
     setDirection(0);
     setMode("days");
@@ -219,7 +213,6 @@ export function CornerNookDatePicker({
                 <button
                   type="button"
                   onClick={() => {
-                    haptics.select();
                     setViewYear(y => y - 1);
                   }}
                   aria-label="Prev year"
@@ -233,7 +226,6 @@ export function CornerNookDatePicker({
               <button
                 type="button"
                 onClick={() => {
-                  haptics.select();
                   setMode(m => (m === "days" ? "months" : "days"));
                 }}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full active:scale-95 transition-all"
@@ -272,7 +264,6 @@ export function CornerNookDatePicker({
                 <button
                   type="button"
                   onClick={() => {
-                    haptics.select();
                     setViewYear(y => y + 1);
                   }}
                   aria-label="Next year"
