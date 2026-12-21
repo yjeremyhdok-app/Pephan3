@@ -1356,22 +1356,61 @@ export function AIAssistantFAB() {
 
   // Detect any open dialog/modal backdrop
   useEffect(() => {
-    let rafId: number;
-    const checkModals = () => {
-      const backdrops = document.querySelectorAll(".fixed.inset-0");
-      const hasReal = Array.from(backdrops).some(el => {
-        if ((el as HTMLElement).classList.contains("pointer-events-none")) return false;
-        const z = parseInt(window.getComputedStyle(el as HTMLElement).zIndex || "0");
-        return !isNaN(z) && z >= 30;
-      });
-      setHasModal(hasReal);
+    let rafId = 0;
+    const getZFromClass = (el: HTMLElement): number => {
+      if (el.style.zIndex) {
+        const inlineZ = parseInt(el.style.zIndex, 10);
+        if (!Number.isNaN(inlineZ)) return inlineZ;
+      }
+      const cls = el.className;
+      if (typeof cls === "string") {
+        const bracketMatch = cls.match(/\bz-\[(\d+)\]/);
+        if (bracketMatch) return parseInt(bracketMatch[1], 10);
+        const stdMatch = cls.match(/\bz-(\d+)\b/);
+        if (stdMatch) return parseInt(stdMatch[1], 10);
+      }
+      return 0;
     };
-    const observer = new MutationObserver(() => {
-      cancelAnimationFrame(rafId);
+    const mayAffectModal = (nodes: NodeList): boolean => {
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        if (node.nodeType !== 1) continue;
+        const el = node as HTMLElement;
+        if (typeof el.className === "string" && el.className.includes("fixed")) return true;
+        if (el.firstElementChild && el.querySelector(".fixed.inset-0")) return true;
+      }
+      return false;
+    };
+    const checkModals = () => {
+      rafId = 0;
+      const backdrops = document.querySelectorAll(".fixed.inset-0");
+      let hasReal = false;
+      for (let i = 0; i < backdrops.length; i++) {
+        const el = backdrops[i] as HTMLElement;
+        if (el.classList.contains("pointer-events-none")) continue;
+        if (el.hasAttribute("data-popover-backdrop")) continue;
+        if (getZFromClass(el) >= 30) {
+          hasReal = true;
+          break;
+        }
+      }
+      setHasModal((prev) => (prev === hasReal ? prev : hasReal));
+    };
+    const observer = new MutationObserver((mutations) => {
+      let relevant = false;
+      for (let i = 0; i < mutations.length; i++) {
+        const m = mutations[i];
+        if (mayAffectModal(m.addedNodes) || mayAffectModal(m.removedNodes)) {
+          relevant = true;
+          break;
+        }
+      }
+      if (!relevant) return;
+      if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(checkModals);
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    return () => { observer.disconnect(); cancelAnimationFrame(rafId); };
+    return () => { observer.disconnect(); if (rafId) cancelAnimationFrame(rafId); };
   }, []);
 
   // Close chat when navigating away

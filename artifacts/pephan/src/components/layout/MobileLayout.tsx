@@ -310,6 +310,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const el = mainRef.current;
     if (!el) return;
+    const isAndroid = document.documentElement.classList.contains("is-android");
     let rafId = 0;
     const updateScroll = () => {
       rafId = 0;
@@ -319,21 +320,25 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
       setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
       if (y <= 32) {
         setTabBarVisible((prev) => (prev ? prev : true));
-        setPillsVisible((prev) => (prev ? prev : true));
+        if (!isAndroid) setPillsVisible((prev) => (prev ? prev : true));
         pillsLockUntil.current = 0;
       } else if (Date.now() >= pillsLockUntil.current) {
         if (delta > 12 && y > 48) {
           setTabBarVisible((prev) => (prev ? false : prev));
-          setPillsVisible((prev) => {
-            if (prev) pillsLockUntil.current = Date.now() + 260;
-            return false;
-          });
+          if (!isAndroid) {
+            setPillsVisible((prev) => {
+              if (prev) pillsLockUntil.current = Date.now() + 260;
+              return false;
+            });
+          }
         } else if (delta < -12) {
           setTabBarVisible((prev) => (prev ? prev : true));
-          setPillsVisible((prev) => {
-            if (!prev) pillsLockUntil.current = Date.now() + 260;
-            return true;
-          });
+          if (!isAndroid) {
+            setPillsVisible((prev) => {
+              if (!prev) pillsLockUntil.current = Date.now() + 260;
+              return true;
+            });
+          }
         }
       }
       lastScrollY.current = y;

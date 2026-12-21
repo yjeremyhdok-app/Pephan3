@@ -46,12 +46,60 @@ export function formatNumberForSpeech(value: number): string {
   return String(Math.round(value * 100) / 100).replace(".", " phẩy ");
 }
 
-export function isSpeechSupported(): boolean {
+interface AndroidTTSBridge {
+  isAvailable?: () => boolean;
+  speak: (text: string, rate: number, utteranceId: string) => void;
+  stop: () => void;
+}
+
+declare global {
+  interface Window {
+    AndroidTTS?: AndroidTTSBridge;
+    __onAndroidTTSEnd?: (utteranceId: string) => void;
+  }
+}
+
+function getAndroidTTS(): AndroidTTSBridge | null {
+  if (typeof window === "undefined") return null;
+  const bridge = window.AndroidTTS;
+  if (!bridge || typeof bridge.speak !== "function" || typeof bridge.stop !== "function") {
+    return null;
+  }
+  try {
+    if (typeof bridge.isAvailable === "function" && !bridge.isAvailable()) {
+      return null;
+    }
+  } catch {
+    return null;
+  }
+  return bridge;
+}
+
+const androidCallbacks = new Map<string, () => void>();
+let androidUttCounter = 0;
+
+function ensureAndroidCallbackHook() {
+  if (typeof window === "undefined") return;
+  if (!window.__onAndroidTTSEnd) {
+    window.__onAndroidTTSEnd = (utteranceId: string) => {
+      const cb = androidCallbacks.get(utteranceId);
+      if (!cb) return;
+      androidCallbacks.delete(utteranceId);
+      cb();
+    };
+  }
+}
+
+function hasWebSpeech(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window && typeof SpeechSynthesisUtterance !== "undefined";
 }
 
+export function isSpeechSupported(): boolean {
+  return Boolean(getAndroidTTS()) || hasWebSpeech();
+}
+
 function pickVietnameseVoice(): SpeechSynthesisVoice | null {
-  if (!isSpeechSupported()) return null;
+  if (!hasWebSpeech()) return null;
   try {
     const voices = window.speechSynthesis.getVoices();
     if (!voices || voices.length === 0) return null;
@@ -78,7 +126,14 @@ function clearActiveTimer() {
 export function stopSpeaking(): void {
   activeRunId += 1;
   clearActiveTimer();
-  if (!isSpeechSupported()) return;
+  androidCallbacks.clear();
+  const androidTts = getAndroidTTS();
+  if (androidTts) {
+    try {
+      androidTts.stop();
+    } catch {}
+  }
+  if (!hasWebSpeech()) return;
   try {
     window.speechSynthesis.cancel();
   } catch {}
@@ -93,6 +148,27 @@ export function speakSingle(text: string, rate?: number, onEnd?: () => void): vo
   const runId = activeRunId;
   const effRate = clampSpeechRate(rate ?? loadSpeechRate());
 
+  let finished = false;
+  const finish = () => {
+    if (finished) return;
+    finished = true;
+    if (runId === activeRunId) onEnd?.();
+  };
+
+  const androidTts = getAndroidTTS();
+  if (androidTts) {
+    ensureAndroidCallbackHook();
+    const uttId = `utt_${++androidUttCounter}`;
+    androidCallbacks.set(uttId, finish);
+    try {
+      androidTts.speak(text, effRate, uttId);
+    } catch {
+      androidCallbacks.delete(uttId);
+      finish();
+    }
+    return;
+  }
+
   try {
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = "vi-VN";
@@ -100,17 +176,11 @@ export function speakSingle(text: string, rate?: number, onEnd?: () => void): vo
     const voice = pickVietnameseVoice();
     if (voice) utter.voice = voice;
 
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      if (runId === activeRunId) onEnd?.();
-    };
     utter.onend = finish;
     utter.onerror = finish;
     window.speechSynthesis.speak(utter);
   } catch {
-    onEnd?.();
+    finish();
   }
 }
 
@@ -138,7 +208,8 @@ export function speakSequence(items: SpeechSequenceItem[], opts: SpeakSequenceOp
   }
 
   const effRate = clampSpeechRate(opts.rate ?? loadSpeechRate());
-  const voice = pickVietnameseVoice();
+  const androidTts = getAndroidTTS();
+  const voice = androidTts ? null : pickVietnameseVoice();
 
   const speakAt = (idx: number) => {
     if (runId !== activeRunId) return;
@@ -151,20 +222,34 @@ export function speakSequence(items: SpeechSequenceItem[], opts: SpeakSequenceOp
     const item = validItems[idx];
     opts.onItem?.(item.key ?? null, idx);
 
+    let advanced = false;
+    const advance = () => {
+      if (advanced || runId !== activeRunId) return;
+      advanced = true;
+      const baseGap = item.pauseMs ?? 150;
+      const scaledGap = Math.max(60, Math.round(baseGap / Math.max(0.7, Math.min(1.8, effRate))));
+      activeTimer = window.setTimeout(() => speakAt(idx + 1), scaledGap);
+    };
+
+    if (androidTts) {
+      ensureAndroidCallbackHook();
+      const uttId = `utt_${++androidUttCounter}`;
+      androidCallbacks.set(uttId, advance);
+      try {
+        androidTts.speak(item.text, effRate, uttId);
+      } catch {
+        androidCallbacks.delete(uttId);
+        opts.onItem?.(null, -1);
+        opts.onDone?.();
+      }
+      return;
+    }
+
     try {
       const utter = new SpeechSynthesisUtterance(item.text);
       utter.lang = "vi-VN";
       utter.rate = effRate;
       if (voice) utter.voice = voice;
-
-      let advanced = false;
-      const advance = () => {
-        if (advanced || runId !== activeRunId) return;
-        advanced = true;
-        const baseGap = item.pauseMs ?? 150;
-        const scaledGap = Math.max(60, Math.round(baseGap / Math.max(0.7, Math.min(1.8, effRate))));
-        activeTimer = window.setTimeout(() => speakAt(idx + 1), scaledGap);
-      };
 
       utter.onend = advance;
       utter.onerror = advance;
