@@ -1,3 +1,5 @@
+import { Capacitor, registerPlugin } from "@capacitor/core";
+
 export type SpeechRateScope = "reconcile" | "today";
 
 const SPEECH_RATE_KEYS: Record<SpeechRateScope, string> = {
@@ -46,47 +48,18 @@ export function formatNumberForSpeech(value: number): string {
   return String(Math.round(value * 100) / 100).replace(".", " phẩy ");
 }
 
-interface AndroidTTSBridge {
-  isAvailable?: () => boolean;
-  speak: (text: string, rate: number, utteranceId: string) => void;
-  stop: () => void;
+interface NativeTtsPlugin {
+  speak(options: { text: string; rate?: number; utteranceId?: string }): Promise<void>;
+  stop(): Promise<void>;
 }
 
-declare global {
-  interface Window {
-    AndroidTTS?: AndroidTTSBridge;
-    __onAndroidTTSEnd?: (utteranceId: string) => void;
-  }
-}
+const NativeTTS = registerPlugin<NativeTtsPlugin>("NativeTTS");
 
-function getAndroidTTS(): AndroidTTSBridge | null {
-  if (typeof window === "undefined") return null;
-  const bridge = window.AndroidTTS;
-  if (!bridge || typeof bridge.speak !== "function" || typeof bridge.stop !== "function") {
-    return null;
-  }
+function hasNativeTTS(): boolean {
   try {
-    if (typeof bridge.isAvailable === "function" && !bridge.isAvailable()) {
-      return null;
-    }
+    return Capacitor.isNativePlatform() && Capacitor.isPluginAvailable("NativeTTS");
   } catch {
-    return null;
-  }
-  return bridge;
-}
-
-const androidCallbacks = new Map<string, () => void>();
-let androidUttCounter = 0;
-
-function ensureAndroidCallbackHook() {
-  if (typeof window === "undefined") return;
-  if (!window.__onAndroidTTSEnd) {
-    window.__onAndroidTTSEnd = (utteranceId: string) => {
-      const cb = androidCallbacks.get(utteranceId);
-      if (!cb) return;
-      androidCallbacks.delete(utteranceId);
-      cb();
-    };
+    return false;
   }
 }
 
@@ -95,7 +68,7 @@ function hasWebSpeech(): boolean {
 }
 
 export function isSpeechSupported(): boolean {
-  return Boolean(getAndroidTTS()) || hasWebSpeech();
+  return hasNativeTTS() || hasWebSpeech();
 }
 
 function pickVietnameseVoice(): SpeechSynthesisVoice | null {
@@ -115,6 +88,7 @@ function pickVietnameseVoice(): SpeechSynthesisVoice | null {
 
 let activeRunId = 0;
 let activeTimer: number | null = null;
+let uttCounter = 0;
 
 function clearActiveTimer() {
   if (activeTimer !== null) {
@@ -126,12 +100,8 @@ function clearActiveTimer() {
 export function stopSpeaking(): void {
   activeRunId += 1;
   clearActiveTimer();
-  androidCallbacks.clear();
-  const androidTts = getAndroidTTS();
-  if (androidTts) {
-    try {
-      androidTts.stop();
-    } catch {}
+  if (hasNativeTTS()) {
+    NativeTTS.stop().catch(() => {});
   }
   if (!hasWebSpeech()) return;
   try {
@@ -155,17 +125,11 @@ export function speakSingle(text: string, rate?: number, onEnd?: () => void): vo
     if (runId === activeRunId) onEnd?.();
   };
 
-  const androidTts = getAndroidTTS();
-  if (androidTts) {
-    ensureAndroidCallbackHook();
-    const uttId = `utt_${++androidUttCounter}`;
-    androidCallbacks.set(uttId, finish);
-    try {
-      androidTts.speak(text, effRate, uttId);
-    } catch {
-      androidCallbacks.delete(uttId);
-      finish();
-    }
+  if (hasNativeTTS()) {
+    const utteranceId = `utt_${++uttCounter}`;
+    NativeTTS.speak({ text, rate: effRate, utteranceId })
+      .then(finish)
+      .catch(finish);
     return;
   }
 
@@ -208,8 +172,8 @@ export function speakSequence(items: SpeechSequenceItem[], opts: SpeakSequenceOp
   }
 
   const effRate = clampSpeechRate(opts.rate ?? loadSpeechRate());
-  const androidTts = getAndroidTTS();
-  const voice = androidTts ? null : pickVietnameseVoice();
+  const useNative = hasNativeTTS();
+  const voice = useNative ? null : pickVietnameseVoice();
 
   const speakAt = (idx: number) => {
     if (runId !== activeRunId) return;
@@ -231,17 +195,11 @@ export function speakSequence(items: SpeechSequenceItem[], opts: SpeakSequenceOp
       activeTimer = window.setTimeout(() => speakAt(idx + 1), scaledGap);
     };
 
-    if (androidTts) {
-      ensureAndroidCallbackHook();
-      const uttId = `utt_${++androidUttCounter}`;
-      androidCallbacks.set(uttId, advance);
-      try {
-        androidTts.speak(item.text, effRate, uttId);
-      } catch {
-        androidCallbacks.delete(uttId);
-        opts.onItem?.(null, -1);
-        opts.onDone?.();
-      }
+    if (useNative) {
+      const utteranceId = `utt_${++uttCounter}`;
+      NativeTTS.speak({ text: item.text, rate: effRate, utteranceId })
+        .then(advance)
+        .catch(advance);
       return;
     }
 
