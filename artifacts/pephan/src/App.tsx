@@ -176,7 +176,7 @@ function App() {
           </LanguageProvider>
         </UIThemeProvider>
       </ThemeProvider>
-      <Toaster position="top-center" duration={1800} />
+      <Toaster position="top-center" duration={1800} visibleToasts={1} />
     </ErrorBoundary>
   );
 }

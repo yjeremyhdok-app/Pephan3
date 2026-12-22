@@ -9,7 +9,7 @@ import { TeamRankingCard } from "@/components/TeamRankingCard";
 import { useGetRecords, useCreateRecord, useUpdateRecord, useDeleteRecord, getGetRecordsQueryKey, useGetWorkers, useGetGardenOwners } from "@/lib/local-api-hooks";
 import { format, parseISO } from "date-fns";
 import { getDayName } from "@/lib/day-utils";
-import { Plus, Minus, CheckCircle, ChevronDown, ChevronRight, X, Divide, Trash2, Hash, Check } from "lucide-react";
+import { Plus, Minus, CheckCircle, ChevronDown, ChevronRight, X, Divide, Trash2, Hash, Check, RotateCcw, Square, Volume2 } from "lucide-react";
 import { IcoDollar, IcoAlertCircle, IcoLeaf, IcoBox, IcoEraser, IcoGear, IcoTinhHo, IcoTinhKg, IcoTinhHecta, IcoXoa, IcoPlus, IcoClose, IcoCaPheLogo, IcoTieuLogo, IcoKetHop, IcoHopTac, IcoVolumeOn, IcoVolumeOff, IcoSliders } from "@/components/icons/AppIcons";
 import { IconLich, IconHomNay, IconNguoi } from "@/components/icons";
 import { getSecondaryJob, setSecondaryJob, clearSecondaryJob, calcSecondaryTotal, getLatestSecondaryJob, type SecondaryJobData } from "@/lib/secondary-job";
@@ -36,9 +36,11 @@ import {
   saveSpeechRate,
   formatSpeechRate,
   speakSingle,
+  speakSequence,
   stopSpeaking,
   isSpeechSupported,
   formatNumberForSpeech,
+  type SpeechSequenceItem,
 } from "@/lib/speech-reader";
 import { isCellAdvanceKey, isCellPrevKey, hasCellSeparator, stripNonDigits, focusNextCell, focusPrevCell } from "@/lib/cell-nav";
 
@@ -693,11 +695,11 @@ function ValidationToast({ message, onDismiss }: { message: string; onDismiss: (
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 20 }}
-      className="fixed bottom-32 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full text-[13px] font-bold flex items-center gap-2 whitespace-nowrap"
-      style={{ background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
+      className="fixed left-1/2 -translate-x-1/2 z-[9990] max-w-[92vw] px-5 py-2.5 rounded-full text-[13px] font-bold flex items-center gap-2 text-center pointer-events-none"
+      style={{ bottom: "calc(9.75rem + env(safe-area-inset-bottom, 0px))", background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
     >
       <IcoAlertCircle className="w-4 h-4 shrink-0" style={{ color: CN.accent }} />
-      {message}
+      <span>{message}</span>
     </motion.div>
   );
 }
@@ -771,9 +773,26 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
   const [showTodayAudioSettings, setShowTodayAudioSettings] = useState(false);
   const [todaySpeechRate, setTodaySpeechRate] = useState<number>(() => loadSpeechRate("today"));
   const [speakingCellKey, setSpeakingCellKey] = useState<string | null>(null);
+  const [readingScope, setReadingScope] = useState<null | "all" | number | "swipe">(null);
+  const [swipeHighlightKeys, setSwipeHighlightKeys] = useState<Set<string>>(() => new Set());
   const speakFlashTimerRef = useRef<number | null>(null);
   const speakDebounceTimerRef = useRef<number | null>(null);
   const pendingSpeakCellRef = useRef<{ key: string; value: number } | null>(null);
+  const stopSeqRef = useRef<(() => void) | null>(null);
+  const columnsRef = useRef(columns);
+  columnsRef.current = columns;
+  const colCellBagsRef = useRef(colCellBags);
+  colCellBagsRef.current = colCellBags;
+  const todaySpeechRateRef = useRef(todaySpeechRate);
+  todaySpeechRateRef.current = todaySpeechRate;
+  const readNumbersModeRef = useRef(readNumbersMode);
+  readNumbersModeRef.current = readNumbersMode;
+
+  const activePointerIdRef = useRef<number | null>(null);
+  const swipeStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipeDraggedRef = useRef(false);
+  const swipeVisitedKeysRef = useRef<Set<string>>(new Set());
+  const swipeVisitedItemsRef = useRef<SpeechSequenceItem[]>([]);
 
   useEffect(() => {
     const onRateChange = (e: Event) => {
@@ -793,10 +812,32 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     pendingSpeakCellRef.current = null;
   }, []);
 
+  const stopAllReading = useCallback(() => {
+    clearPendingSpeak();
+    if (speakFlashTimerRef.current !== null) {
+      window.clearTimeout(speakFlashTimerRef.current);
+      speakFlashTimerRef.current = null;
+    }
+    if (stopSeqRef.current) {
+      const stopFn = stopSeqRef.current;
+      stopSeqRef.current = null;
+      stopFn();
+    } else {
+      stopSpeaking();
+    }
+    setReadingScope(null);
+    setSpeakingCellKey(null);
+    setSwipeHighlightKeys(prev => (prev.size === 0 ? prev : new Set()));
+  }, [clearPendingSpeak]);
+
   useEffect(() => {
     return () => {
       if (speakFlashTimerRef.current !== null) {
         window.clearTimeout(speakFlashTimerRef.current);
+      }
+      if (stopSeqRef.current) {
+        stopSeqRef.current();
+        stopSeqRef.current = null;
       }
       clearPendingSpeak();
       stopSpeaking();
@@ -815,11 +856,244 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
 
   const speakValueNow = useCallback((key: string, val: number) => {
     if (!val || val <= 0) return;
+    if (stopSeqRef.current) {
+      stopSeqRef.current();
+      stopSeqRef.current = null;
+    }
+    setReadingScope(null);
+    setSwipeHighlightKeys(prev => (prev.size === 0 ? prev : new Set()));
     flashSpeakingKey(key, 1100);
-    speakSingle(formatNumberForSpeech(val), todaySpeechRate, () => {
+    speakSingle(formatNumberForSpeech(val), todaySpeechRateRef.current, () => {
       setSpeakingCellKey(prev => (prev === key ? null : prev));
     });
-  }, [flashSpeakingKey, todaySpeechRate]);
+  }, [flashSpeakingKey]);
+
+  const buildColumnSpeechItems = useCallback((cIdx: number, includeHeader = true): SpeechSequenceItem[] => {
+    const col = columnsRef.current[cIdx];
+    if (!col) return [];
+    const nonZeroCells: Array<{ rIdx: number; val: number }> = [];
+    col.forEach((val, rIdx) => {
+      if (val && val > 0) nonZeroCells.push({ rIdx, val });
+    });
+    if (nonZeroCells.length === 0) return [];
+    const items: SpeechSequenceItem[] = [];
+    if (includeHeader) {
+      items.push({
+        text: `${translations.vi.read_col_word} ${cIdx + 1}`,
+        key: `col-head-${cIdx}`,
+        pauseMs: 220,
+      });
+    }
+    for (const { rIdx, val } of nonZeroCells) {
+      items.push({
+        text: formatNumberForSpeech(val),
+        key: `${cIdx}-${rIdx}`,
+        pauseMs: 160,
+      });
+    }
+    const colSum = nonZeroCells.reduce((s, item) => s + item.val, 0);
+    items.push({
+      text: `${translations.vi.read_equals_word} ${formatNumberForSpeech(colSum)}`,
+      key: `col-sum-${cIdx}`,
+      pauseMs: 260,
+    });
+    return items;
+  }, []);
+
+  const runSpeechSequence = useCallback((
+    items: SpeechSequenceItem[],
+    scope: "all" | number | "swipe",
+    keepHighlights?: Set<string>
+  ) => {
+    stopAllReading();
+    if (items.length === 0) return;
+    setReadingScope(scope);
+    if (keepHighlights && keepHighlights.size > 0) {
+      setSwipeHighlightKeys(new Set(keepHighlights));
+    }
+    stopSeqRef.current = speakSequence(items, {
+      rate: todaySpeechRateRef.current,
+      onItem: (key) => {
+        setSpeakingCellKey(key);
+      },
+      onDone: () => {
+        stopSeqRef.current = null;
+        setReadingScope(null);
+        setSpeakingCellKey(null);
+        setSwipeHighlightKeys(prev => (prev.size === 0 ? prev : new Set()));
+      },
+    });
+  }, [stopAllReading]);
+
+  const handleToggleReadColumn = useCallback((cIdx: number) => {
+    if (readingScope === cIdx) {
+      stopAllReading();
+      return;
+    }
+    if (!isSpeechSupported()) {
+      setValidationMsg(t("read_unsupported"));
+      return;
+    }
+    const items = buildColumnSpeechItems(cIdx, true);
+    if (items.length === 0) {
+      setValidationMsg("Cột này chưa có số để đọc");
+      return;
+    }
+    runSpeechSequence(items, cIdx);
+  }, [buildColumnSpeechItems, readingScope, runSpeechSequence, stopAllReading, t]);
+
+  const handleToggleRereadAll = useCallback(() => {
+    if (readingScope === "all") {
+      stopAllReading();
+      return;
+    }
+    if (!isSpeechSupported()) {
+      setValidationMsg(t("read_unsupported"));
+      return;
+    }
+    const cols = columnsRef.current;
+    const nonEmptyCount = cols.filter(col => col.some(v => v > 0)).length;
+    if (nonEmptyCount === 0) {
+      setValidationMsg("Chưa có số nào để đọc");
+      return;
+    }
+    const hasMultiple = nonEmptyCount > 1;
+    const items: SpeechSequenceItem[] = [];
+    let grandTotalKg = 0;
+    cols.forEach((col, cIdx) => {
+      const colItems = buildColumnSpeechItems(cIdx, hasMultiple);
+      if (colItems.length > 0) {
+        items.push(...colItems);
+        grandTotalKg += col.reduce((s, v) => s + (v > 0 ? v : 0), 0);
+      }
+    });
+    if (hasMultiple) {
+      const totalBags = computeTotalBags(computeColBagsFromCells(cols, colCellBagsRef.current));
+      const bagPart = totalBags > 0 ? `, ${formatNumberForSpeech(totalBags)} ${translations.vi.bao_unit}` : "";
+      items.push({
+        text: `${translations.vi.read_total_word} ${formatNumberForSpeech(grandTotalKg)} ki lô gam${bagPart}`,
+        key: "grand-total",
+        pauseMs: 200,
+      });
+    }
+    runSpeechSequence(items, "all");
+  }, [buildColumnSpeechItems, readingScope, runSpeechSequence, stopAllReading, t]);
+
+  const getCellAtPoint = useCallback((clientX: number, clientY: number) => {
+    const el = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>("[data-col][data-row]");
+    if (!el) return null;
+    const c = Number(el.getAttribute("data-col"));
+    const r = Number(el.getAttribute("data-row"));
+    if (!Number.isInteger(c) || !Number.isInteger(r)) return null;
+    const val = columnsRef.current[c]?.[r] ?? 0;
+    return { c, r, key: `${c}-${r}`, val };
+  }, []);
+
+  const recordSwipeCell = useCallback((clientX: number, clientY: number) => {
+    const cell = getCellAtPoint(clientX, clientY);
+    if (!cell || !cell.val || cell.val <= 0) return;
+    if (swipeVisitedKeysRef.current.has(cell.key)) return;
+    swipeVisitedKeysRef.current.add(cell.key);
+    swipeVisitedItemsRef.current.push({
+      text: formatNumberForSpeech(cell.val),
+      key: cell.key,
+      pauseMs: 160,
+    });
+    setSwipeHighlightKeys(new Set(swipeVisitedKeysRef.current));
+  }, [getCellAtPoint]);
+
+  const finishSwipeRead = useCallback(() => {
+    if (activePointerIdRef.current === null) return;
+    activePointerIdRef.current = null;
+    swipeStartRef.current = null;
+    const wasDragged = swipeDraggedRef.current;
+    swipeDraggedRef.current = false;
+    const collected = swipeVisitedItemsRef.current;
+    const collectedKeys = new Set(swipeVisitedKeysRef.current);
+    swipeVisitedItemsRef.current = [];
+    swipeVisitedKeysRef.current = new Set();
+
+    if (!readNumbersModeRef.current || collected.length === 0) {
+      setSwipeHighlightKeys(prev => (prev.size === 0 ? prev : new Set()));
+      return;
+    }
+    if (!isSpeechSupported()) {
+      setSwipeHighlightKeys(prev => (prev.size === 0 ? prev : new Set()));
+      setValidationMsg(t("read_unsupported"));
+      return;
+    }
+    if (collected.length === 1 && !wasDragged) {
+      const only = collected[0];
+      if (only.key) {
+        const [cStr, rStr] = only.key.split("-");
+        const val = columnsRef.current[Number(cStr)]?.[Number(rStr)] ?? 0;
+        if (val > 0) {
+          speakValueNow(only.key, val);
+          return;
+        }
+      }
+    }
+    runSpeechSequence(collected, "swipe", collectedKeys);
+  }, [runSpeechSequence, speakValueNow, t]);
+
+  useEffect(() => {
+    const onWinPointerUp = (e: PointerEvent) => {
+      if (activePointerIdRef.current !== null && e.pointerId === activePointerIdRef.current) {
+        finishSwipeRead();
+      }
+    };
+    window.addEventListener("pointerup", onWinPointerUp);
+    window.addEventListener("pointercancel", onWinPointerUp);
+    return () => {
+      window.removeEventListener("pointerup", onWinPointerUp);
+      window.removeEventListener("pointercancel", onWinPointerUp);
+    };
+  }, [finishSwipeRead]);
+
+  const handleCellGridPointerDown = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (!readNumbersModeRef.current) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    const cell = getCellAtPoint(e.clientX, e.clientY);
+    if (!cell) return;
+    activePointerIdRef.current = e.pointerId;
+    swipeStartRef.current = { x: e.clientX, y: e.clientY };
+    swipeDraggedRef.current = false;
+    swipeVisitedKeysRef.current = new Set();
+    swipeVisitedItemsRef.current = [];
+    if (cell.val > 0) {
+      swipeVisitedKeysRef.current.add(cell.key);
+      swipeVisitedItemsRef.current.push({
+        text: formatNumberForSpeech(cell.val),
+        key: cell.key,
+        pauseMs: 160,
+      });
+      setSwipeHighlightKeys(new Set(swipeVisitedKeysRef.current));
+    } else {
+      setSwipeHighlightKeys(prev => (prev.size === 0 ? prev : new Set()));
+    }
+  }, [getCellAtPoint]);
+
+  const handleCellGridPointerMove = useCallback((e: React.PointerEvent<HTMLDivElement>) => {
+    if (activePointerIdRef.current === null || e.pointerId !== activePointerIdRef.current) return;
+    if (!readNumbersModeRef.current) return;
+    const start = swipeStartRef.current;
+    if (start && !swipeDraggedRef.current && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) {
+      swipeDraggedRef.current = true;
+      if (stopSeqRef.current) {
+        stopSeqRef.current();
+        stopSeqRef.current = null;
+        setReadingScope(null);
+        setSpeakingCellKey(null);
+      }
+      const activeEl = document.activeElement as HTMLElement | null;
+      if (activeEl && activeEl.hasAttribute("data-col")) {
+        activeEl.blur();
+      }
+    }
+    if (swipeDraggedRef.current) {
+      recordSwipeCell(e.clientX, e.clientY);
+    }
+  }, [recordSwipeCell]);
 
   const handleChangeTodaySpeechRate = useCallback((next: number) => {
     const saved = saveSpeechRate(next, "today");
@@ -831,10 +1105,9 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
       setValidationMsg(t("read_unsupported"));
       return;
     }
-    clearPendingSpeak();
-    setSpeakingCellKey(null);
+    stopAllReading();
     speakSingle(translations.vi.audio_test_phrase, todaySpeechRate);
-  }, [clearPendingSpeak, t, todaySpeechRate]);
+  }, [stopAllReading, t, todaySpeechRate]);
 
   const flushPendingSpeak = useCallback((onlyKey?: string) => {
     const pending = pendingSpeakCellRef.current;
@@ -869,13 +1142,11 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     setReadNumbersMode(prev => {
       const next = !prev;
       if (!next) {
-        clearPendingSpeak();
-        stopSpeaking();
-        setSpeakingCellKey(null);
+        stopAllReading();
       }
       return next;
     });
-  }, [clearPendingSpeak, readNumbersMode, t]);
+  }, [readNumbersMode, stopAllReading, t]);
   const [showCalcTypeDialog, setShowCalcTypeDialog] = useState(false);
   const [holeCount, setHoleCount] = useState(0);
   const [pricePerHole, setPricePerHole] = useState(0);
@@ -1698,14 +1969,13 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
         )}
       </div>
 
-      {/* Missing worker/garden warning — hidden in tính hố mode (selection is inline in card) */}
+      {/* Missing worker/garden warning — inline card so it never overlaps SwitchFAB or dialogs */}
       {missingInfo && !(isCustomJob && (calcType === "ho" || calcType === "bao" || calcType === "san_luong_kg")) && (
-        <div className="fixed bottom-28 left-1/2 -translate-x-1/2 z-50 max-w-[90vw] pointer-events-none">
-          <div className="px-4 py-2.5 rounded-full flex items-center gap-2 text-[13px] font-bold whitespace-nowrap"
-            style={{ background: CN.accent, color: "#FFFFFF", boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}>
-            <IcoAlertCircle className="w-4 h-4 shrink-0" />
-            <span>{!workerId ? (isCustomJob ? t("warn_need_worker_khoan") : t("warn_need_worker_hai")) : t("warn_need_garden")}</span>
-          </div>
+        <div className="rounded-[22px] p-3.5 flex items-center gap-2.5" style={{ background: CN.accentSoft }}>
+          <IcoAlertCircle className="w-4 h-4 shrink-0" style={{ color: CN.accent }} />
+          <p className="text-[12px] font-semibold" style={{ color: CN.accent, fontFamily: CN.fontBody }}>
+            {!workerId ? (isCustomJob ? t("warn_need_worker_khoan") : t("warn_need_worker_hai")) : t("warn_need_garden")}
+          </p>
         </div>
       )}
 
@@ -1928,27 +2198,64 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
               )}
               {(!isCustomJob || calcType === "kg") && (
                 <>
-                  <button
-                    type="button"
-                    onClick={handleToggleReadNumbers}
-                    aria-pressed={readNumbersMode}
-                    aria-label={t("read_nums_btn")}
-                    title={readNumbersMode ? t("read_stop_btn") : t("read_nums_btn")}
-                    className="h-7 px-2 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-extrabold whitespace-nowrap shrink-0 active:scale-95 transition-all cursor-pointer"
+                  <div
+                    className="inline-flex items-center h-7 rounded-full overflow-hidden shrink-0 transition-all"
                     style={{
-                      background: readNumbersMode ? CN.accent : CN.well,
-                      color: readNumbersMode ? "#FFFFFF" : CN.secondary,
-                      fontFamily: CN.fontRounded,
-                      boxShadow: readNumbersMode ? `0 0 0 2px ${CN.accentSoft}` : "none",
+                      background: CN.well,
+                      border: `1px solid ${readNumbersMode || readingScope === "all" ? CN.accent : CN.hairline}`,
+                      boxShadow: readNumbersMode || readingScope === "all" ? `0 0 0 1.5px ${CN.accentSoft}` : "none",
                     }}
                   >
-                    {readNumbersMode ? (
-                      <IcoVolumeOn className="w-3.5 h-3.5 shrink-0" />
-                    ) : (
-                      <IcoVolumeOff className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    <span>{t("read_nums_btn")}</span>
-                  </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleReadNumbers}
+                      aria-pressed={readNumbersMode}
+                      aria-label={t("read_nums_btn")}
+                      title={readNumbersMode ? t("read_stop_btn") : t("read_nums_btn")}
+                      className="h-full pl-2 pr-1.5 inline-flex items-center justify-center gap-1 text-[11px] font-extrabold whitespace-nowrap active:scale-95 transition-all cursor-pointer"
+                      style={{
+                        background: readNumbersMode ? CN.accent : "transparent",
+                        color: readNumbersMode ? "#FFFFFF" : CN.secondary,
+                        fontFamily: CN.fontRounded,
+                      }}
+                    >
+                      {readNumbersMode ? (
+                        <IcoVolumeOn className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <IcoVolumeOff className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>{t("read_nums_btn")}</span>
+                    </button>
+                    <span
+                      aria-hidden="true"
+                      className="w-px h-4 shrink-0"
+                      style={{
+                        background: readNumbersMode && readingScope === "all"
+                          ? "rgba(255,255,255,0.35)"
+                          : readNumbersMode || readingScope === "all"
+                            ? CN.accentSoft
+                            : CN.hairline,
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={handleToggleRereadAll}
+                      aria-pressed={readingScope === "all"}
+                      aria-label={readingScope === "all" ? t("read_stop_btn") : "Đọc lại"}
+                      title={readingScope === "all" ? t("read_stop_btn") : "Đọc lại các ô vừa nhập"}
+                      className="h-full px-1.5 inline-flex items-center justify-center active:scale-95 transition-all cursor-pointer"
+                      style={{
+                        background: readingScope === "all" ? CN.accent : readNumbersMode ? CN.accentSoft : "transparent",
+                        color: readingScope === "all" ? "#FFFFFF" : readNumbersMode ? CN.accent : CN.secondary,
+                      }}
+                    >
+                      {readingScope === "all" ? (
+                        <Square className="w-2.5 h-2.5 fill-current shrink-0" />
+                      ) : (
+                        <RotateCcw className="w-3 h-3 shrink-0" />
+                      )}
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => setShowTodayAudioSettings(p => !p)}
@@ -2602,7 +2909,11 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
           </AnimatePresence>
 
           <div className="px-3 pb-4 overflow-x-auto hide-scrollbar snap-x snap-mandatory">
-            <div className="flex gap-2 min-w-max px-0.5">
+            <div
+              className="flex gap-2 min-w-max px-0.5"
+              onPointerDown={handleCellGridPointerDown}
+              onPointerMove={handleCellGridPointerMove}
+            >
               <AnimatePresence>
                 {columns.map((col, cIdx) => {
                   const colTotal = calculateColumnTotal(col);
@@ -2612,16 +2923,29 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                     ? Math.round((baseColBags + pendingBagWeight) * 100) / 100
                     : baseColBags;
                   const isDel = colToDelete === cIdx;
+                  const isReadingCol = readingScope === cIdx;
+                  const isColHeadSpeaking = speakingCellKey === `col-head-${cIdx}`;
+                  const isColSumSpeaking = speakingCellKey === `col-sum-${cIdx}`;
                   return (
                     <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} key={`col-${cIdx}`}
                       className="w-[96px] shrink-0 snap-center rounded-[18px] p-1.5"
                       style={{ background: isDel ? CN.accentSoft : CN.canvas }}
                     >
                       <div
-                        className="flex items-center justify-center h-7 px-2 rounded-[10px] mb-1.5 select-none cursor-pointer transition-all"
+                        className="flex items-center justify-center gap-1 h-7 pl-2 pr-1 rounded-[10px] mb-1.5 select-none cursor-pointer transition-all"
                         style={{
-                          background: isDel ? CN.accent : displayBagCount > 0 ? CN.accentSoft : CN.well,
-                          boxShadow: hasPendingInCol && !isDel ? `0 0 0 1.5px ${CN.accent}` : "none",
+                          background: isDel
+                            ? CN.accent
+                            : isColHeadSpeaking
+                              ? CN.accent
+                              : displayBagCount > 0
+                                ? CN.accentSoft
+                                : CN.well,
+                          boxShadow: isColHeadSpeaking && !isDel
+                            ? `0 0 0 1.5px ${CN.accentSoft}`
+                            : hasPendingInCol && !isDel
+                              ? `0 0 0 1.5px ${CN.accent}`
+                              : "none",
                         }}
                         onMouseDown={() => startColPress(cIdx)}
                         onMouseUp={endColPress}
@@ -2631,18 +2955,62 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                         title="Giữ để xoá cột"
                       >
                         <span
-                          className="text-[11px] font-extrabold leading-none tabular-nums"
-                          style={{ color: isDel ? "#FFFFFF" : displayBagCount > 0 ? CN.accent : CN.secondary, fontFamily: CN.fontRounded }}
+                          className="text-[11px] font-extrabold leading-none tabular-nums min-w-0 truncate"
+                          style={{
+                            color: isDel || isColHeadSpeaking
+                              ? "#FFFFFF"
+                              : displayBagCount > 0
+                                ? CN.accent
+                                : CN.secondary,
+                            fontFamily: CN.fontRounded,
+                          }}
                         >
                           {formatBagCount(displayBagCount)} {t("bao_unit")}
                         </span>
+                        <button
+                          type="button"
+                          onPointerDown={(e) => e.stopPropagation()}
+                          onMouseDown={(e) => e.stopPropagation()}
+                          onMouseUp={(e) => e.stopPropagation()}
+                          onTouchStart={(e) => e.stopPropagation()}
+                          onTouchEnd={(e) => e.stopPropagation()}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleToggleReadColumn(cIdx);
+                          }}
+                          aria-pressed={isReadingCol}
+                          aria-label={isReadingCol ? t("read_stop_btn") : `Đọc cột ${cIdx + 1}`}
+                          title={isReadingCol ? t("read_stop_btn") : `Đọc cột ${cIdx + 1}`}
+                          className="w-5 h-5 rounded-[7px] flex items-center justify-center shrink-0 active:scale-90 transition-all cursor-pointer"
+                          style={{
+                            background: isReadingCol
+                              ? "#FFFFFF"
+                              : isDel || isColHeadSpeaking
+                                ? "rgba(255,255,255,0.22)"
+                                : "rgba(0,0,0,0.06)",
+                            color: isReadingCol
+                              ? CN.accent
+                              : isDel || isColHeadSpeaking
+                                ? "#FFFFFF"
+                                : displayBagCount > 0
+                                  ? CN.accent
+                                  : CN.secondary,
+                          }}
+                        >
+                          {isReadingCol ? (
+                            <Square className="w-2.5 h-2.5 fill-current" />
+                          ) : (
+                            <Volume2 className="w-3 h-3" />
+                          )}
+                        </button>
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1" style={readNumbersMode ? { touchAction: "none" } : undefined}>
                         {col.map((val, rIdx) => {
                           const cellWeight = normalizeBagValue(colCellBags[cIdx]?.[rIdx]) || 1;
                           const isPendingCell = hasPendingInCol && pendingTarget?.r === rIdx;
                           const cellKey = `${cIdx}-${rIdx}`;
                           const isSpeakingThis = speakingCellKey === cellKey;
+                          const isSwipeQueued = !isSpeakingThis && swipeHighlightKeys.has(cellKey);
                           const badgeWeight = val > 0 && cellWeight !== 1
                             ? cellWeight
                             : isPendingCell && pendingBagWeight !== null
@@ -2711,23 +3079,26 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                                 }}
                                 className="w-full h-9 text-center text-[15px] font-bold tabular-nums rounded-[11px] outline-none transition-all"
                                 style={{
-                                  background: isSpeakingThis ? CN.accentSoft : CN.surface,
+                                  background: isSpeakingThis || isSwipeQueued ? CN.accentSoft : CN.surface,
                                   color: isSpeakingThis ? CN.accent : CN.ink,
                                   fontFamily: CN.fontRounded,
+                                  touchAction: readNumbersMode ? "none" : undefined,
                                   boxShadow: isSpeakingThis
                                     ? `0 0 0 2px ${CN.accent}`
-                                    : isPendingCell
+                                    : isSwipeQueued
                                       ? `0 0 0 1.5px ${CN.accent}`
-                                      : "none",
+                                      : isPendingCell
+                                        ? `0 0 0 1.5px ${CN.accent}`
+                                        : "none",
                                 }}
                                 onFocus={e => {
                                   flushPendingSpeak();
                                   setFocusedCell({ c: cIdx, r: rIdx });
-                                  e.target.style.boxShadow = `0 0 0 2px ${isPendingCell ? CN.accent : CN.ink}`;
+                                  e.target.style.boxShadow = `0 0 0 2px ${isPendingCell || isSpeakingThis || isSwipeQueued ? CN.accent : CN.ink}`;
                                 }}
                                 onBlur={e => {
                                   flushPendingSpeak(cellKey);
-                                  if (isSpeakingThis) return;
+                                  if (isSpeakingThis || isSwipeQueued) return;
                                   e.target.style.boxShadow = isPendingCell ? `0 0 0 1.5px ${CN.accent}` : "none";
                                 }}
                                 placeholder="—"
@@ -2749,8 +3120,16 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
                         })}
                       </div>
                       <div className="mt-1.5 pt-1.5" style={{ borderTop: `1px solid ${CN.hairline}` }}>
-                        <div className="text-center text-[12px] font-extrabold tabular-nums" style={{ color: CN.ink, fontFamily: CN.fontRounded }}>
-                          {colTotal} <span className="text-[10px] font-semibold" style={{ color: CN.secondary }}>kg</span>
+                        <div
+                          className="text-center text-[12px] font-extrabold tabular-nums rounded-[8px] py-0.5 transition-all"
+                          style={{
+                            color: isColSumSpeaking ? CN.accent : CN.ink,
+                            background: isColSumSpeaking ? CN.accentSoft : "transparent",
+                            boxShadow: isColSumSpeaking ? `0 0 0 1.5px ${CN.accent}` : "none",
+                            fontFamily: CN.fontRounded,
+                          }}
+                        >
+                          {colTotal} <span className="text-[10px] font-semibold" style={{ color: isColSumSpeaking ? CN.accent : CN.secondary }}>kg</span>
                         </div>
                       </div>
                     </motion.div>
@@ -2775,7 +3154,14 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
           </div>
 
           {/* Daily Total — Ink Summary Card */}
-          <div className="mx-4 mb-3 px-5 py-5 rounded-[26px]" style={{ background: CN.cardInkBg, color: CN.cardInkFg }}>
+          <div
+            className="mx-4 mb-3 px-5 py-5 rounded-[26px] transition-all"
+            style={{
+              background: CN.cardInkBg,
+              color: CN.cardInkFg,
+              boxShadow: speakingCellKey === "grand-total" ? `0 0 0 2.5px ${CN.accent}` : "none",
+            }}
+          >
             <div className="flex items-center justify-center gap-4">
               <div className="text-center">
                 <p className="text-[12px] font-semibold" style={{ color: CN.cardInkMuted, fontFamily: CN.fontBody }}>{t("daily_total")}</p>
@@ -3226,8 +3612,8 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 30 }}
-            className="fixed left-1/2 -translate-x-1/2 z-[9990] px-5 py-2.5 rounded-full text-[13px] font-bold whitespace-nowrap flex items-center gap-2"
-            style={{ bottom: 'calc(7.5rem + env(safe-area-inset-bottom, 0px))', background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
+            className="fixed left-1/2 -translate-x-1/2 z-[9990] max-w-[92vw] px-5 py-2.5 rounded-full text-[13px] font-bold flex items-center gap-2 text-center pointer-events-none"
+            style={{ bottom: 'calc(9.75rem + env(safe-area-inset-bottom, 0px))', background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
           >
             <IconNguoi className="w-4 h-4" />
             {hoToast}
@@ -3415,8 +3801,8 @@ export default function TodayPage() {
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 30 }}
-            className="fixed left-1/2 -translate-x-1/2 z-[9990] px-5 py-2.5 rounded-full text-[13px] font-bold whitespace-nowrap flex items-center gap-2"
-            style={{ bottom: 'calc(7.5rem + env(safe-area-inset-bottom, 0px))', background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
+            className="fixed left-1/2 -translate-x-1/2 z-[9990] max-w-[92vw] px-5 py-2.5 rounded-full text-[13px] font-bold flex items-center gap-2 text-center pointer-events-none"
+            style={{ bottom: 'calc(9.75rem + env(safe-area-inset-bottom, 0px))', background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
           >
             {haiMode === "ngay" ? <IconLich className="w-4 h-4" /> : <IcoBox className="w-4 h-4" />}
             {modeToast}

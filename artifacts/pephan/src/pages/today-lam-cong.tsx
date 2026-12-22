@@ -1059,8 +1059,8 @@ export default function TodayLamCongPage({ onToggleMode, haiMode }: { onToggleMo
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="fixed bottom-28 left-1/2 -translate-x-1/2 z-50 px-5 py-3 rounded-full text-[13px] font-bold flex items-center gap-2 whitespace-nowrap"
-            style={{ background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
+            className="fixed left-1/2 -translate-x-1/2 z-[9990] max-w-[92vw] px-5 py-2.5 rounded-full text-[13px] font-bold flex items-center gap-2 text-center pointer-events-none"
+            style={{ bottom: "calc(9.75rem + env(safe-area-inset-bottom, 0px))", background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
           >
             <IcoAlertCircle className="w-4 h-4 shrink-0" style={{ color: CN.accent }} />
             {validationMsg}
