@@ -171,11 +171,11 @@ const vi = {
   val_need_worker_lc:  "Vui lòng chọn người làm trước",
   val_need_garden_lc:  "Vui lòng chọn chủ làm trước",
 
-  warn_need_worker_hai:   "Vui lòng chọn tốp hái ở trên",
-  warn_need_worker_khoan: "Vui lòng chọn người làm ở trên",
-  warn_need_garden:     "Vui lòng chọn chủ vườn ở trên",
-  warn_need_worker_lc:  "Vui lòng chọn người làm ở trên",
-  warn_need_garden_lc:  "Vui lòng chọn chủ làm ở trên",
+  warn_need_worker_hai:   "Vui lòng chọn tốp hái, hãy bấm vào logo fab để chọn",
+  warn_need_worker_khoan: "Vui lòng chọn người làm, hãy bấm vào logo fab để chọn",
+  warn_need_garden:     "Vui lòng chọn chủ vườn, hãy bấm vào logo fab để chọn",
+  warn_need_worker_lc:  "Vui lòng chọn người làm, hãy bấm vào logo fab để chọn",
+  warn_need_garden_lc:  "Vui lòng chọn chủ làm, hãy bấm vào logo fab để chọn",
 
   // ── Today – Làm công ──────────────────────────────────────
   lc_label:           "Làm công",
