@@ -106,6 +106,7 @@ function Router() {
       <MobileLayout>
         <Switch>
           <Route path="/" component={TodayPage} />
+          <Route path="/index.html" component={TodayPage} />
           <Route path="/history" component={HistoryPage} />
           <Route path="/totals" component={TotalsPage} />
           <Route path="/print" component={PrintPage} />
@@ -155,7 +156,10 @@ function App() {
                             {!splashDone ? (
                               <SplashScreen onDone={handleSplashDone} />
                             ) : (
-                              <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
+                              <WouterRouter base={(() => {
+                                const b = (import.meta.env.BASE_URL || "").replace(/\/$/, "");
+                                return b === "." ? "" : b;
+                              })()}>
                                 <ErrorBoundary>
                                   <RouterWrapper />
                                 </ErrorBoundary>

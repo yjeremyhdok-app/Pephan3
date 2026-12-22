@@ -13,7 +13,7 @@ import { useAppState } from "@/hooks/use-app-state";
 import { useGetWorkers, useGetGardenOwners } from "@/lib/local-api-hooks";
 import { useTheme } from "@/hooks/use-theme";
 import { useT } from "@/hooks/use-language";
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useRef, useMemo, useCallback, lazy, Suspense } from "react";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useDynamicIsland } from "@/components/ui/DynamicIsland";
@@ -40,7 +40,9 @@ import {
   IcoClose,
   IcoQrScan,
 } from "@/components/icons/AppIcons";
-import { QrDataSyncModal } from "@/components/QrDataSyncModal";
+const QrDataSyncModal = lazy(() =>
+  import("@/components/QrDataSyncModal").then((m) => ({ default: m.QrDataSyncModal }))
+);
 
 const EDGE_PX = 28;
 const SWIPE_MIN_PX = 72;
@@ -262,7 +264,11 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
   const lastScrollY = useRef(0);
   const pillsLockUntil = useRef(0);
 
+  const lastRemindersSigRef = useRef<string>("");
   useEffect(() => {
+    const sig = inlineReminders.map((r) => `${r.id}:${r.message}`).join("|");
+    if (sig === lastRemindersSigRef.current) return;
+    lastRemindersSigRef.current = sig;
     setReminders(inlineReminders.map(r => ({
       id: r.id,
       message: r.message,
@@ -771,18 +777,15 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
             paddingBottom: "calc(120px + env(safe-area-inset-bottom, 0px))",
           }}
         >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={location}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.16, ease: "easeOut" }}
-              className="min-h-full"
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          <motion.div
+            key={location}
+            initial={{ opacity: 0.72, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.11, ease: "easeOut" }}
+            className="min-h-full"
+          >
+            {children}
+          </motion.div>
         </main>
 
         {/* ── Signature Corner Nook Split Floating Dock ────────── */}
@@ -1109,7 +1112,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                         key={item.path}
                         onClick={() => {
                           setIsMenuSheetOpen(false);
-                          setTimeout(() => navigate(item.path), 140);
+                          navigate(item.path);
                         }}
                         className="w-full flex items-center gap-3.5 px-4 py-3.5 rounded-[22px] text-left transition-transform active:scale-[0.98]"
                         style={{ backgroundColor: CN.canvas, color: CN.ink }}
@@ -1202,15 +1205,17 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
         </AnimatePresence>
 
         {/* ── QR Data Sync & Document OCR Modal (Hái khoán only) ── */}
-        {canShowQrSync && (
-          <QrDataSyncModal
-            open={showQrSyncModal}
-            onClose={() => setShowQrSyncModal(false)}
-            jobType={jobType}
-            calcType={khoanCalcType ?? null}
-            defaultWorkerId={workerId}
-            defaultOwnerId={gardenOwnerId}
-          />
+        {canShowQrSync && showQrSyncModal && (
+          <Suspense fallback={null}>
+            <QrDataSyncModal
+              open={showQrSyncModal}
+              onClose={() => setShowQrSyncModal(false)}
+              jobType={jobType}
+              calcType={khoanCalcType ?? null}
+              defaultWorkerId={workerId}
+              defaultOwnerId={gardenOwnerId}
+            />
+          </Suspense>
         )}
       </div>
     </div>

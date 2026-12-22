@@ -7,20 +7,34 @@ export const AVATARS_CHANGED_EVENT = "pephan:avatars-changed";
 
 type AvatarMap = Record<string, string>;
 
+const avatarMapCache = new Map<string, AvatarMap>();
+
 function readMap(storageKey: string): AvatarMap {
+  const cached = avatarMapCache.get(storageKey);
+  if (cached) return cached;
   try {
     const raw = localStorage.getItem(storageKey);
-    if (!raw) return {};
+    if (!raw) {
+      const empty: AvatarMap = {};
+      avatarMapCache.set(storageKey, empty);
+      return empty;
+    }
     const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as AvatarMap) : {};
+    const result = parsed && typeof parsed === "object" ? (parsed as AvatarMap) : {};
+    avatarMapCache.set(storageKey, result);
+    return result;
   } catch {
-    return {};
+    const empty: AvatarMap = {};
+    avatarMapCache.set(storageKey, empty);
+    return empty;
   }
 }
 
 function writeMap(storageKey: string, map: AvatarMap): boolean {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(map));
+    const copy = { ...map };
+    localStorage.setItem(storageKey, JSON.stringify(copy));
+    avatarMapCache.set(storageKey, copy);
     window.dispatchEvent(new CustomEvent(AVATARS_CHANGED_EVENT, { detail: { storageKey } }));
     return true;
   } catch {
@@ -74,16 +88,24 @@ function useAvatarFromKey(storageKey: string, id?: number | null): string | null
 
   useEffect(() => {
     if (!id) {
-      setSrc(null);
+      setSrc((prev) => (prev === null ? prev : null));
       return;
     }
-    const sync = () => {
-      setSrc(readMap(storageKey)[String(id)] ?? null);
+    const next = readMap(storageKey)[String(id)] ?? null;
+    setSrc((prev) => (prev === next ? prev : next));
+    const onChanged = (e: Event) => {
+      const detail = (e as CustomEvent)?.detail;
+      if (detail?.storageKey && detail.storageKey !== storageKey) return;
+      const updated = readMap(storageKey)[String(id)] ?? null;
+      setSrc((prev) => (prev === updated ? prev : updated));
     };
-    sync();
-    const onChanged = () => sync();
     const onStorage = (e: StorageEvent) => {
-      if (e.key === storageKey || e.key === null) sync();
+      if (e.key === storageKey || e.key === null) {
+        if (e.key === null) avatarMapCache.clear();
+        else avatarMapCache.delete(storageKey);
+        const updated = readMap(storageKey)[String(id)] ?? null;
+        setSrc((prev) => (prev === updated ? prev : updated));
+      }
     };
     window.addEventListener(AVATARS_CHANGED_EVENT, onChanged);
     window.addEventListener("storage", onStorage);
