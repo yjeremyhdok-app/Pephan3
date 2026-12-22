@@ -1575,7 +1575,7 @@ const ede: typeof vi = {
   reconcile_pick_worker:  "Ruah pô mă bruă",
   reconcile_pick_hint:    "Ruah pô đang leh anăn pô pĕ čiăng kơ bi mso",
   read_nums_btn:          "Răk",
-  read_nums_on_hint:      "Pŏk leh mŭn mrô · čih mrô blaoh tự mŭn",
+  read_nums_on_hint:      "Dôk pŏk răk mrô · gư̆ mrô leh anân čŏng răk hjăn",
   read_day_btn:           "Răk",
   read_stop_btn:          "Mdĕi",
   read_col_word:          "Cột",
