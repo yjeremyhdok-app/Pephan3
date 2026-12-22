@@ -558,6 +558,9 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
           style={{
             backgroundColor: CN.canvas,
             borderBottom: scrolled ? `1px solid ${CN.hairline}` : "1px solid transparent",
+            paddingTop: "calc(12px + var(--safe-top, 0px))",
+            paddingLeft: "max(16px, var(--safe-left, 0px))",
+            paddingRight: "max(16px, var(--safe-right, 0px))",
           }}
         >
           <div className="flex items-center justify-between gap-2">
@@ -774,7 +777,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain hide-scrollbar relative z-0"
           style={{
             backgroundColor: CN.canvas,
-            paddingBottom: "calc(120px + env(safe-area-inset-bottom, 0px))",
+            paddingBottom: "calc(120px + var(--safe-bottom, 0px))",
           }}
         >
           <motion.div
@@ -793,7 +796,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
           className="pephan-dock fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl z-30 no-print px-5"
           animate={{ y: tabBarVisible && !isModalOpen ? 0 : 120 }}
           transition={{ type: "spring", damping: 28, stiffness: 300 }}
-          style={{ paddingBottom: "max(14px, env(safe-area-inset-bottom, 0px))", willChange: "transform" }}
+          style={{ paddingBottom: "max(14px, var(--safe-bottom, 0px))", willChange: "transform" }}
         >
           <div className="flex items-center gap-[10px]">
             {/* White Capsule with 4 Tabs */}
@@ -988,7 +991,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                   backgroundColor: CN.surface,
                   borderRadius: "30px 30px 0 0",
                   boxShadow: "0 -10px 32px rgba(21, 23, 28, 0.12)",
-                  paddingBottom: "calc(1.5rem + env(safe-area-inset-bottom, 0px))",
+                  paddingBottom: "calc(1.5rem + var(--safe-bottom, 0px))",
                 }}
               >
                 <div className="flex justify-center pt-3 pb-2">
@@ -1163,7 +1166,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
                 transition={{ type: "spring", damping: 30, stiffness: 340 }}
                 className="fixed left-1/2 -translate-x-1/2 w-full max-w-md sm:max-w-xl md:max-w-2xl lg:max-w-3xl bottom-0 z-[100] flex flex-col overflow-hidden"
                 style={{
-                  top: "calc(68px + env(safe-area-inset-top, 0px))",
+                  top: "calc(68px + var(--safe-top, 0px))",
                   backgroundColor: CN.canvas,
                   borderRadius: "30px 30px 0 0",
                   boxShadow: "0 -10px 32px rgba(21, 23, 28, 0.14)",

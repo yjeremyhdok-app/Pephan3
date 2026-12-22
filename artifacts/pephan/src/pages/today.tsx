@@ -936,7 +936,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
     }
     const items = buildColumnSpeechItems(cIdx, true);
     if (items.length === 0) {
-      setValidationMsg("Cột này chưa có số để đọc");
+      setValidationMsg(t("read_col_empty"));
       return;
     }
     runSpeechSequence(items, cIdx);
