@@ -20,6 +20,7 @@ import {
   CameraOff,
 } from "lucide-react";
 import { CN } from "@/theme/cornerNook";
+import { copyTextNative, saveImageNative } from "@/lib/native-utils";
 import { useT } from "@/hooks/use-language";
 import { useTheme } from "@/hooks/use-theme";
 import { cn } from "@/lib/utils";
@@ -171,25 +172,28 @@ export function ReconcileQrCodeModal({
 
   const handleCopyCode = async () => {
     if (!encoded) return;
-    try {
-      await navigator.clipboard.writeText(encoded);
+    const ok = await copyTextNative(encoded, "Mã đối chiếu PEPHAN");
+    if (ok) {
       setCopied(true);
       toast.success(t("reconcile_qr_copied"));
       setTimeout(() => setCopied(false), 1800);
-    } catch {
+    } else {
       toast.error(t("reconcile_qr_copy_fail"));
     }
   };
 
-  const handleDownloadQr = () => {
+  const handleDownloadQr = async () => {
     if (!qrDataUrl) return;
     const ownerLabel = selectedOwnerId
       ? gardenOwners.find((g) => g.id === selectedOwnerId)?.name || "all"
       : "all";
-    const link = document.createElement("a");
-    link.href = qrDataUrl;
-    link.download = `pephan-doi-chieu-${ownerLabel.replace(/\s+/g, "-")}.png`;
-    link.click();
+    const fileName = `pephan-doi-chieu-${ownerLabel.replace(/\s+/g, "-")}.png`;
+    const res = await saveImageNative(fileName, qrDataUrl);
+    if (res.saved) {
+      toast.success("Đã lưu ảnh QR vào thư viện");
+    } else if (!res.canceled) {
+      toast.error("Không lưu được ảnh QR");
+    }
   };
 
   const selectedOwnerName =

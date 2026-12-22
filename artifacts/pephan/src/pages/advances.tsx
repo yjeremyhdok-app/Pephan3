@@ -11,6 +11,7 @@ import { useT } from "@/hooks/use-language";
 import { useUITheme } from "@/hooks/use-ui-theme";
 import { CN } from "@/theme/cornerNook";
 import { useWorkerAvatar, useOwnerAvatar } from "@/lib/avatars";
+import { openPrintPreview } from "@/lib/print-helper";
 
 function WorkerFabIcon({ size = 20, onDark = false, workerId }: { size?: number; onDark?: boolean; workerId?: number | null }) {
   const src = useWorkerAvatar(workerId);
@@ -653,15 +654,10 @@ export default function AdvancesPage() {
     ${sectionsHtml}
     <div class="footer">Tạo bởi PEPHAN · pephan.app</div>
   </div>
-  <script>window.onload = () => { window.print(); }</script>
 </body>
 </html>`;
 
-    const win = window.open("", "_blank");
-    if (win) {
-      win.document.write(html);
-      win.document.close();
-    }
+    openPrintPreview(html, "Phiếu ứng tiền");
   };
 
   return (

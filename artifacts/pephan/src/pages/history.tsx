@@ -23,6 +23,7 @@ import PinDialog from "@/components/PinDialog";
 import { hasPin } from "@/lib/pin";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { CN } from "@/theme/cornerNook";
+import { copyTextNative } from "@/lib/native-utils";
 import { getRecordPrice, getRecordCoopCount, getRecordPartnerIds } from "@/lib/local-db";
 import { PastelAvatar } from "@/components/corner-nook/CornerNookPrimitives";
 import { useWorkerAvatar, useOwnerAvatar } from "@/lib/avatars";
@@ -1726,17 +1727,8 @@ export default function HistoryPage() {
   };
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(reportText);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      const el = document.createElement("textarea");
-      el.value = reportText;
-      document.body.appendChild(el);
-      el.select();
-      document.execCommand("copy");
-      document.body.removeChild(el);
+    const ok = await copyTextNative(reportText, "Báo cáo PEPHAN");
+    if (ok) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     }

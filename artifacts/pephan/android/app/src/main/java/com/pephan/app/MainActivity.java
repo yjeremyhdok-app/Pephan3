@@ -26,6 +26,8 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(NativeTtsPlugin.class);
+        registerPlugin(NativePrintPlugin.class);
+        registerPlugin(NativeUtilsPlugin.class);
         super.onCreate(savedInstanceState);
 
         setupEdgeToEdge();

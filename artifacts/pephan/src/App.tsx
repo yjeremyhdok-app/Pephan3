@@ -9,6 +9,7 @@ import { LanguageProvider } from "@/hooks/use-language";
 import { UIThemeProvider } from "@/hooks/use-ui-theme";
 import { LocalDataProvider } from "@/hooks/use-local-data";
 import { MobileLayout } from "@/components/layout/MobileLayout";
+import { PrintPreviewHost } from "@/lib/print-helper";
 import SplashScreen from "@/components/SplashScreen";
 import IntroScreen from "@/components/IntroScreen";
 import { hasSeenIntro } from "@/lib/intro";
@@ -177,6 +178,7 @@ function App() {
         </UIThemeProvider>
       </ThemeProvider>
       <Toaster position="top-center" duration={1800} visibleToasts={1} />
+      <PrintPreviewHost />
     </ErrorBoundary>
   );
 }

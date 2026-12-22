@@ -1,5 +1,6 @@
 import { getWorkers, getGardenOwners, getAllRecords, replaceAllData } from "@/lib/local-db";
 import type { LocalWorker, LocalGardenOwner, LocalRecord } from "@/lib/local-db";
+import { saveTextFileNative } from "@/lib/native-utils";
 
 const APP_NAME = "PEPHAN";
 const VERSION = "1.0";
@@ -26,14 +27,8 @@ export function exportData(): void {
       records: getAllRecords(),
     },
   };
-  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
   const date = new Date().toISOString().slice(0, 10);
-  a.download = `pephan-backup-${date}.json`;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveTextFileNative(`pephan-backup-${date}.json`, JSON.stringify(backup, null, 2), "application/json");
 }
 
 export type ImportResult =

@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CN } from "@/theme/cornerNook";
+import { copyTextNative, saveImageNative } from "@/lib/native-utils";
 import { useT } from "@/hooks/use-language";
 import { useTheme } from "@/hooks/use-theme";
 import { useLocalData } from "@/hooks/use-local-data";
@@ -435,23 +436,26 @@ export function QrDataSyncModal({
 
   const handleCopySyncCode = async () => {
     if (!encodedSyncStr) return;
-    try {
-      await navigator.clipboard.writeText(encodedSyncStr);
+    const ok = await copyTextNative(encodedSyncStr, "Mã đồng bộ PEPHAN");
+    if (ok) {
       setCopied(true);
       toast.success(t("reconcile_qr_copied"));
       setTimeout(() => setCopied(false), 1800);
-    } catch {
+    } else {
       toast.error(t("reconcile_qr_copy_fail"));
     }
   };
 
-  const handleSaveSyncQr = () => {
+  const handleSaveSyncQr = async () => {
     if (!qrDataUrl || !generatedPayload) return;
-    const link = document.createElement("a");
-    link.href = qrDataUrl;
     const datePart = genAllDates ? "tat-ca-ngay" : genSelectedDate || "ngay";
-    link.download = `pephan-sync-${generatedPayload.n.replace(/\s+/g, "-")}-${datePart}.png`;
-    link.click();
+    const fileName = `pephan-sync-${generatedPayload.n.replace(/\s+/g, "-")}-${datePart}.png`;
+    const res = await saveImageNative(fileName, qrDataUrl);
+    if (res.saved) {
+      toast.success("Đã lưu ảnh QR vào thư viện");
+    } else if (!res.canceled) {
+      toast.error("Không lưu được ảnh QR");
+    }
   };
 
   // ═══════════════════════════════════════════════════════════════════════════

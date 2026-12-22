@@ -26,6 +26,7 @@ import { SwitchFAB, GardenSwitchFAB, WorkerAvatarIcon, OwnerAvatarIcon } from "@
 import { computeAdvanceShare } from "@/lib/advance-share";
 import { CornerNookDatePicker, formatDisplayDate } from "@/components/ui/CornerNookDatePicker";
 import { useWorkerAvatar, useOwnerAvatar } from "@/lib/avatars";
+import { openPrintPreview } from "@/lib/print-helper";
 import {
   SPEECH_RATE_MIN,
   SPEECH_RATE_MAX,
@@ -1509,11 +1510,7 @@ function LamCongTotals() {
 </body>
 </html>`;
 
-    const win = window.open("", "_blank");
-    if (!win) return;
-    win.document.write(html);
-    win.document.close();
-    setTimeout(() => win.print(), 400);
+    openPrintPreview(html, "Bảng tính công");
   };
 
   return (
@@ -4110,11 +4107,7 @@ function HaiKhoanTotals() {
 </body>
 </html>`;
 
-    const win = window.open("", "_blank");
-    if (!win) return;
-    win.document.write(html);
-    win.document.close();
-    setTimeout(() => win.print(), 400);
+    openPrintPreview(html, "Bảng tổng kết hái khoán");
   };
 
   return (

@@ -1,5 +1,6 @@
 import type { LocalWorker, LocalGardenOwner, LocalRecord } from "@/lib/local-db";
 import { calcDayIncome } from "@/hooks/use-lam-cong";
+import { saveTextFileNative } from "@/lib/native-utils";
 
 const LS_WORKERS = "pephan_local_workers";
 const LS_GARDENS = "pephan_local_garden_owners";
@@ -608,13 +609,7 @@ export function exportSelectedBackup(params: {
     ? `pephan-${slugifyFilePart(exportedWorkers[0].name)}-${datePart}.json`
     : `pephan-backup-${datePart}.json`;
 
-  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveTextFileNative(fileName, JSON.stringify(payload, null, 2), "application/json");
 
   return { fileName, exportedWorkers: exportedWorkers.length };
 }
