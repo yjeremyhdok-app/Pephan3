@@ -777,7 +777,7 @@ export function MobileLayout({ children }: { children: React.ReactNode }) {
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain hide-scrollbar relative z-0"
           style={{
             backgroundColor: CN.canvas,
-            paddingBottom: "calc(120px + var(--safe-bottom, 0px))",
+            paddingBottom: "calc(132px + var(--safe-bottom, 0px))",
           }}
         >
           <motion.div

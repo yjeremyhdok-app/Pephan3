@@ -674,7 +674,7 @@ export default function AdvancesPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             className="fixed left-1/2 -translate-x-1/2 z-[9990] max-w-[92vw] px-5 py-2.5 rounded-full text-[13.5px] font-bold flex items-center gap-2 text-center pointer-events-none text-white"
-            style={{ bottom: "calc(9.75rem + env(safe-area-inset-bottom, 0px))", backgroundColor: CN.accent, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
+            style={{ bottom: "calc(max(14px, var(--safe-bottom, 0px)) + 142px)", backgroundColor: CN.accent, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
           >
             <IcoAlertCircle className="w-4 h-4 shrink-0" />
             {validationMsg}
@@ -1595,7 +1595,7 @@ export default function AdvancesPage() {
                 className="fixed bottom-0 inset-x-0 mx-auto w-full max-w-md rounded-t-[30px] z-[70] px-5 pt-3 space-y-5"
                 style={{
                   backgroundColor: CN.surface,
-                  paddingBottom: "calc(2rem + env(safe-area-inset-bottom, 0px))",
+                  paddingBottom: "calc(2rem + var(--safe-bottom, 0px))",
                   fontFamily: CN.fontBody,
                 }}
               >

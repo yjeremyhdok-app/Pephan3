@@ -1460,7 +1460,7 @@ export function AIAssistantFAB() {
   return (
     <div
       className="fixed left-4 z-[45]"
-      style={{ bottom: "calc(6.5rem + env(safe-area-inset-bottom, 0px))", fontFamily: CN.fontBody }}
+      style={{ bottom: "calc(max(14px, var(--safe-bottom, 0px)) + 90px)", fontFamily: CN.fontBody }}
     >
       <AnimatePresence>
         {open && !minimized && (

@@ -720,7 +720,7 @@ export function QrDataSyncModal({
             style={{
               backgroundColor: CN.surface,
               fontFamily: CN.fontBody,
-              paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))",
+              paddingBottom: "calc(1.25rem + var(--safe-bottom, 0px))",
             }}
           >
             {/* Drag handle */}

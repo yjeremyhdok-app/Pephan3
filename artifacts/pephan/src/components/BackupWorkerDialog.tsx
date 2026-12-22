@@ -220,7 +220,7 @@ export function BackupWorkerDialog({
               backgroundColor: CN.surface,
               borderRadius: "30px 30px 0 0",
               boxShadow: "0 -10px 36px rgba(21, 23, 28, 0.16)",
-              paddingBottom: "calc(1.25rem + env(safe-area-inset-bottom, 0px))",
+              paddingBottom: "calc(1.25rem + var(--safe-bottom, 0px))",
               fontFamily: CN.fontBody,
             }}
           >

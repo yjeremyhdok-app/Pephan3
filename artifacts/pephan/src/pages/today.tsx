@@ -266,7 +266,7 @@ function PriceDialog({ prices, selected, onSelect, onClose, t, jobType }: {
         className="w-full max-w-md rounded-t-[30px] p-5 flex flex-col"
         style={{
           maxHeight: "78dvh",
-          paddingBottom: "max(1.5rem, env(safe-area-inset-bottom, 0px))",
+          paddingBottom: "max(1.5rem, var(--safe-bottom, 0px))",
           background: CN.surface,
           boxShadow: CN.dockShadow,
         }}
@@ -696,7 +696,7 @@ function ValidationToast({ message, onDismiss }: { message: string; onDismiss: (
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: 20 }}
       className="fixed left-1/2 -translate-x-1/2 z-[9990] max-w-[92vw] px-5 py-2.5 rounded-full text-[13px] font-bold flex items-center gap-2 text-center pointer-events-none"
-      style={{ bottom: "calc(9.75rem + env(safe-area-inset-bottom, 0px))", background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
+      style={{ bottom: "calc(max(14px, var(--safe-bottom, 0px)) + 142px)", background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
     >
       <IcoAlertCircle className="w-4 h-4 shrink-0" style={{ color: CN.accent }} />
       <span>{message}</span>
@@ -3613,7 +3613,7 @@ function HaiKhoanPage({ onToggleMode, haiMode }: { onToggleMode?: () => void; ha
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 30 }}
             className="fixed left-1/2 -translate-x-1/2 z-[9990] max-w-[92vw] px-5 py-2.5 rounded-full text-[13px] font-bold flex items-center gap-2 text-center pointer-events-none"
-            style={{ bottom: 'calc(9.75rem + env(safe-area-inset-bottom, 0px))', background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
+            style={{ bottom: 'calc(max(14px, var(--safe-bottom, 0px)) + 142px)', background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
           >
             <IconNguoi className="w-4 h-4" />
             {hoToast}
@@ -3802,7 +3802,7 @@ export default function TodayPage() {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 30 }}
             className="fixed left-1/2 -translate-x-1/2 z-[9990] max-w-[92vw] px-5 py-2.5 rounded-full text-[13px] font-bold flex items-center gap-2 text-center pointer-events-none"
-            style={{ bottom: 'calc(9.75rem + env(safe-area-inset-bottom, 0px))', background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
+            style={{ bottom: 'calc(max(14px, var(--safe-bottom, 0px)) + 142px)', background: CN.cardInkBg, color: CN.cardInkFg, boxShadow: CN.dockShadow, fontFamily: CN.fontRounded }}
           >
             {haiMode === "ngay" ? <IconLich className="w-4 h-4" /> : <IcoBox className="w-4 h-4" />}
             {modeToast}
